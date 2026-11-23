@@ -1,0 +1,105 @@
+"""應用程式組裝：建立相依物件、掛載路由、靜態檔與 WebSocket（plan.md 結構）。"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from quiz_app.api import activity_controller, auth_controller
+from quiz_app.api.error_handlers import register_error_handlers
+from quiz_app.infra.clock import Clock, SystemClock
+from quiz_app.infra.settings import Settings
+from quiz_app.realtime.connection_hub import ConnectionHub
+from quiz_app.realtime.gateway import RealtimeGateway
+from quiz_app.realtime.message_router import MessageRouter
+from quiz_app.repositories.activity_repository import ActivityRepository
+from quiz_app.repositories.participant_registry import ParticipantRegistry
+from quiz_app.repositories.session_store import SessionStore
+from quiz_app.services.activity_service import ActivityService
+from quiz_app.services.auth_service import AuthService
+from quiz_app.services.input_validator import InputValidator
+from quiz_app.services.role_guard import RoleGuard
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+_PAGES = {"/": "index.html", "/teacher": "teacher.html", "/student": "student.html"}
+
+
+@dataclass
+class AppContainer:
+    """所有記憶體狀態與服務的單一持有者（伺服器重新啟動後全部清空）。"""
+
+    settings: Settings
+    clock: Clock
+    session_store: SessionStore
+    activity_repository: ActivityRepository
+    participant_registry: ParticipantRegistry
+    input_validator: InputValidator
+    role_guard: RoleGuard
+    hub: ConnectionHub
+    router: MessageRouter
+    gateway: RealtimeGateway
+    auth_service: AuthService
+    activity_service: ActivityService
+
+
+def build_container(settings: Settings, clock: Clock) -> AppContainer:
+    session_store = SessionStore(clock)
+    activity_repository = ActivityRepository()
+    participant_registry = ParticipantRegistry()
+    input_validator = InputValidator()
+    hub = ConnectionHub(participant_registry)
+    router = MessageRouter(hub)
+    return AppContainer(
+        settings=settings,
+        clock=clock,
+        session_store=session_store,
+        activity_repository=activity_repository,
+        participant_registry=participant_registry,
+        input_validator=input_validator,
+        role_guard=RoleGuard(session_store),
+        hub=hub,
+        router=router,
+        gateway=RealtimeGateway(session_store, hub, router),
+        auth_service=AuthService(settings, session_store),
+        activity_service=ActivityService(activity_repository, input_validator, hub, clock),
+    )
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # 預留：US3 會在此啟停 PresenceSweeper。
+    yield
+
+
+def _page_route(file_name: str) -> FileResponse | HTMLResponse:
+    path = STATIC_DIR / file_name
+    if not path.is_file():
+        return HTMLResponse("<p>此頁面尚未建立。</p>", status_code=404)
+    return FileResponse(path, media_type="text/html; charset=utf-8")
+
+
+def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
+    """建立 FastAPI 應用程式；測試時可注入設定與假時鐘。"""
+    container = build_container(settings or Settings(), clock or SystemClock())
+    app = FastAPI(title="課堂搶答系統", lifespan=_lifespan)
+    app.state.container = container
+    register_error_handlers(app)
+    app.include_router(auth_controller.router)
+    app.include_router(activity_controller.router)
+
+    for path, file_name in _PAGES.items():
+        app.add_api_route(
+            path,
+            lambda file_name=file_name: _page_route(file_name),
+            methods=["GET"],
+            include_in_schema=False,
+        )
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.add_api_websocket_route("/ws", container.gateway.handle)
+    return app

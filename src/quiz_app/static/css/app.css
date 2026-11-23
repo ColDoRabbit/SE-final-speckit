@@ -1,0 +1,149 @@
+/* 課堂搶答系統共用樣式 */
+
+:root {
+  --color-text: #1f2933;
+  --color-muted: #616e7c;
+  --color-border: #cbd2d9;
+  --color-surface: #ffffff;
+  --color-background: #f5f7fa;
+  --color-primary: #2463eb;
+  --color-error-text: #8a1c1c;
+  --color-error-background: #fdecec;
+  --color-error-border: #f5b5b5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 讓 hidden 屬性一律生效（否則 form { display: grid } 等規則會蓋過它） */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  padding: 24px 16px;
+  font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+  color: var(--color-text);
+  background: var(--color-background);
+  line-height: 1.6;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+h1,
+h2 {
+  margin-top: 0;
+}
+
+/* 表單 */
+form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+button {
+  justify-self: start;
+  padding: 8px 18px;
+  font: inherit;
+  color: #ffffff;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button.secondary {
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-border);
+}
+
+/* 錯誤訊息（憲章原則 I：不得無訊息失敗） */
+.error {
+  padding: 10px 14px;
+  color: var(--color-error-text);
+  background: var(--color-error-background);
+  border: 1px solid var(--color-error-border);
+  border-radius: 6px;
+}
+
+.error p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.error ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+/* 組別列表 */
+.roster {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+}
+
+.roster th,
+.roster td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.roster td.count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.roster .empty {
+  color: var(--color-muted);
+}
+
+/* 權限不足提示（FR-013） */
+.forbidden {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-error-text);
+  background: var(--color-error-background);
+  border: 1px solid var(--color-error-border);
+  border-radius: 8px;
+}
+
+.join-code {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}

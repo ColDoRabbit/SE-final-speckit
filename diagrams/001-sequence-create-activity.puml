@@ -73,6 +73,12 @@ else 無未結束的活動，或已確認
     ActivityController --> TeacherConsoleView : 422，顯示具體錯誤，不建立活動
   else 驗證通過（AC-005）
     InputValidator --> ActivityService : []
+    ActivityService -> ActivityService : _generate_unique_join_code()
+    note right of ActivityService
+      先產生代碼再結束舊活動：
+      代碼產生失敗（INTERNAL_ERROR）時
+      舊活動不受影響
+    end note
     opt 已有未結束的舊活動且已確認（AC-027）
       ActivityService -> ActivityService : old_activity.end()（ENDED，version+1）
       ActivityService -> ConnectionHub : publish(activity.state_changed, Audience(old_activity))
@@ -81,7 +87,6 @@ else 無未結束的活動，或已確認
         status=ENDED（FR-022、AC-030）
       end note
     end
-    ActivityService -> ActivityService : generate_unique_join_code()
     ActivityService -> ActivityRepository : save_activity(activity)
     ActivityService --> ActivityController : Activity
     ActivityController --> TeacherConsoleView : 201 {activity}

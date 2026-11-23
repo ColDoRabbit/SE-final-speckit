@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>老師管理頁面｜課堂搶答系統</title>
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body>
+    <main>
+      <h1>老師管理頁面</h1>
+
+      <!-- 本頁不含任何活動資料；資料只經由受保護的 API 取得（research R-02） -->
+      <p id="loading">載入中…</p>
+
+      <div id="forbidden" class="forbidden" role="alert" hidden>權限不足</div>
+
+      <section id="activity-section" hidden>
+        <h2>目前的活動</h2>
+        <p>活動代碼（請告訴學生）：</p>
+        <p id="join-code" class="join-code"></p>
+        <p>狀態：<span id="activity-status"></span></p>
+        <h3>組別</h3>
+        <ul id="group-list"></ul>
+      </section>
+
+      <section id="create-section" hidden>
+        <h2 id="create-title">建立活動</h2>
+        <form id="create-form">
+          <label>
+            組別名稱（一行一組，2～20 組，每組 1～20 字）
+            <textarea id="group-names" name="group_names" required></textarea>
+          </label>
+          <button type="submit">建立活動</button>
+        </form>
+      </section>
+
+      <div id="error" class="error" role="alert" hidden></div>
+    </main>
+    <script type="module" src="/static/js/teacher_console_view.js"></script>
+  </body>
+</html>

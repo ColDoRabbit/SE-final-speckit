@@ -44,7 +44,7 @@ python -m pytest
 
 **Purpose**: 建立專案、相依套件與設定檔
 
-- [ ] T001 建立專案設定，檔案：pyproject.toml（Setup）。內容如下：
+- [X] T001 建立專案設定，檔案：pyproject.toml（Setup）。內容如下：
   - 套件名 `quiz_app`，採 src layout，`requires-python = ">=3.11"`。
   - runtime 相依：`fastapi`、`uvicorn[standard]`、`pydantic-settings`。
   - `[project.optional-dependencies] dev`：`pytest`、`httpx`、`ruff`、`mypy`。
@@ -54,17 +54,17 @@ python -m pytest
 
   完成後依 quickstart.md 建立 `.venv` 並執行 `python -m pip install -e ".[dev]"`，確認
   `python -m pytest` 可執行（0 個測試）。
-- [ ] T002 [P] 建立 `.env.example`，內容為 `TEACHER_PASSCODE=CHANGE_ME`、`APP_HOST=127.0.0.1`、
+- [X] T002 [P] 建立 `.env.example`，內容為 `TEACHER_PASSCODE=CHANGE_ME`、`APP_HOST=127.0.0.1`、
   `APP_PORT=8000`，每行上方附繁體中文註解；並在 `.gitignore` 補上 `.venv/`、`__pycache__/`、
   `.pytest_cache/`、`.mypy_cache/`、`.ruff_cache/`（保留既有的 `.env`、`plantuml.jar`）。
   檔案：.env.example、.gitignore（Setup；憲章原則 II）
-- [ ] T003 [P] 建立套件骨架，檔案：src/quiz_app/**/__init__.py（Setup）。內容如下：
+- [X] T003 [P] 建立套件骨架，檔案：src/quiz_app/**/__init__.py（Setup）。內容如下：
   - `src/quiz_app/__init__.py`，以及子套件 `domain/`、`services/`、`repositories/`、`realtime/`、
     `api/`、`infra/`、`integrations/` 的 `__init__.py`。
   - `src/quiz_app/integrations/__init__.py` 的 docstring 註明：預留給後續 Google Sheets 子功能的
     `GuidedNotesGateway`，解析時依內容標記定位（research R-11、憲章原則 V）。
   - 空目錄 `tests/unit/`、`tests/integration/`、`tests/contract/`、`tests/frontend/`、`scripts/`。
-- [ ] T004 建立前端測試的 pytest 包裝，檔案：tests/frontend/test_node_suite.py（Setup；憲章原則 III「單一、已文件化的指令」）
+- [X] T004 建立前端測試的 pytest 包裝，檔案：tests/frontend/test_node_suite.py（Setup；憲章原則 III「單一、已文件化的指令」）
   - 以 `shutil.which("node")` 找 Node.js；找不到，或 `node --version` 低於 22.12 時，以
     `pytest.fail` 顯示繁體中文訊息（例如「找不到 Node.js 22.12 以上版本，無法執行前端測試」），不得略過。
   - 收集 `tests/frontend/*.test.mjs`；沒有任何測試檔時以 `pytest.skip("尚無前端測試")` 標示（Setup 階段）。
@@ -86,7 +86,7 @@ python -m pytest
 
 > 先建立測試夾具（T005），再寫測試並確認失敗，最後實作下方對應的模組
 
-- [ ] T005 建立測試夾具，檔案：tests/conftest.py（憲章原則 III；research R-09）
+- [X] T005 建立測試夾具，檔案：tests/conftest.py（憲章原則 III；research R-09）
   - `FakeClock`：`now()`、`monotonic()`、`advance(seconds)`。
   - `app` 與 `client` 夾具：在夾具**執行時**才匯入 `create_app`（T032 完成前會失敗，屬於預期的「先失敗」
     狀態），以 `Settings(teacher_passcode="test-pass")` 與 FakeClock 建立；WebSocket auth 逾時設 0.2 秒。
@@ -94,7 +94,7 @@ python -m pytest
     - `teacher_token(client)`、`student_token(client)`：直接透過 `SessionStore` 建立，讓各 story 可獨立測試。
     - `seed_activity(container, group_names, status=PREPARING)`：直接寫入 `ActivityRepository`。
     - `auth_header(token)`。
-- [ ] T006 [P] 撰寫 `InputValidator` 單元測試，檔案：tests/unit/test_input_validator.py（FR-005、FR-006、FR-016）
+- [X] T006 [P] 撰寫 `InputValidator` 單元測試，檔案：tests/unit/test_input_validator.py（FR-005、FR-006、FR-016）
   - **正常案例**：3 個組別；20 字的組別名稱；`"042917"`；暱稱 `"小明"`。
   - **邊界案例**：
     - 2 組與 20 組通過，1 組與 21 組失敗。
@@ -103,7 +103,7 @@ python -m pytest
     - `"42917"` 與 `"abcdef"` 失敗。
     - 暱稱為空字串時失敗，20 字通過、21 字失敗。
     - 相同暱稱**不會**產生錯誤。
-- [ ] T007 [P] 撰寫領域模型單元測試，檔案：tests/unit/test_models.py（FR-007、FR-010、FR-012、FR-015、FR-017）
+- [X] T007 [P] 撰寫領域模型單元測試，檔案：tests/unit/test_models.py（FR-007、FR-010、FR-012、FR-015、FR-017）
   - `Activity.is_joinable()`：`PREPARING`、`IN_PROGRESS` 為 True，`ENDED` 為 False。
   - `is_group_locked()`：只有 `IN_PROGRESS` 為 True。
   - `end()`：設為 `ENDED` 並使 `version` 加 1；已是 `ENDED` 時再呼叫不變。
@@ -111,34 +111,34 @@ python -m pytest
   - `Participant.is_online()`：`now - last_seen == 30.0` 為 True、`30.001` 為 False，`left_at` 有值時
     為 False。
   - `GroupRosterEntry.from_activity()`：包含 0 人組、依建立順序、暱稱依 `joined_at` 排序、允許重複。
-- [ ] T008 [P] 撰寫 `RoleGuard` 單元測試，檔案：tests/unit/test_role_guard.py（FR-013、FR-014）
+- [X] T008 [P] 撰寫 `RoleGuard` 單元測試，檔案：tests/unit/test_role_guard.py（FR-013、FR-014）
   - `require_session(None)` 與無效 token 都丟出 `UNAUTHENTICATED`（401）。
   - `require_teacher` 收到學生 token 時丟出 `FORBIDDEN`（403，訊息「權限不足。」）。
   - 收到老師 token 時回傳 Session。
-- [ ] T009 [P] 撰寫 `ConnectionHub` 單元測試（使用假的 websocket 物件），檔案：tests/unit/test_connection_hub.py（FR-019、FR-022）
+- [X] T009 [P] 撰寫 `ConnectionHub` 單元測試（使用假的 websocket 物件），檔案：tests/unit/test_connection_hub.py（FR-019、FR-022）
   - 依 `Audience.role`、`activity_id`（學生依 `ParticipantRegistry` 判定，老師一律符合）、
     `session_token` 篩選。
   - 同一連線依發布順序收到事件。
   - 傳送失敗的連線被移除，且不影響其他連線。
-- [ ] T010 [P] 撰寫 `MessageRouter` 單元測試，檔案：tests/unit/test_message_router.py（FR-012；research R-03）
+- [X] T010 [P] 撰寫 `MessageRouter` 單元測試，檔案：tests/unit/test_message_router.py（FR-012；research R-03）
   - 已註冊的 `"heartbeat"` 處理器會被呼叫並收到 session。
   - 未註冊的 type 回傳 `{"type":"error","payload":{"code":"UNKNOWN_MESSAGE",...}}` 給該 session。
-- [ ] T011 [P] 撰寫 `RealtimeGateway` 整合測試，檔案：tests/integration/test_realtime_gateway.py（FR-019；contracts/websocket.md）
+- [X] T011 [P] 撰寫 `RealtimeGateway` 整合測試，檔案：tests/integration/test_realtime_gateway.py（FR-019；contracts/websocket.md）
   - 有效 token 的 `auth` 收到 `auth.ok`（含 role）。
   - 無效 token 以關閉代碼 4401 關閉。
   - 逾時未送 `auth` 以 4401 關閉（`auth_timeout_seconds` 設為 0.2 秒）。
   - 非 JSON 信封以 4400 關閉。
   - `add_snapshot_provider` 註冊的快照在 `auth.ok` 之後依序送出。
-- [ ] T012 [P] 撰寫錯誤格式契約測試，檔案：tests/contract/test_error_format.py（SC-006；憲章原則 I；contracts/http-api.md 錯誤格式）
+- [X] T012 [P] 撰寫錯誤格式契約測試，檔案：tests/contract/test_error_format.py（SC-006；憲章原則 I；contracts/http-api.md 錯誤格式）
   - 缺少必填欄位時回 422、`code = "INVALID_REQUEST"`，`message` 為繁體中文且列出欄位。
   - 所有錯誤回應都符合 `{"error":{"code","message","details"}}`。
   - 未預期例外回 500 `INTERNAL_ERROR`，回應中不含堆疊資訊。
-- [ ] T013 [P] 撰寫 `tab_identity.js` 的 Node 測試（以假的 storage 與假的 BroadcastChannel 注入），檔案：tests/frontend/tab_identity.test.mjs（FR-019；research R-01）
+- [X] T013 [P] 撰寫 `tab_identity.js` 的 Node 測試（以假的 storage 與假的 BroadcastChannel 注入），檔案：tests/frontend/tab_identity.test.mjs（FR-019；research R-01）
   - 已存在的 token 在「重新載入」（同一個 storage）後仍保留。
   - 其他分頁回應「i-have」時清除 token。
   - 無人回應時保留 token。
   - 回應其他分頁的詢問。
-- [ ] T014 [P] 撰寫 `realtime_client.js` 的 Node 測試（以假的 WebSocket 與假計時器注入），檔案：tests/frontend/realtime_client.test.mjs（FR-022；contracts/websocket.md）
+- [X] T014 [P] 撰寫 `realtime_client.js` 的 Node 測試（以假的 WebSocket 與假計時器注入），檔案：tests/frontend/realtime_client.test.mjs（FR-022；contracts/websocket.md）
   - 第一則送出的訊息是 `auth`。
   - 依 `type` 分派給處理器。
   - `version` 以 `activity_id` 為鍵分別記錄：同一 `activity_id` 中 `version` 小於或等於已知版本的
@@ -149,21 +149,21 @@ python -m pytest
 
 ### Implementation for Foundational
 
-- [ ] T015 [P] 實作 `Clock` 與 `SystemClock`，檔案：src/quiz_app/infra/clock.py（憲章原則 IV；research R-05）
+- [X] T015 [P] 實作 `Clock` 與 `SystemClock`，檔案：src/quiz_app/infra/clock.py（憲章原則 IV；research R-05）
   - `Clock` 為 Protocol，提供 `now() -> datetime`（UTC，aware）與 `monotonic() -> float`。
   - `SystemClock` 以 `datetime.now(timezone.utc)` 與 `time.monotonic()` 實作（類別圖 `Clock <|.. SystemClock`）。
-- [ ] T016 [P] 實作 `Settings`，檔案：src/quiz_app/infra/settings.py（FR-002；憲章原則 II；research R-06）
+- [X] T016 [P] 實作 `Settings`，檔案：src/quiz_app/infra/settings.py（FR-002；憲章原則 II；research R-06）
   - 使用 `pydantic-settings` 的 `BaseSettings`，`env_file = ".env"`。
   - 欄位：`teacher_passcode: str | None = None`、`app_host: str = "127.0.0.1"`、`app_port: int = 8000`。
   - `validate_app_host`：以 `@field_validator("app_host")` 裝飾的 classmethod，名稱與類別圖一致（不以 `_`
     開頭，因為 pydantic 會把底線開頭的類別屬性當成私有屬性而略過驗證器）；只接受 `127.0.0.1`、
     `localhost`、`::1`，否則丟出含繁體中文說明的錯誤。
   - `__repr__` 與 log 不得輸出 `teacher_passcode`。
-- [ ] T017 [P] 實作列舉，檔案：src/quiz_app/domain/enums.py（FR-001、FR-015）
+- [X] T017 [P] 實作列舉，檔案：src/quiz_app/domain/enums.py（FR-001、FR-015）
   - `Role`：`TEACHER`、`STUDENT`。
   - `ActivityStatus`：`PREPARING`、`IN_PROGRESS`、`ENDED`。
   - 兩者都是 `StrEnum`，值與名稱相同。
-- [ ] T018 [P] 實作錯誤類別，檔案：src/quiz_app/domain/errors.py（憲章原則 I；contracts/http-api.md 錯誤碼）
+- [X] T018 [P] 實作錯誤類別，檔案：src/quiz_app/domain/errors.py（憲章原則 I；contracts/http-api.md 錯誤碼）
   - `ValidationError`：dataclass，欄位 `field: str`、`message: str`。
   - `ErrorCode`：`StrEnum`，列出 contracts 錯誤碼表全部 15 個代碼，再加上 `UNKNOWN_MESSAGE`，與類別圖
     完全一致。
@@ -173,7 +173,7 @@ python -m pytest
     對照表 `_ERROR_SPECS: dict[ErrorCode, tuple[int, str]]` 取得 HTTP 狀態與固定的繁體中文 `message`，
     與 contracts 錯誤碼表完全一致；個別欄位的說明（例如「請輸入暱稱。」、找不到的組別名稱）放在
     `details`。不得另外提供每個錯誤碼一個的工廠方法。
-- [ ] T019 實作領域模型（依賴 T017），檔案：src/quiz_app/domain/models.py（FR-003、FR-004、FR-007、FR-009、FR-010、FR-012、FR-015 ~ FR-017；data-model.md）
+- [X] T019 實作領域模型（依賴 T017），檔案：src/quiz_app/domain/models.py（FR-003、FR-004、FR-007、FR-009、FR-010、FR-012、FR-015 ~ FR-017；data-model.md）
   - `Session`：`token: str`、`role: Role`、`created_at: datetime`。
   - `Group`：`group_id: str`（UUID4）、`name: str`。
   - `Activity`：
@@ -191,7 +191,7 @@ python -m pytest
     - 靜態方法 `from_activity(activity, online_participants) -> list[GroupRosterEntry]`：依組別建立順序
       列出（含 0 人組），暱稱依 `joined_at` 排序，允許重複。
   - 不得有模組層級的業務函式（research R-10）。
-- [ ] T020 [P] 實作 `InputValidator`（依賴 T018），檔案：src/quiz_app/services/input_validator.py（FR-005、FR-006、FR-016）
+- [X] T020 [P] 實作 `InputValidator`（依賴 T018），檔案：src/quiz_app/services/input_validator.py（FR-005、FR-006、FR-016）
   - 常數：`MIN_GROUPS = 2`、`MAX_GROUPS = 20`、`MAX_NAME_LENGTH = 20`。
   - `normalize_name()`：去除前後空白。
   - `validate_group_names()`：
@@ -201,21 +201,21 @@ python -m pytest
   - `validate_join_code()`：必須符合 `^\d{6}$`。
   - `validate_nickname()`：「去除前後空白後 1～20 字」，**不**檢查重複。
   - 所有方法回傳 `list[ValidationError]`，訊息為繁體中文。
-- [ ] T021 [P] 實作 `SessionStore`，檔案：src/quiz_app/repositories/session_store.py（FR-019）
+- [X] T021 [P] 實作 `SessionStore`，檔案：src/quiz_app/repositories/session_store.py（FR-019）
   - `create(role)`：以 `secrets.token_urlsafe(32)` 產生 token，存入 `dict[str, Session]` 並回傳 Session。
   - `get(token)`：找不到時回傳 None。
   - 不得記錄 token。
-- [ ] T022 [P] 實作 `ActivityRepository`，檔案：src/quiz_app/repositories/activity_repository.py（FR-003、FR-004；data-model.md 儲存庫）
+- [X] T022 [P] 實作 `ActivityRepository`，檔案：src/quiz_app/repositories/activity_repository.py（FR-003、FR-004；data-model.md 儲存庫）
   - 方法：`save_activity`、`find_activity_by_join_code`、`find_activity_by_id`、`used_join_codes`。
   - `find_current_activity()`：回傳唯一一個 `status != ENDED` 的活動，沒有則回傳 None。
   - 內部結構：`dict[activity_id, Activity]`、`dict[join_code, activity_id]`、`set[str]`（用過的代碼）。
-- [ ] T023 [P] 實作 `ParticipantRegistry`，檔案：src/quiz_app/repositories/participant_registry.py（FR-009）
+- [X] T023 [P] 實作 `ParticipantRegistry`，檔案：src/quiz_app/repositories/participant_registry.py（FR-009）
   - 方法：`find_by_session(token)`、`save(participant)`、`list_by_activity(activity_id)`。
   - 內部為 `dict[session_token, Participant]`。
-- [ ] T024 實作 `RoleGuard`（依賴 T018、T021），檔案：src/quiz_app/services/role_guard.py（FR-013、FR-014）
+- [X] T024 實作 `RoleGuard`（依賴 T018、T021），檔案：src/quiz_app/services/role_guard.py（FR-013、FR-014）
   - `require_session(token: str | None) -> Session`：無 token 或無效 token 時丟出 `UNAUTHENTICATED`。
   - `require_teacher(token) -> Session`：角色不是老師時丟出 `FORBIDDEN`。
-- [ ] T025 [P] 實作即時事件型別（依賴 T017），檔案：src/quiz_app/realtime/events.py（FR-022；research R-03）
+- [X] T025 [P] 實作即時事件型別（依賴 T017），檔案：src/quiz_app/realtime/events.py（FR-022；research R-03）
   - `EventType`（StrEnum）：`ROSTER_UPDATED = "roster.updated"`、
     `ACTIVITY_STATE_CHANGED = "activity.state_changed"`、`ERROR = "error"`。
   - `ServerEvent`：dataclass，欄位 `type`、`payload`，提供 `to_message() -> dict[str, object]`
@@ -224,16 +224,16 @@ python -m pytest
   - `EventPublisher`：Protocol，`publish(event, audience) -> None`。
   - 型別別名：`MessageHandler = Callable[[Session, dict[str, object]], None]`、
     `SnapshotProvider = Callable[[Session], list[ServerEvent]]`（不在圖表比對範圍，research R-10）。
-- [ ] T026 實作 `ConnectionHub`（依賴 T023、T025），檔案：src/quiz_app/realtime/connection_hub.py（FR-019、FR-022；contracts/websocket.md Audience）
+- [X] T026 實作 `ConnectionHub`（依賴 T023、T025），檔案：src/quiz_app/realtime/connection_hub.py（FR-019、FR-022；contracts/websocket.md Audience）
   - `register(session, websocket)` 與 `unregister(session, websocket)`。
   - `publish(event, audience)` 為**同步**方法：依 contracts 的 Audience 規則篩選連線後，把訊息放進
     每條連線的 `asyncio.Queue`；每條連線有一個傳送 task 依序送出。
   - 傳送失敗時移除該連線。
-- [ ] T027 [P] 實作 `MessageRouter`（依賴 T025），檔案：src/quiz_app/realtime/message_router.py（FR-012；research R-03）
+- [X] T027 [P] 實作 `MessageRouter`（依賴 T025），檔案：src/quiz_app/realtime/message_router.py（FR-012；research R-03）
   - `register(message_type, handler)`。
   - `dispatch(session, message)`：依 `message["type"]` 分派。
   - 未註冊的 type 以 hub 對該 `session_token` 推播 `error`（`UNKNOWN_MESSAGE`，「無法辨識的訊息類型。」）。
-- [ ] T028 實作 `RealtimeGateway` 類別與 `/ws` 端點（依賴 T021、T026、T027），檔案：src/quiz_app/realtime/gateway.py（FR-019；contracts/websocket.md）
+- [X] T028 實作 `RealtimeGateway` 類別與 `/ws` 端點（依賴 T021、T026、T027），檔案：src/quiz_app/realtime/gateway.py（FR-019；contracts/websocket.md）
   - 公開成員與類別圖一致：`auth_timeout_seconds: float = 5`（建構參數可覆寫）、
     `add_snapshot_provider(provider)`、`handle(websocket)`。
   - `handle` 流程：
@@ -243,50 +243,50 @@ python -m pytest
       初始快照。
     - 之後把每則訊息交給 `MessageRouter.dispatch`；斷線時 `hub.unregister`。
   - 斷線**不改變**在線狀態（research R-04）。
-- [ ] T029 實作錯誤處理器（依賴 T018），檔案：src/quiz_app/api/error_handlers.py（SC-006；憲章原則 I；contracts/http-api.md 錯誤格式）
+- [X] T029 實作錯誤處理器（依賴 T018），檔案：src/quiz_app/api/error_handlers.py（SC-006；憲章原則 I；contracts/http-api.md 錯誤格式）
   - `DomainError` 依 `http_status` 回傳 `{"error":{"code","message","details"}}`。
   - `RequestValidationError` 轉為 422 `INVALID_REQUEST`，以繁體中文列出欄位。
   - 其他例外回 500 `INTERNAL_ERROR`：完整錯誤只寫入伺服器 log，log 中不得出現通行碼與 token。
-- [ ] T030 實作 Pydantic 模型（依賴 T017），檔案：src/quiz_app/api/schemas.py（FR-002、FR-003、FR-006、FR-010；contracts/http-api.md）
+- [X] T030 實作 Pydantic 模型（依賴 T017），檔案：src/quiz_app/api/schemas.py（FR-002、FR-003、FR-006、FR-010；contracts/http-api.md）
   - 請求模型：`TeacherLoginRequest{passcode: str，min_length=1}`、
     `CreateActivityRequest{group_names: list[str], confirm_end_current: bool = False}`、
     `JoinRequest{join_code: str, group_name: str, nickname: str}`。
   - 回應模型：`SessionResponse`、`ActivityStateView`、`ActivityView`、`GroupView`、`RosterGroupView`、
     `RosterView`、`JoinableGroupsView`、`JoinResponse`、`MeResponse`。
   - 欄位名稱與型別完全依 contracts。
-- [ ] T031 實作相依注入（依賴 T024），檔案：src/quiz_app/api/deps.py（FR-014、FR-019）
+- [X] T031 實作相依注入（依賴 T024），檔案：src/quiz_app/api/deps.py（FR-014、FR-019）
   - 從 `Authorization: Bearer <token>` 取出 token（格式不符視為沒有 token）。
   - 提供 FastAPI dependencies：`get_container`、`current_session`（require_session）、
     `teacher_session`（require_teacher）、`student_session`（非學生丟 `FORBIDDEN`）。
-- [ ] T032 實作 `create_app`（依賴 T015 ~ T031），檔案：src/quiz_app/main.py（Setup；plan.md 結構）
+- [X] T032 實作 `create_app`（依賴 T015 ~ T031），檔案：src/quiz_app/main.py（Setup；plan.md 結構）
   - 簽名：`create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI`。
   - 建立 `AppContainer`（各 store、service、hub、router、gateway），放在 `app.state.container`。
   - 註冊錯誤處理器，掛載 `/static`。
   - 頁面路由 `/`、`/teacher`、`/student` 回傳 `static/` 中對應的 HTML。
   - 以 `RealtimeGateway.handle` 掛上 `/ws`。
   - 預留 lifespan，供 US3 啟停 `PresenceSweeper`。
-- [ ] T033 實作啟動入口（依賴 T032），檔案：src/quiz_app/__main__.py（Setup；research R-05、R-06）
+- [X] T033 實作啟動入口（依賴 T032），檔案：src/quiz_app/__main__.py（Setup；research R-05、R-06）
   - 載入 `Settings`；設定錯誤時以繁體中文印出原因並以非零代碼結束。
   - 以 `uvicorn.run(create_app(settings), host=settings.app_host, port=settings.app_port, workers=1)` 啟動。
-- [ ] T034 [P] 實作 `api_client.js`，檔案：src/quiz_app/static/js/api_client.js（憲章原則 I；FR-019）
+- [X] T034 [P] 實作 `api_client.js`，檔案：src/quiz_app/static/js/api_client.js（憲章原則 I；FR-019）
   - ES module，以 `fetch` 包裝；自動帶入 `TabIdentity` 的 Bearer token。
   - 解析統一錯誤格式並回傳 `{ok, status, data, error}`。
   - `showError(element, error)`：顯示 `error.message`，有 `details` 時逐項列出。
   - 網路錯誤顯示「無法連線到伺服器」，不得無訊息失敗。
-- [ ] T035 [P] 實作 `tab_identity.js`，讓 T013 通過，檔案：src/quiz_app/static/js/tab_identity.js（FR-019；research R-01）
+- [X] T035 [P] 實作 `tab_identity.js`，讓 T013 通過，檔案：src/quiz_app/static/js/tab_identity.js（FR-019；research R-01）
   - ES module，提供 `getToken`、`setToken`、`clearToken`、`init({storage, channelFactory, waitMs})`。
   - `init` 以 `BroadcastChannel("tab-identity")` 送出 `{kind:"who-has", token}`；300 ms 內收到
     `{kind:"i-have"}` 則清除 token。
   - 同時回應其他分頁的詢問。
   - 匯入模組時不得直接存取 DOM 或 `window`。
-- [ ] T036 [P] 實作 `realtime_client.js`，讓 T014 通過，檔案：src/quiz_app/static/js/realtime_client.js（FR-012、FR-022；contracts/websocket.md）
+- [X] T036 [P] 實作 `realtime_client.js`，讓 T014 通過，檔案：src/quiz_app/static/js/realtime_client.js（FR-012、FR-022；contracts/websocket.md）
   - ES module，`createRealtimeClient({url, token, heartbeat, handlers, socketFactory, timers})`。
   - 連線後先送 `auth`；`heartbeat=true` 時每 10 秒送 `heartbeat`。
   - 依 `type` 分派；以 `Map<activity_id, version>` 記錄版本，`activity.state_changed` 只處理同一活動
     中較新的版本。
   - 關閉代碼 4401 時呼叫 `onAuthFailed`。
   - 4400／1000／1001 時每 2 秒重連，最多 5 次，之後呼叫 `onDisconnected`（畫面顯示「與伺服器的連線中斷」）。
-- [ ] T037 [P] 建立共用樣式，檔案：src/quiz_app/static/css/app.css（Setup）
+- [X] T037 [P] 建立共用樣式，檔案：src/quiz_app/static/css/app.css（Setup）
   - 至少包含錯誤訊息、表單、組別列表表格、「權限不足」提示的樣式。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果；T006 ~ T014 全部通過後才可開始 user story。
@@ -303,11 +303,11 @@ python -m pytest
 
 ### Tests for User Story 1
 
-- [ ] T038 [P] [US1] 撰寫 `AuthService` 老師進入的單元測試，檔案：tests/unit/test_auth_service.py（FR-002；AC-008）
+- [X] T038 [P] [US1] 撰寫 `AuthService` 老師進入的單元測試，檔案：tests/unit/test_auth_service.py（FR-002；AC-008）
   - 正確通行碼回傳 `TEACHER` Session。
   - 錯誤通行碼丟出 `WRONG_PASSCODE`。
   - `teacher_passcode` 為 None 或空字串時丟出 `PASSCODE_NOT_CONFIGURED`。
-- [ ] T039 [P] [US1] 撰寫 `ActivityService` 建立活動的單元測試（使用假 publisher 與可控制的亂數），檔案：tests/unit/test_activity_service.py（FR-003、FR-004、FR-005、FR-022；AC-005、AC-027、AC-029）
+- [X] T039 [P] [US1] 撰寫 `ActivityService` 建立活動的單元測試（使用假 publisher 與可控制的亂數），檔案：tests/unit/test_activity_service.py（FR-003、FR-004、FR-005、FR-022；AC-005、AC-027、AC-029）
   - 正常建立：`PREPARING`、`version` 為 1、3 個組別。
   - 代碼一律為 6 碼數字；與已用代碼碰撞時會重抽；連續 50 次碰撞時丟出 `INTERNAL_ERROR`。
   - 有未結束的活動且 `confirm_end_current=False` 時丟出 `CONFIRM_END_REQUIRED`，舊活動狀態與
@@ -316,7 +316,7 @@ python -m pytest
     `Audience(activity_id=舊活動)` 發布一則 `activity.state_changed`。
   - 已確認但組別驗證失敗時丟出 `INVALID_GROUPS`，且舊活動**未**結束。
   - `get_current_activity`：沒有活動時回傳 None，有活動時回傳該活動。
-- [ ] T040 [P] [US1] 撰寫 US1 整合測試，檔案：tests/integration/test_us1_teacher_activity.py（FR-002 ~ FR-005；AC-005 ~ AC-008、AC-027、AC-029）
+- [X] T040 [P] [US1] 撰寫 US1 整合測試，檔案：tests/integration/test_us1_teacher_activity.py（FR-002 ~ FR-005；AC-005 ~ AC-008、AC-027、AC-029）
   - `test_ac_008_wrong_passcode_rejected`
   - `test_passcode_not_configured_returns_503`
   - `test_ac_005_create_activity_three_groups`
@@ -325,11 +325,11 @@ python -m pytest
   - `test_ac_027_confirmed_create_ends_old_activity`
   - `test_ac_029_unconfirmed_create_keeps_in_progress_activity`：以 `seed_activity` 建立 `IN_PROGRESS` 的活動。
   - `test_current_activity_null_then_present`
-- [ ] T041 [P] [US1] 撰寫 US1 契約測試，檔案：tests/contract/test_us1_contract.py（FR-002 ~ FR-004；SC-006；contracts/http-api.md）
+- [X] T041 [P] [US1] 撰寫 US1 契約測試，檔案：tests/contract/test_us1_contract.py（FR-002 ~ FR-004；SC-006；contracts/http-api.md）
   - 驗證下列端點的狀態碼與欄位名稱：`POST /api/sessions/teacher`（201／401／422／503）、
     `GET /api/teacher/activity`、`POST /api/teacher/activities`（201／409／422）。
   - `join_code` 符合 `^\d{6}$`。
-- [ ] T042 [P] [US1] 撰寫老師畫面狀態判斷的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-003、FR-013；AC-004）
+- [X] T042 [P] [US1] 撰寫老師畫面狀態判斷的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-003、FR-013；AC-004）
   - `teacherPageState(status, body)`：
     - **正常案例**：200 且有活動時回傳 `"activity"`。
     - **邊界案例**：200 且 `activity: null` 時回傳 `"empty"`；403 時回傳 `"forbidden"`；401 時回傳
@@ -337,39 +337,40 @@ python -m pytest
 
 ### Implementation for User Story 1
 
-- [ ] T043 [US1] 實作 `AuthService.enter_as_teacher(passcode)`（依賴 T016、T021），檔案：src/quiz_app/services/auth_service.py（FR-001、FR-002；AC-008）
+- [X] T043 [US1] 實作 `AuthService.enter_as_teacher(passcode)`（依賴 T016、T021），檔案：src/quiz_app/services/auth_service.py（FR-001、FR-002；AC-008）
   - 通行碼未設定時丟出 `PASSCODE_NOT_CONFIGURED`。
   - 以 `secrets.compare_digest` 比對；不符時丟出 `WRONG_PASSCODE`。
   - 符合時以 `SessionStore.create(Role.TEACHER)` 建立 Session。
-- [ ] T044 [US1] 實作 `ActivityService`（依賴 T019、T020、T022、T025），檔案：src/quiz_app/services/activity_service.py（FR-003 ~ FR-005、FR-022；AC-005 ~ AC-007、AC-027、AC-029）
+- [X] T044 [US1] 實作 `ActivityService`（依賴 T019、T020、T022、T025），檔案：src/quiz_app/services/activity_service.py（FR-003 ~ FR-005、FR-022；AC-005 ~ AC-007、AC-027、AC-029）
   - `create_activity(session, group_names, confirm_end_current)` 依下列順序處理：
     1. `find_current_activity()`。
     2. 有未結束活動且未確認時丟出 `CONFIRM_END_REQUIRED`。
     3. `validate_group_names()`，有錯誤時丟出 `INVALID_GROUPS(details)`。
-    4. 有舊活動時呼叫 `old.end()`，並發布
-       `ServerEvent(ACTIVITY_STATE_CHANGED, old.to_state_payload())` 給 `Audience(activity_id=old.activity_id)`。
-    5. `_generate_unique_join_code()`（類別圖中的私有方法 `- generate_unique_join_code`）：
+    4. `_generate_unique_join_code()`（類別圖中的私有方法 `- generate_unique_join_code`）：
        `secrets.randbelow(10**6)` 補零成 6 碼，避開 `used_join_codes()`，
-       最多重試 50 次。
+       最多重試 50 次。**在結束舊活動之前**產生，代碼產生失敗時舊活動不受影響（實作時調整順序，
+       已同步時序圖）。
+    5. 有舊活動時呼叫 `old.end()`，並發布
+       `ServerEvent(ACTIVITY_STATE_CHANGED, old.to_state_payload())` 給 `Audience(activity_id=old.activity_id)`。
     6. `save_activity()`。
   - `get_current_activity(session)`。
   - 方法為同步且不含 `await`，讀取與寫入之間不得插入 `await`；不使用 `asyncio.Lock`（research R-05）。
-- [ ] T045 [US1] 實作 `POST /api/sessions/teacher`（依賴 T030、T043），檔案：src/quiz_app/api/auth_controller.py（FR-001、FR-002；AC-008）
+- [X] T045 [US1] 實作 `POST /api/sessions/teacher`（依賴 T030、T043），檔案：src/quiz_app/api/auth_controller.py（FR-001、FR-002；AC-008）
   - 成功回傳 201 `{token, role}`；錯誤依 contracts 回傳。
-- [ ] T046 [US1] 實作老師活動 API（依賴 T031、T044），檔案：src/quiz_app/api/activity_controller.py（FR-003、FR-014；AC-005、AC-027、AC-029）
+- [X] T046 [US1] 實作老師活動 API（依賴 T031、T044），檔案：src/quiz_app/api/activity_controller.py（FR-003、FR-014；AC-005、AC-027、AC-029）
   - `GET /api/teacher/activity` 回傳 `{activity: ActivityView | null}`。
   - `POST /api/teacher/activities` 回傳 201 `{activity}`。
   - 兩者都使用 `teacher_session` dependency。
-- [ ] T047 [US1] 掛載 US1 路由（依賴 T045、T046），檔案：src/quiz_app/main.py（FR-001、FR-003）
+- [X] T047 [US1] 掛載 US1 路由（依賴 T045、T046），檔案：src/quiz_app/main.py（FR-001、FR-003）
   - 在 `create_app` 中 `include_router` AuthController 與 ActivityController。
-- [ ] T048 [P] [US1] 實作 `view_state.js` 的 `teacherPageState`，讓 T042 通過，檔案：src/quiz_app/static/js/view_state.js（FR-003、FR-013；AC-004）
+- [X] T048 [P] [US1] 實作 `view_state.js` 的 `teacherPageState`，讓 T042 通過，檔案：src/quiz_app/static/js/view_state.js（FR-003、FR-013；AC-004）
   - ES module，純函式，不得存取 DOM 或 `window`。
-- [ ] T049 [P] [US1] 實作角色進入畫面，檔案：src/quiz_app/static/index.html、src/quiz_app/static/js/role_entry_view.js（FR-001、FR-002、FR-019；AC-008）
+- [X] T049 [P] [US1] 實作角色進入畫面，檔案：src/quiz_app/static/index.html、src/quiz_app/static/js/role_entry_view.js（FR-001、FR-002、FR-019；AC-008）
   - 頁面載入先呼叫 `TabIdentity.init()`。
   - 提供「老師」「學生」兩個選項；選老師時顯示通行碼輸入框。
   - 送出後 `POST /api/sessions/teacher`：成功時 `setToken` 並導向 `/teacher`；失敗時以 `showError` 顯示訊息。
   - 「學生」按鈕先保留，於 T064 實作。
-- [ ] T050 [US1] 實作老師管理畫面的活動部分（依賴 T048），檔案：src/quiz_app/static/teacher.html、src/quiz_app/static/js/teacher_console_view.js（FR-003、FR-013；AC-004、AC-005、AC-027、AC-029）
+- [X] T050 [US1] 實作老師管理畫面的活動部分（依賴 T048），檔案：src/quiz_app/static/teacher.html、src/quiz_app/static/js/teacher_console_view.js（FR-003、FR-013；AC-004、AC-005、AC-027、AC-029）
   - 載入時先 `TabIdentity.init()`，再 `GET /api/teacher/activity`，依 `teacherPageState()` 的結果顯示：
     - `"redirect_login"`：清除 token 並回到 `/`。
     - `"forbidden"`：只顯示「權限不足」，不渲染任何活動元素。

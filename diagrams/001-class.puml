@@ -293,5 +293,7 @@ ConnectionHub --> ParticipantRegistry : 解析 Audience
 ConnectionHub ..> ServerEvent
 ConnectionHub ..> Audience
 MessageRouter --> MembershipService : heartbeat
+MessageRouter --> EventPublisher : 回覆 error
+SessionStore --> Clock : created_at
 PresenceSweeper --> MembershipService : expire_stale
 @enduml
