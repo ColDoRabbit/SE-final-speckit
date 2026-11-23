@@ -1,6 +1,6 @@
 @startuml 001-component
 ' 子功能 001：使用者角色與組別 — 組件圖
-' 對應需求：FR-001 ~ FR-017、FR-019、FR-021（FR-018、FR-020 已移除）
+' 對應需求：FR-001 ~ FR-017、FR-019、FR-021、FR-022（FR-018、FR-020 已移除）
 ' 部署範圍：單一電腦，以多個瀏覽器分頁模擬老師與學生（FR-019）
 !pragma layout smetana
 skinparam defaultFontName "Microsoft JhengHei"
@@ -42,7 +42,7 @@ Student --> GroupWaitingView
 RoleEntryView --> AuthController : 選擇角色／老師通行碼
 TeacherConsoleView --> ActivityController : 目前活動、建立活動、查詢組別人數
 StudentJoinView --> JoinController : 活動代碼＋組別＋暱稱
-GroupWaitingView --> JoinController : 定期連繫（heartbeat）、離開活動
+GroupWaitingView --> JoinController : 定期連繫（heartbeat，回傳活動狀態）、離開活動
 
 AuthController --> AuthService
 AuthService --> LocalConfig : 讀取 TEACHER_PASSCODE

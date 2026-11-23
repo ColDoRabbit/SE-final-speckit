@@ -1,6 +1,6 @@
 @startuml 001-class
 ' 子功能 001：使用者角色與組別 — 類別圖
-' 對應需求：FR-001 ~ FR-017、FR-019、FR-021（FR-018、FR-020 已移除）
+' 對應需求：FR-001 ~ FR-017、FR-019、FR-021、FR-022（FR-018、FR-020 已移除）
 !pragma layout smetana
 skinparam defaultFontName "Microsoft JhengHei"
 title 子功能 001：使用者角色與組別 — 類別圖
@@ -39,7 +39,7 @@ class Activity {
 note right of Activity
   isJoinable：PREPARING / IN_PROGRESS 為 true，ENDED 為 false（FR-015）
   isGroupLocked：IN_PROGRESS 時為 true，禁止換組（FR-017）
-  end：建立新活動時由 ActivityService 呼叫，將舊活動設為 ENDED（FR-003）
+  end：老師確認後建立新活動時由 ActivityService 呼叫，將舊活動設為 ENDED（FR-003）
 end note
 
 class Group {
@@ -92,7 +92,7 @@ class RoleGuard {
 }
 
 class ActivityService {
-  + createActivity(session: Session, groupNames: list[str]): Activity
+  + createActivity(session: Session, groupNames: list[str], confirmEndCurrent: bool): Activity
   + getCurrentActivity(session: Session): Activity | None
   + getRoster(session: Session, activityId: str): list[GroupRosterEntry]
   - generateUniqueJoinCode(): str
@@ -101,7 +101,7 @@ class ActivityService {
 class MembershipService {
   + {static} PRESENCE_TIMEOUT_SECONDS: int = 30
   + joinGroup(session: Session, joinCode: str, groupName: str, nickname: str): Participant
-  + heartbeat(session: Session): None
+  + heartbeat(session: Session): ActivityStatus
   + leave(session: Session): None
   + listOnlineMembers(activityId: str, now: datetime): dict[str, list[Participant]]
 }

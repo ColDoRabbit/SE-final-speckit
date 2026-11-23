@@ -1,6 +1,6 @@
 @startuml 001-sequence-create-activity
 ' 子功能 001 — 時序圖：老師進入並建立活動
-' 對應：US-01；FR-001 ~ FR-005；AC-005 ~ AC-008、AC-027
+' 對應：US-01；FR-001 ~ FR-005；AC-005 ~ AC-008、AC-027、AC-029
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：老師進入系統並建立活動（US-01）
 
@@ -51,10 +51,19 @@ end
 
 == 建立活動並設定組別（FR-003 ~ FR-005） ==
 Teacher -> TeacherConsoleView : 輸入組別名稱清單並送出
-TeacherConsoleView -> ActivityController : POST 建立活動(groupNames)
+opt 已有未結束的活動
+  TeacherConsoleView --> Teacher : 詢問「目前活動將結束，是否繼續？」
+  Teacher -> TeacherConsoleView : 確認或取消
+end
+TeacherConsoleView -> ActivityController : POST 建立活動(groupNames, confirmEndCurrent)
 ActivityController -> RoleGuard : requireTeacher(session)
 RoleGuard --> ActivityController : 通過
-ActivityController -> ActivityService : createActivity(session, groupNames)
+ActivityController -> ActivityService : createActivity(session, groupNames, confirmEndCurrent)
+ActivityService -> ActivityRepository : findCurrentActivity()
+alt 有未結束的活動且 confirmEndCurrent 為 false（AC-029）
+  ActivityService --> ActivityController : 錯誤：需確認結束目前活動
+  ActivityController --> TeacherConsoleView : 顯示錯誤，不建立活動，舊活動維持原狀態
+else 無未結束的活動，或已確認
 ActivityService -> InputValidator : validateGroupNames(groupNames)
 alt 驗證失敗（AC-006 重複、AC-007 少於 2 組等）
   InputValidator --> ActivityService : list[ValidationError]
@@ -62,8 +71,7 @@ alt 驗證失敗（AC-006 重複、AC-007 少於 2 組等）
   ActivityController --> TeacherConsoleView : 顯示具體錯誤，不建立活動
 else 驗證通過（AC-005）
   InputValidator --> ActivityService : 無錯誤
-  ActivityService -> ActivityRepository : findCurrentActivity()
-  opt 已有未結束的舊活動（AC-027）
+  opt 已有未結束的舊活動且已確認（AC-027）
     ActivityService -> ActivityService : oldActivity.end()（狀態改為 ENDED）
   end
   ActivityService -> ActivityService : generateUniqueJoinCode()
@@ -71,6 +79,7 @@ else 驗證通過（AC-005）
   ActivityService --> ActivityController : Activity
   ActivityController --> TeacherConsoleView : 活動代碼與組別清單
   TeacherConsoleView --> Teacher : 顯示活動代碼
+end
 end
 
 @enduml

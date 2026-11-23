@@ -1,7 +1,7 @@
 @startuml 001-sequence-student-join
 ' 子功能 001 — 時序圖：學生加入組別
-' 對應：US-02；FR-006 ~ FR-009、FR-012、FR-015 ~ FR-017、FR-021
-' 驗收：AC-001、AC-002、AC-009、AC-010、AC-014 ~ AC-017、AC-019、AC-020、AC-026、AC-028
+' 對應：US-02；FR-006 ~ FR-009、FR-012、FR-015 ~ FR-017、FR-021、FR-022
+' 驗收：AC-001、AC-002、AC-009、AC-010、AC-014 ~ AC-017、AC-019、AC-020、AC-026、AC-028、AC-030
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：學生輸入活動代碼、暱稱並加入組別（US-02）
 
@@ -62,10 +62,16 @@ else 資料皆有效
   end
 end
 
-loop 在等待畫面期間（FR-012）
+loop 在等待畫面期間，每 3 秒（FR-012）
   GroupWaitingView -> JoinController : POST heartbeat
   JoinController -> MembershipService : heartbeat(session)
   MembershipService -> ParticipantRegistry : 更新 lastSeenAt
+  MembershipService --> JoinController : 活動狀態（由伺服器判定）
+  JoinController --> GroupWaitingView : 活動狀態
+  opt 活動狀態為 ENDED（FR-022、AC-030）
+    GroupWaitingView --> Student : 顯示「活動已結束」
+    GroupWaitingView -> StudentJoinView : 回到加入畫面
+  end
 end
 
 == 離開活動（FR-021） ==
