@@ -1,6 +1,6 @@
 @startuml 001-sequence-roster-and-guard
 ' 子功能 001 — 時序圖：老師查看組別人數、學生被拒絕存取管理功能
-' 對應：US-03、US-02；FR-010 ~ FR-014、FR-018 ~ FR-020；AC-003、AC-004、AC-011 ~ AC-014、AC-018、AC-021 ~ AC-023
+' 對應：US-03、US-02；FR-003、FR-010 ~ FR-014、FR-019；AC-003、AC-004、AC-011 ~ AC-014、AC-018、AC-022、AC-023
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：老師查看組別人數與伺服器端存取控制（US-03、US-02）
 
@@ -16,7 +16,7 @@ database "ActivityRepository" as ActivityRepository
 participant "ParticipantRegistry" as ParticipantRegistry
 
 == 老師查看組別列表（FR-010 ~ FR-012） ==
-Teacher -> TeacherConsoleView : 從活動列表點選一場活動（FR-020）
+Teacher -> TeacherConsoleView : 管理頁面直接顯示目前活動（FR-003）
 loop 每 3 秒自動更新，或人數變動時（SC-004）
   TeacherConsoleView -> ActivityController : GET 組別列表(activityId)
   ActivityController -> RoleGuard : requireTeacher(session)
@@ -29,8 +29,7 @@ loop 每 3 秒自動更新，或人數變動時（SC-004）
   MembershipService -> ParticipantRegistry : listByActivity(activityId)
   note right of MembershipService
     只計入 lastSeenAt 在 30 秒內
-    且 leftAt 為空的參與者（AC-014、AC-026）；
-    重新啟動後為空，人數為 0（AC-021）
+    且 leftAt 為空的參與者（AC-014、AC-026）
   end note
   MembershipService --> ActivityService : 各組在線成員
   ActivityService --> ActivityController : list[GroupRosterEntry]（含 0 人組別，AC-013）

@@ -1,7 +1,7 @@
 @startuml 001-sequence-student-join
 ' 子功能 001 — 時序圖：學生加入組別
 ' 對應：US-02；FR-006 ~ FR-009、FR-012、FR-015 ~ FR-017、FR-021
-' 驗收：AC-001、AC-002、AC-009、AC-010、AC-014 ~ AC-017、AC-019、AC-020、AC-026
+' 驗收：AC-001、AC-002、AC-009、AC-010、AC-014 ~ AC-017、AC-019、AC-020、AC-026、AC-028
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：學生輸入活動代碼、暱稱並加入組別（US-02）
 
@@ -41,7 +41,7 @@ else 未選組別（AC-002）
 else 組別不屬於此活動（AC-009）
   MembershipService --> JoinController : 錯誤：該組別不存在
   JoinController --> StudentJoinView : 顯示錯誤，不得進入
-else 暱稱空白、過長或同組重複（AC-017）
+else 暱稱空白或過長（AC-017；不檢查重複，AC-028）
   MembershipService -> InputValidator : validateNickname(nickname)
   MembershipService --> JoinController : 錯誤：指出暱稱問題
   JoinController --> StudentJoinView : 顯示錯誤，不得進入

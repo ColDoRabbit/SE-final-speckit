@@ -1,6 +1,6 @@
 @startuml 001-class
 ' 子功能 001：使用者角色與組別 — 類別圖
-' 對應需求：FR-001 ~ FR-021
+' 對應需求：FR-001 ~ FR-017、FR-019、FR-021（FR-018、FR-020 已移除）
 !pragma layout smetana
 skinparam defaultFontName "Microsoft JhengHei"
 title 子功能 001：使用者角色與組別 — 類別圖
@@ -26,14 +26,6 @@ note right of Session
   同瀏覽器的分頁不共用身分（FR-019）
 end note
 
-class ActivitySummary {
-  + activityId: str
-  + joinCode: str
-  + createdAt: datetime
-  + status: ActivityStatus
-  + groupCount: int
-}
-
 class Activity {
   + activityId: str
   + joinCode: str
@@ -42,10 +34,12 @@ class Activity {
   + findGroupByName(name: str): Group | None
   + isJoinable(): bool
   + isGroupLocked(): bool
+  + end(): None
 }
 note right of Activity
   isJoinable：PREPARING / IN_PROGRESS 為 true，ENDED 為 false（FR-015）
   isGroupLocked：IN_PROGRESS 時為 true，禁止換組（FR-017）
+  end：建立新活動時由 ActivityService 呼叫，將舊活動設為 ENDED（FR-003）
 end note
 
 class Group {
@@ -99,7 +93,7 @@ class RoleGuard {
 
 class ActivityService {
   + createActivity(session: Session, groupNames: list[str]): Activity
-  + listOpenActivities(session: Session): list[ActivitySummary]
+  + getCurrentActivity(session: Session): Activity | None
   + getRoster(session: Session, activityId: str): list[GroupRosterEntry]
   - generateUniqueJoinCode(): str
 }
@@ -113,20 +107,22 @@ class MembershipService {
 }
 
 class ParticipantRegistry {
-  ' 僅存在記憶體，不跨重新啟動保留（FR-018）
   + findBySession(sessionId: str): Participant | None
   + save(participant: Participant): None
   + listByActivity(activityId: str): list[Participant]
 }
 
 interface ActivityRepository {
-  ' 保存於本機，跨重新啟動保留（FR-018）
   + saveActivity(activity: Activity, groups: list[Group]): None
   + findActivityByJoinCode(code: str): Activity | None
   + findActivityById(activityId: str): Activity | None
-  + listActivitiesNotEnded(): list[Activity]
+  + findCurrentActivity(): Activity | None
   + listGroups(activityId: str): list[Group]
 }
+note bottom of ActivityRepository
+  所有資料僅存在記憶體，
+  伺服器重新啟動後清空
+end note
 
 Session --> Role
 Activity --> ActivityStatus
@@ -140,7 +136,6 @@ ActivityService --> RoleGuard
 ActivityService --> InputValidator
 ActivityService --> ActivityRepository
 ActivityService ..> GroupRosterEntry : 產生
-ActivityService ..> ActivitySummary : 產生
 MembershipService --> InputValidator
 MembershipService --> ActivityRepository
 MembershipService --> ParticipantRegistry
