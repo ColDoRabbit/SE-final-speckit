@@ -1,145 +1,241 @@
 @startuml 001-class
 ' 子功能 001：使用者角色與組別 — 類別圖
 ' 對應需求：FR-001 ~ FR-017、FR-019、FR-021、FR-022（FR-018、FR-020 已移除）
-!pragma layout smetana
+' 技術對應（plan.md）：Python 3.11+ / FastAPI；名稱與程式碼一致（snake_case），型別為 Python 型別標註
+' 版面引擎使用 ELK：smetana 會讓圖片寬度超過 PlantUML 預設上限 4096 px 而被裁切
+!pragma layout elk
 skinparam defaultFontName "Microsoft JhengHei"
 title 子功能 001：使用者角色與組別 — 類別圖
 
-enum Role {
-  TEACHER
-  STUDENT
+package "domain" {
+  enum Role {
+    TEACHER
+    STUDENT
+  }
+
+  enum ActivityStatus {
+    PREPARING
+    IN_PROGRESS
+    ENDED
+  }
+
+  class Session {
+    + token: str
+    + role: Role
+    + created_at: datetime
+  }
+  note right of Session
+    每個瀏覽器分頁各自持有一個 token（sessionStorage），
+    同瀏覽器的分頁不共用身分（FR-019）
+  end note
+
+  class Activity {
+    + activity_id: str
+    + join_code: str
+    + status: ActivityStatus
+    + version: int
+    + created_at: datetime
+    + groups: list[Group]
+    + find_group_by_name(name: str): Group | None
+    + is_joinable(): bool
+    + is_group_locked(): bool
+    + end(): None
+    + to_state_payload(): dict[str, object]
+  }
+  note right of Activity
+    is_joinable：PREPARING / IN_PROGRESS 為 True（FR-015）
+    is_group_locked：IN_PROGRESS 時為 True（FR-017）
+    end：狀態改為 ENDED 並遞增 version（FR-003）
+    to_state_payload：activity.state_changed 事件內容，
+    後續子功能擴充欄位沿用（research R-03）
+  end note
+
+  class Group {
+    + group_id: str
+    + name: str
+  }
+
+  class Participant {
+    + session_token: str
+    + nickname: str
+    + activity_id: str
+    + group_id: str
+    + joined_at: datetime
+    + last_seen: float
+    + left_at: datetime | None
+    + is_online(now_monotonic: float, timeout_seconds: float): bool
+  }
+
+  class GroupRosterEntry {
+    + group_id: str
+    + name: str
+    + online_count: int
+    + member_nicknames: list[str]
+  }
+
+  class ValidationError {
+    + field: str
+    + message: str
+  }
+
+  class DomainError {
+    + code: str
+    + message: str
+    + http_status: int
+    + details: list[ValidationError]
+  }
 }
 
-enum ActivityStatus {
-  PREPARING
-  IN_PROGRESS
-  ENDED
+package "services" {
+  class InputValidator {
+    + {static} MIN_GROUPS: int = 2
+    + {static} MAX_GROUPS: int = 20
+    + {static} MAX_NAME_LENGTH: int = 20
+    + validate_group_names(names: list[str]): list[ValidationError]
+    + validate_join_code(code: str): list[ValidationError]
+    + validate_nickname(nickname: str): list[ValidationError]
+    + normalize_name(name: str): str
+  }
+
+  class AuthService {
+    + enter_as_teacher(passcode: str): Session
+    + enter_as_student(): Session
+  }
+
+  class RoleGuard {
+    + require_session(token: str | None): Session
+    + require_teacher(token: str | None): Session
+  }
+
+  class ActivityService {
+    + create_activity(session: Session, group_names: list[str], confirm_end_current: bool): Activity
+    + get_current_activity(session: Session): Activity | None
+    + get_roster(session: Session, activity_id: str): list[GroupRosterEntry]
+    - generate_unique_join_code(): str
+  }
+
+  class MembershipService {
+    + {static} PRESENCE_TIMEOUT_SECONDS: float = 30
+    + get_joinable_activity(join_code: str): Activity
+    + get_participant(session: Session): Participant | None
+    + join_group(session: Session, join_code: str, group_name: str, nickname: str): Participant
+    + heartbeat(session: Session): ActivityStatus | None
+    + leave(session: Session): None
+    + list_online_members(activity_id: str): dict[str, list[Participant]]
+    + expire_stale(): set[str]
+  }
 }
 
-class Session {
-  + sessionId: str
-  + role: Role
-  + createdAt: datetime
-}
-note right of Session
-  每個瀏覽器分頁各自持有一個 Session，
-  同瀏覽器的分頁不共用身分（FR-019）
-end note
+package "repositories（僅記憶體）" {
+  class SessionStore {
+    + create(role: Role): Session
+    + get(token: str): Session | None
+  }
 
-class Activity {
-  + activityId: str
-  + joinCode: str
-  + status: ActivityStatus
-  + createdAt: datetime
-  + findGroupByName(name: str): Group | None
-  + isJoinable(): bool
-  + isGroupLocked(): bool
-  + end(): None
-}
-note right of Activity
-  isJoinable：PREPARING / IN_PROGRESS 為 true，ENDED 為 false（FR-015）
-  isGroupLocked：IN_PROGRESS 時為 true，禁止換組（FR-017）
-  end：老師確認後建立新活動時由 ActivityService 呼叫，將舊活動設為 ENDED（FR-003）
-end note
+  class ParticipantRegistry {
+    + find_by_session(token: str): Participant | None
+    + save(participant: Participant): None
+    + list_by_activity(activity_id: str): list[Participant]
+  }
 
-class Group {
-  + groupId: str
-  + name: str
-  + activityId: str
+  class ActivityRepository {
+    + save_activity(activity: Activity): None
+    + find_activity_by_join_code(code: str): Activity | None
+    + find_activity_by_id(activity_id: str): Activity | None
+    + find_current_activity(): Activity | None
+    + used_join_codes(): set[str]
+  }
+  note bottom of ActivityRepository
+    所有資料僅存在記憶體，
+    伺服器重新啟動後清空
+  end note
 }
 
-class Participant {
-  + participantId: str
-  + sessionId: str
-  + nickname: str
-  + activityId: str
-  + groupId: str
-  + joinedAt: datetime
-  + lastSeenAt: datetime
-  + leftAt: datetime | None
-  + isOnline(now: datetime, timeoutSeconds: int): bool
+package "realtime" {
+  enum EventType {
+    ROSTER_UPDATED = "roster.updated"
+    ACTIVITY_STATE_CHANGED = "activity.state_changed"
+    ERROR = "error"
+  }
+
+  class ServerEvent {
+    + type: EventType
+    + payload: dict[str, object]
+  }
+
+  class Audience {
+    + activity_id: str | None
+    + role: Role | None
+    + group_id: str | None
+    + session_token: str | None
+  }
+
+  interface EventPublisher {
+    + publish(event: ServerEvent, audience: Audience): None
+  }
+
+  class ConnectionHub {
+    + register(session: Session, websocket: WebSocket): None
+    + unregister(session: Session, websocket: WebSocket): None
+    + publish(event: ServerEvent, audience: Audience): None
+  }
+
+  class MessageRouter {
+    + register(message_type: str, handler: MessageHandler): None
+    + dispatch(session: Session, message: dict[str, object]): None
+  }
+  note bottom of MessageRouter
+    本子功能只註冊 "heartbeat"；
+    後續子功能以 register 加入新訊息（如 buzz.submit）
+  end note
+
+  class PresenceSweeper {
+    + {static} INTERVAL_SECONDS: float = 1
+    + run(): None
+    + sweep_once(): None
+  }
 }
 
-class GroupRosterEntry {
-  + groupId: str
-  + name: str
-  + onlineCount: int
-  + memberNicknames: list[str]
-}
+package "infra" {
+  interface Clock {
+    + now(): datetime
+    + monotonic(): float
+  }
 
-class ValidationError {
-  + field: str
-  + message: str
+  class Settings {
+    + teacher_passcode: str | None
+    + app_host: str = "127.0.0.1"
+    + app_port: int = 8000
+  }
 }
-
-class InputValidator {
-  + {static} MIN_GROUPS: int = 2
-  + {static} MAX_GROUPS: int = 20
-  + {static} MAX_NAME_LENGTH: int = 20
-  + validateGroupNames(names: list[str]): list[ValidationError]
-  + validateJoinCode(code: str): list[ValidationError]
-  + validateNickname(nickname: str): list[ValidationError]
-  + normalizeName(name: str): str
-}
-
-class AuthService {
-  + enterAsTeacher(passcode: str): Session
-  + enterAsStudent(): Session
-}
-
-class RoleGuard {
-  + requireTeacher(session: Session): None
-}
-
-class ActivityService {
-  + createActivity(session: Session, groupNames: list[str], confirmEndCurrent: bool): Activity
-  + getCurrentActivity(session: Session): Activity | None
-  + getRoster(session: Session, activityId: str): list[GroupRosterEntry]
-  - generateUniqueJoinCode(): str
-}
-
-class MembershipService {
-  + {static} PRESENCE_TIMEOUT_SECONDS: int = 30
-  + joinGroup(session: Session, joinCode: str, groupName: str, nickname: str): Participant
-  + heartbeat(session: Session): ActivityStatus
-  + leave(session: Session): None
-  + listOnlineMembers(activityId: str, now: datetime): dict[str, list[Participant]]
-}
-
-class ParticipantRegistry {
-  + findBySession(sessionId: str): Participant | None
-  + save(participant: Participant): None
-  + listByActivity(activityId: str): list[Participant]
-}
-
-interface ActivityRepository {
-  + saveActivity(activity: Activity, groups: list[Group]): None
-  + findActivityByJoinCode(code: str): Activity | None
-  + findActivityById(activityId: str): Activity | None
-  + findCurrentActivity(): Activity | None
-  + listGroups(activityId: str): list[Group]
-}
-note bottom of ActivityRepository
-  所有資料僅存在記憶體，
-  伺服器重新啟動後清空
-end note
 
 Session --> Role
 Activity --> ActivityStatus
 Activity "1" *-- "2..20" Group : 包含
 Group "1" o-- "0..*" Participant : 在線成員
-Participant --> Session : 對應
+Participant --> Session : 對應 token
+DomainError o-- ValidationError
 
-AuthService ..> Session : 建立
-RoleGuard ..> Session : 檢查角色
-ActivityService --> RoleGuard
+AuthService --> SessionStore
+AuthService --> Settings : 讀取通行碼
+RoleGuard --> SessionStore
 ActivityService --> InputValidator
 ActivityService --> ActivityRepository
+ActivityService --> MembershipService : 取得在線成員
+ActivityService --> EventPublisher : activity.state_changed
 ActivityService ..> GroupRosterEntry : 產生
 MembershipService --> InputValidator
 MembershipService --> ActivityRepository
 MembershipService --> ParticipantRegistry
-ActivityService --> MembershipService : 取得在線成員
+MembershipService --> EventPublisher : roster.updated
+MembershipService --> Clock
+ActivityService --> Clock
 InputValidator ..> ValidationError : 產生
-
+ServerEvent --> EventType
+EventPublisher <|.. ConnectionHub
+ConnectionHub --> ParticipantRegistry : 解析 Audience
+ConnectionHub ..> ServerEvent
+ConnectionHub ..> Audience
+MessageRouter --> MembershipService : heartbeat
+PresenceSweeper --> MembershipService : expire_stale
 @enduml

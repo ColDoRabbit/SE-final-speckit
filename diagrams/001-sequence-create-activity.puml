@@ -1,51 +1,53 @@
 @startuml 001-sequence-create-activity
 ' 子功能 001 — 時序圖：老師進入並建立活動
-' 對應：US-01；FR-001 ~ FR-005；AC-005 ~ AC-008、AC-027、AC-029
+' 對應：US-01；FR-001 ~ FR-005、FR-019、FR-022；AC-005 ~ AC-008、AC-027、AC-029、AC-030
+' 技術對應（plan.md）：HTTP API 以 Authorization: Bearer <token> 識別分頁；推播走 ConnectionHub
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：老師進入系統並建立活動（US-01）
 
 actor "老師" as Teacher
 participant "RoleEntryView" as RoleEntryView
+participant "TabIdentity" as TabIdentity
 participant "TeacherConsoleView" as TeacherConsoleView
 participant "AuthController" as AuthController
 participant "AuthService" as AuthService
-participant "LocalConfig" as LocalConfig
+participant "Settings" as Settings
 participant "ActivityController" as ActivityController
 participant "RoleGuard" as RoleGuard
 participant "ActivityService" as ActivityService
 participant "InputValidator" as InputValidator
 database "ActivityRepository" as ActivityRepository
+participant "ConnectionHub" as ConnectionHub
 
-== 以老師身分進入（FR-001、FR-002） ==
+== 以老師身分進入（FR-001、FR-002、FR-019） ==
 Teacher -> RoleEntryView : 選擇「老師」並輸入通行碼
-RoleEntryView -> AuthController : POST 老師進入(passcode)
-AuthController -> AuthService : enterAsTeacher(passcode)
-AuthService -> LocalConfig : 讀取 TEACHER_PASSCODE
+RoleEntryView -> AuthController : POST /api/sessions/teacher {passcode}
+AuthController -> AuthService : enter_as_teacher(passcode)
+AuthService -> Settings : teacher_passcode
 alt 未設定通行碼
-  AuthService --> AuthController : 錯誤：系統尚未設定老師通行碼
-  AuthController --> RoleEntryView : 錯誤訊息
+  AuthService --> AuthController : DomainError(PASSCODE_NOT_CONFIGURED)
+  AuthController --> RoleEntryView : 503「系統尚未設定老師通行碼」
 else 通行碼錯誤（AC-008）
-  AuthService --> AuthController : 錯誤：通行碼錯誤
-  AuthController --> RoleEntryView : 錯誤訊息，不得進入
+  AuthService --> AuthController : DomainError(WRONG_PASSCODE)
+  AuthController --> RoleEntryView : 401「通行碼錯誤」，不得進入
 else 通行碼正確
-  AuthService --> AuthController : Session(role=TEACHER)
-  AuthController --> RoleEntryView : 進入成功
-  RoleEntryView -> TeacherConsoleView : 導向老師管理畫面
+  AuthService --> AuthController : Session(role=TEACHER, token)
+  AuthController --> RoleEntryView : 201 {token, role}
+  RoleEntryView -> TabIdentity : 存入 sessionStorage
+  RoleEntryView -> TeacherConsoleView : 導向 /teacher
 end
 
 == 載入目前的活動（FR-003） ==
-TeacherConsoleView -> ActivityController : GET 目前活動
-ActivityController -> RoleGuard : requireTeacher(session)
-RoleGuard --> ActivityController : 通過
-ActivityController -> ActivityService : getCurrentActivity(session)
-ActivityService -> ActivityRepository : findCurrentActivity()
+TeacherConsoleView -> ActivityController : GET /api/teacher/activity（Bearer token）
+ActivityController -> RoleGuard : require_teacher(token)
+RoleGuard --> ActivityController : Session
+ActivityController -> ActivityService : get_current_activity(session)
+ActivityService -> ActivityRepository : find_current_activity()
 alt 尚無活動
-  ActivityService --> ActivityController : None
-  ActivityController --> TeacherConsoleView : 無目前活動
+  ActivityController --> TeacherConsoleView : 200 {activity: null}
   TeacherConsoleView --> Teacher : 顯示建立活動入口
 else 有目前活動
-  ActivityService --> ActivityController : Activity
-  ActivityController --> TeacherConsoleView : 活動代碼與組別
+  ActivityController --> TeacherConsoleView : 200 {activity}
   TeacherConsoleView --> Teacher : 直接顯示目前活動
 end
 
@@ -55,31 +57,36 @@ opt 已有未結束的活動
   TeacherConsoleView --> Teacher : 詢問「目前活動將結束，是否繼續？」
   Teacher -> TeacherConsoleView : 確認或取消
 end
-TeacherConsoleView -> ActivityController : POST 建立活動(groupNames, confirmEndCurrent)
-ActivityController -> RoleGuard : requireTeacher(session)
-RoleGuard --> ActivityController : 通過
-ActivityController -> ActivityService : createActivity(session, groupNames, confirmEndCurrent)
-ActivityService -> ActivityRepository : findCurrentActivity()
-alt 有未結束的活動且 confirmEndCurrent 為 false（AC-029）
-  ActivityService --> ActivityController : 錯誤：需確認結束目前活動
-  ActivityController --> TeacherConsoleView : 顯示錯誤，不建立活動，舊活動維持原狀態
+TeacherConsoleView -> ActivityController : POST /api/teacher/activities {group_names, confirm_end_current}
+ActivityController -> RoleGuard : require_teacher(token)
+RoleGuard --> ActivityController : Session
+ActivityController -> ActivityService : create_activity(session, group_names, confirm_end_current)
+ActivityService -> ActivityRepository : find_current_activity()
+alt 有未結束的活動且 confirm_end_current 為 False（AC-029）
+  ActivityService --> ActivityController : DomainError(CONFIRM_END_REQUIRED)
+  ActivityController --> TeacherConsoleView : 409，不建立活動，舊活動維持原狀態
 else 無未結束的活動，或已確認
-ActivityService -> InputValidator : validateGroupNames(groupNames)
-alt 驗證失敗（AC-006 重複、AC-007 少於 2 組等）
-  InputValidator --> ActivityService : list[ValidationError]
-  ActivityService --> ActivityController : 驗證錯誤
-  ActivityController --> TeacherConsoleView : 顯示具體錯誤，不建立活動
-else 驗證通過（AC-005）
-  InputValidator --> ActivityService : 無錯誤
-  opt 已有未結束的舊活動且已確認（AC-027）
-    ActivityService -> ActivityService : oldActivity.end()（狀態改為 ENDED）
+  ActivityService -> InputValidator : validate_group_names(group_names)
+  alt 驗證失敗（AC-006 重複、AC-007 少於 2 組等）
+    InputValidator --> ActivityService : list[ValidationError]
+    ActivityService --> ActivityController : DomainError(INVALID_GROUPS, details)
+    ActivityController --> TeacherConsoleView : 422，顯示具體錯誤，不建立活動
+  else 驗證通過（AC-005）
+    InputValidator --> ActivityService : []
+    opt 已有未結束的舊活動且已確認（AC-027）
+      ActivityService -> ActivityService : old_activity.end()（ENDED，version+1）
+      ActivityService -> ConnectionHub : publish(activity.state_changed, Audience(old_activity))
+      note right of ConnectionHub
+        舊活動的學生分頁立即收到
+        status=ENDED（FR-022、AC-030）
+      end note
+    end
+    ActivityService -> ActivityService : generate_unique_join_code()
+    ActivityService -> ActivityRepository : save_activity(activity)
+    ActivityService --> ActivityController : Activity
+    ActivityController --> TeacherConsoleView : 201 {activity}
+    TeacherConsoleView --> Teacher : 顯示活動代碼與組別
   end
-  ActivityService -> ActivityService : generateUniqueJoinCode()
-  ActivityService -> ActivityRepository : saveActivity(activity, groups)
-  ActivityService --> ActivityController : Activity
-  ActivityController --> TeacherConsoleView : 活動代碼與組別清單
-  TeacherConsoleView --> Teacher : 顯示活動代碼
-end
 end
 
 @enduml

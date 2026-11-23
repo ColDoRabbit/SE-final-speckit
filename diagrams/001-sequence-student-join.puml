@@ -1,91 +1,111 @@
 @startuml 001-sequence-student-join
 ' 子功能 001 — 時序圖：學生加入組別
-' 對應：US-02；FR-006 ~ FR-009、FR-012、FR-015 ~ FR-017、FR-021、FR-022
+' 對應：US-02；FR-006 ~ FR-009、FR-012、FR-015 ~ FR-017、FR-019、FR-021、FR-022
 ' 驗收：AC-001、AC-002、AC-009、AC-010、AC-014 ~ AC-017、AC-019、AC-020、AC-026、AC-028、AC-030
+' 技術對應（plan.md）：HTTP 加入／離開；WebSocket 傳 heartbeat 並接收推播
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：學生輸入活動代碼、暱稱並加入組別（US-02）
 
 actor "學生" as Student
 participant "RoleEntryView" as RoleEntryView
+participant "TabIdentity" as TabIdentity
 participant "StudentJoinView" as StudentJoinView
 participant "GroupWaitingView" as GroupWaitingView
+participant "RealtimeClient" as RealtimeClient
 participant "AuthController" as AuthController
-participant "AuthService" as AuthService
 participant "JoinController" as JoinController
+participant "RealtimeGateway" as RealtimeGateway
+participant "MessageRouter" as MessageRouter
 participant "MembershipService" as MembershipService
 participant "InputValidator" as InputValidator
 database "ActivityRepository" as ActivityRepository
 participant "ParticipantRegistry" as ParticipantRegistry
+participant "ConnectionHub" as ConnectionHub
 
+== 以學生身分進入（FR-001、FR-019） ==
 Student -> RoleEntryView : 選擇「學生」
-RoleEntryView -> AuthController : POST 學生進入
-AuthController -> AuthService : enterAsStudent()
-AuthService --> AuthController : Session(role=STUDENT)
-AuthController --> RoleEntryView : 進入成功
+RoleEntryView -> AuthController : POST /api/sessions/student
+AuthController --> RoleEntryView : 201 {token, role=STUDENT}
+RoleEntryView -> TabIdentity : 存入 sessionStorage
 RoleEntryView -> StudentJoinView : 導向加入畫面
 
-Student -> StudentJoinView : 輸入活動代碼、暱稱，選擇或輸入組別並送出
-StudentJoinView -> JoinController : POST 加入(joinCode, groupName, nickname)
-JoinController -> MembershipService : joinGroup(session, joinCode, groupName, nickname)
-MembershipService -> InputValidator : validateJoinCode(joinCode)
-MembershipService -> ActivityRepository : findActivityByJoinCode(joinCode)
+== 加入組別（FR-006 ~ FR-009、FR-015 ~ FR-017） ==
+Student -> StudentJoinView : 輸入活動代碼
+StudentJoinView -> JoinController : GET /api/activities/{join_code}/groups
+JoinController -> MembershipService : get_joinable_activity(join_code)
+MembershipService --> JoinController : Activity（或 DomainError，同下方 AC-010、AC-016）
+JoinController --> StudentJoinView : 200 {status, groups}
+StudentJoinView --> Student : 顯示可選組別清單（FR-007）
+Student -> StudentJoinView : 輸入暱稱，選擇或輸入組別並送出
+StudentJoinView -> JoinController : POST /api/join {join_code, group_name, nickname}（Bearer token）
+JoinController -> MembershipService : join_group(session, join_code, group_name, nickname)
+MembershipService -> InputValidator : validate_join_code(join_code)
+MembershipService -> ActivityRepository : find_activity_by_join_code(join_code)
 alt 活動代碼錯誤或找不到（AC-010）
-  MembershipService --> JoinController : 錯誤：找不到該活動
-  JoinController --> StudentJoinView : 顯示錯誤，不得進入
-else 活動已結束：activity.isJoinable() 為 false（AC-016）
-  MembershipService --> JoinController : 錯誤：活動已結束，無法加入
-  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+  MembershipService --> JoinController : DomainError(ACTIVITY_NOT_FOUND)
+  JoinController --> StudentJoinView : 404，顯示錯誤，不得進入
+else 活動已結束：activity.is_joinable() 為 False（AC-016）
+  MembershipService --> JoinController : DomainError(ACTIVITY_ENDED)
+  JoinController --> StudentJoinView : 410「活動已結束，無法加入」
 else 未選組別（AC-002）
-  MembershipService --> JoinController : 錯誤：請選擇組別
-  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+  MembershipService --> JoinController : DomainError(GROUP_REQUIRED)
+  JoinController --> StudentJoinView : 422「請選擇組別」
 else 組別不屬於此活動（AC-009）
-  MembershipService --> JoinController : 錯誤：該組別不存在
-  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+  MembershipService --> JoinController : DomainError(GROUP_NOT_FOUND)
+  JoinController --> StudentJoinView : 404「該組別不存在」
 else 暱稱空白或過長（AC-017；不檢查重複，AC-028）
-  MembershipService -> InputValidator : validateNickname(nickname)
-  MembershipService --> JoinController : 錯誤：指出暱稱問題
-  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+  MembershipService -> InputValidator : validate_nickname(nickname)
+  MembershipService --> JoinController : DomainError(INVALID_NICKNAME, details)
+  JoinController --> StudentJoinView : 422，指出暱稱問題
 else 資料皆有效
-  MembershipService -> ParticipantRegistry : findBySession(sessionId)
-  alt 已在其他組別且 activity.isGroupLocked()（AC-020）
-    MembershipService --> JoinController : 錯誤：活動已開始，無法更換組別
-    JoinController --> StudentJoinView : 顯示錯誤，維持原組別
+  MembershipService -> ParticipantRegistry : find_by_session(token)
+  alt 已在其他組別且 activity.is_group_locked()（AC-020）
+    MembershipService --> JoinController : DomainError(GROUP_LOCKED)
+    JoinController --> StudentJoinView : 409「活動已開始，無法更換組別」
   else 新加入、重新加入原組別、或準備中換組（AC-001、AC-015、AC-019）
     note right of MembershipService
-      已存在則更新組別、暱稱與 lastSeenAt，
-      不重複計算（FR-009）
+      已存在則更新組別、暱稱、last_seen，
+      清除 left_at，不重複計算（FR-009）
     end note
     MembershipService -> ParticipantRegistry : save(participant)
+    MembershipService -> ConnectionHub : publish(roster.updated, Audience(activity, TEACHER))
     MembershipService --> JoinController : Participant
-    JoinController --> StudentJoinView : 加入成功（活動、組別名稱）
+    JoinController --> StudentJoinView : 200 {activity, group, nickname}
     StudentJoinView -> GroupWaitingView : 導向該組等待畫面
   end
 end
 
-loop 在等待畫面期間，每 3 秒（FR-012）
-  GroupWaitingView -> JoinController : POST heartbeat
-  JoinController -> MembershipService : heartbeat(session)
-  MembershipService -> ParticipantRegistry : 更新 lastSeenAt
-  MembershipService --> JoinController : 活動狀態（由伺服器判定）
-  JoinController --> GroupWaitingView : 活動狀態
-  opt 活動狀態為 ENDED（FR-022、AC-030）
-    GroupWaitingView --> Student : 顯示「活動已結束」
-    GroupWaitingView -> StudentJoinView : 回到加入畫面
-  end
+== 等待畫面的即時連線（FR-012、FR-022） ==
+GroupWaitingView -> RealtimeClient : connect()
+RealtimeClient -> RealtimeGateway : WebSocket /ws
+RealtimeClient -> RealtimeGateway : {type: "auth", payload: {token}}
+RealtimeGateway -> ConnectionHub : register(session, websocket)
+loop 每 10 秒
+  RealtimeClient -> RealtimeGateway : {type: "heartbeat"}
+  RealtimeGateway -> MessageRouter : dispatch(session, message)
+  MessageRouter -> MembershipService : heartbeat(session)
+  MembershipService -> ParticipantRegistry : 更新 last_seen
+end
+opt 老師建立新活動使目前活動結束（FR-022、AC-030）
+  ConnectionHub -> RealtimeClient : {type: "activity.state_changed", payload: {status: "ENDED", version}}
+  RealtimeClient -> GroupWaitingView : 狀態更新
+  GroupWaitingView --> Student : 顯示「活動已結束」
+  GroupWaitingView -> StudentJoinView : 回到加入畫面
 end
 
 == 離開活動（FR-021） ==
 alt 按下「離開活動」（AC-014）
   Student -> GroupWaitingView : 按下「離開活動」
-  GroupWaitingView -> JoinController : POST 離開
+  GroupWaitingView -> JoinController : POST /api/leave（Bearer token）
   JoinController -> MembershipService : leave(session)
-  MembershipService -> ParticipantRegistry : 設定 leftAt = now（立即不計入）
-  JoinController --> GroupWaitingView : 已離開
+  MembershipService -> ParticipantRegistry : 設定 left_at（立即不計入）
+  MembershipService -> ConnectionHub : publish(roster.updated, Audience(activity, TEACHER))
+  JoinController --> GroupWaitingView : 204
   GroupWaitingView -> StudentJoinView : 回到加入畫面
 else 直接關閉分頁或斷線（AC-026）
   note over GroupWaitingView, ParticipantRegistry
-    不再送出 heartbeat；lastSeenAt 超過 30 秒後
-    isOnline() 為 false，不再計入在線人數（FR-012）
+    WebSocket 關閉只移除連線，不立即改變在線狀態；
+    last_seen 超過 30 秒後由 PresenceSweeper 判定離線並推播（見 roster 時序圖）
   end note
 end
 

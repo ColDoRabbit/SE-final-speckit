@@ -1,7 +1,8 @@
 @startuml 001-component
 ' 子功能 001：使用者角色與組別 — 組件圖
 ' 對應需求：FR-001 ~ FR-017、FR-019、FR-021、FR-022（FR-018、FR-020 已移除）
-' 部署範圍：單一電腦，以多個瀏覽器分頁模擬老師與學生（FR-019）
+' 部署範圍：單一電腦，伺服器只監聽 127.0.0.1，以多個瀏覽器分頁模擬老師與學生（FR-019）
+' 技術對應（plan.md）：FastAPI（HTTP routers + WebSocket）、原生 JavaScript、記憶體儲存
 !pragma layout smetana
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam componentStyle rectangle
@@ -10,28 +11,46 @@ title 子功能 001：使用者角色與組別 — 組件圖
 actor "老師" as Teacher
 actor "學生" as Student
 
-package "前端（僅負責呈現）" as Frontend {
+package "瀏覽器分頁（static/，原生 JavaScript，僅負責呈現）" as Frontend {
   component "RoleEntryView\n角色進入畫面" as RoleEntryView
   component "TeacherConsoleView\n老師管理畫面" as TeacherConsoleView
   component "StudentJoinView\n學生加入畫面" as StudentJoinView
   component "GroupWaitingView\n組別等待畫面" as GroupWaitingView
+  component "TabIdentity\n分頁身分（sessionStorage token，\nBroadcastChannel 偵測複製分頁）" as TabIdentity
+  component "RealtimeClient\nWebSocket 用戶端" as RealtimeClient
 }
 
-package "伺服器（唯一權威）" as Server {
-  component "AuthController\n角色進入 API" as AuthController
-  component "ActivityController\n活動與組別 API" as ActivityController
-  component "JoinController\n學生加入 API" as JoinController
-  component "RoleGuard\n角色授權檢查" as RoleGuard
-  component "AuthService\n角色驗證" as AuthService
-  component "ActivityService\n活動與組別管理" as ActivityService
-  component "MembershipService\n加入與在線人數" as MembershipService
-  component "InputValidator\n輸入驗證" as InputValidator
-  component "SessionStore\n工作階段（每分頁一個，FR-019）" as SessionStore
-  database "ActivityRepository\n活動／組別（僅記憶體）" as ActivityRepository
-  component "ParticipantRegistry\n參與者與在線狀態（僅記憶體）" as ParticipantRegistry
+package "伺服器（FastAPI，127.0.0.1，唯一權威）" as Server {
+  package "api（HTTP）" {
+    component "AuthController\n/api/sessions" as AuthController
+    component "ActivityController\n/api/teacher" as ActivityController
+    component "JoinController\n/api/activities/{code}/groups、\n/api/join、/api/leave" as JoinController
+    component "RoleGuard\n角色授權檢查" as RoleGuard
+  }
+  package "realtime（WebSocket /ws）" {
+    component "RealtimeGateway\nWebSocket 端點、auth" as RealtimeGateway
+    component "MessageRouter\n訊息分派（可註冊）" as MessageRouter
+    component "ConnectionHub\n連線管理與推播\n（實作 EventPublisher）" as ConnectionHub
+    component "PresenceSweeper\n每秒檢查逾時" as PresenceSweeper
+  }
+  package "services" {
+    component "AuthService\n角色驗證" as AuthService
+    component "ActivityService\n活動與組別管理" as ActivityService
+    component "MembershipService\n加入與在線人數" as MembershipService
+    component "InputValidator\n輸入驗證" as InputValidator
+  }
+  package "repositories（僅記憶體）" {
+    component "SessionStore\n分頁 token 與角色" as SessionStore
+    database "ActivityRepository\n活動／組別" as ActivityRepository
+    component "ParticipantRegistry\n參與者與在線狀態" as ParticipantRegistry
+  }
+  package "infra" {
+    component "Clock\n伺服器時間" as Clock
+    component "Settings\n讀取 .env" as Settings
+  }
 }
 
-component "LocalConfig\n本機設定（.env）" as LocalConfig
+component "LocalConfig\n本機 .env（不進版控）" as LocalConfig
 
 Teacher --> RoleEntryView
 Teacher --> TeacherConsoleView
@@ -39,26 +58,53 @@ Student --> RoleEntryView
 Student --> StudentJoinView
 Student --> GroupWaitingView
 
+RoleEntryView --> TabIdentity : 儲存 token
+TeacherConsoleView --> TabIdentity
+StudentJoinView --> TabIdentity
+GroupWaitingView --> TabIdentity
+TeacherConsoleView --> RealtimeClient
+GroupWaitingView --> RealtimeClient
+
 RoleEntryView --> AuthController : 選擇角色／老師通行碼
-TeacherConsoleView --> ActivityController : 目前活動、建立活動、查詢組別人數
-StudentJoinView --> JoinController : 活動代碼＋組別＋暱稱
-GroupWaitingView --> JoinController : 定期連繫（heartbeat，回傳活動狀態）、離開活動
+TeacherConsoleView --> ActivityController : Bearer token：目前活動、建立活動、組別列表
+StudentJoinView --> JoinController : Bearer token：活動代碼＋組別＋暱稱
+GroupWaitingView --> JoinController : 離開活動
+RealtimeClient --> RealtimeGateway : WebSocket：auth、heartbeat／\n接收 roster.updated、activity.state_changed
 
 AuthController --> AuthService
-AuthService --> LocalConfig : 讀取 TEACHER_PASSCODE
-AuthService --> SessionStore : 記錄角色
+AuthService --> Settings : 讀取 TEACHER_PASSCODE
+Settings --> LocalConfig
+AuthService --> SessionStore : 建立 token
 
 ActivityController --> RoleGuard : 每次請求檢查老師角色
+JoinController --> RoleGuard : 檢查學生 session
 RoleGuard --> SessionStore
 ActivityController --> ActivityService
 JoinController --> MembershipService
+
+RealtimeGateway --> SessionStore : 驗證 token
+RealtimeGateway --> ConnectionHub : 註冊連線
+RealtimeGateway --> MessageRouter
+MessageRouter --> MembershipService : heartbeat
+PresenceSweeper --> MembershipService : expire_stale
 
 ActivityService --> InputValidator
 MembershipService --> InputValidator
 ActivityService --> ActivityRepository
 MembershipService --> ActivityRepository
 MembershipService --> ParticipantRegistry
-MembershipService --> SessionStore
 ActivityService --> MembershipService : 取得在線成員
+ActivityService --> ConnectionHub : 發布 activity.state_changed
+MembershipService --> ConnectionHub : 發布 roster.updated
+ConnectionHub --> ParticipantRegistry : 解析推播對象
+AuthController --> MembershipService : /api/sessions/me 還原參與狀態
+ActivityService --> Clock
+MembershipService --> Clock
+
+note bottom of MessageRouter
+  擴充點（後續子功能）：
+  搶答以 register("buzz.submit", ...) 加入；
+  階段同步沿用 activity.state_changed
+end note
 
 @enduml
