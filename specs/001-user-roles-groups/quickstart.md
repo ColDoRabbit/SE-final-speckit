@@ -9,6 +9,7 @@
 | 項目 | 版本 | 用途 |
 |------|------|------|
 | Python | 3.11 以上（本機已確認有 3.14） | 後端 |
+| Node.js | 22.12 以上（本機為 26.13）；不需安裝任何套件 | 前端純邏輯測試 `node --test`（需支援自動偵測 ES module） |
 | Java | 任一可執行 `plantuml.jar` 的版本（本機為 Java 26） | 產生圖表 PNG |
 | `plantuml.jar` | v1.2026.10，放在 repo 根目錄（已列入 `.gitignore`） | 憲章原則 VIII |
 | 瀏覽器 | 支援 `sessionStorage`、`BroadcastChannel`、WebSocket 的新版瀏覽器 | 前端 |
@@ -50,7 +51,9 @@ python -m quiz_app
 python -m pytest
 ```
 
-預期結果：全部通過。測試名稱包含 AC 編號，可用 `-k` 只跑某一條，例如：
+預期結果：全部通過。這一個指令同時執行後端測試與前端的 `node --test` 測試（由
+`tests/frontend/test_node_suite.py` 呼叫）；若找不到 Node.js 22.12 以上版本，該測試會失敗並說明原因。
+測試名稱包含 AC 編號，可用 `-k` 只跑某一條，例如：
 
 ```powershell
 python -m pytest -k "ac_022"
@@ -87,6 +90,7 @@ python scripts/verify_diagrams.py
 | 11 | 分頁 A 再建立新活動並按「確認」 | 分頁 B 在 5 秒內顯示「活動已結束」並回到加入畫面 | AC-027、AC-030 |
 | 12 | 分頁 B 用舊活動代碼加入 | 顯示「活動已結束，無法加入」 | AC-016 |
 | 13 | 在分頁 B 上按右鍵「複製分頁」 | 新分頁回到角色進入畫面，取得新的身分（不與分頁 B 共用） | FR-019、research R-01 |
+| 14 | 分頁 A 確認建立新活動，設定「甲、乙、丙」三組；另開 6 個學生分頁，每組各 2 個 | 分頁 A 在 5 秒內顯示甲 2、乙 2、丙 2 | SC-003 |
 
 「進行中」相關情境（AC-015、AC-019、AC-020）需要後續子功能的「開始活動」操作，本子功能以自動化
 測試驗證。

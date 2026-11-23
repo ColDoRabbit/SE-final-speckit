@@ -17,6 +17,8 @@ WebSocket）。本文件記錄在此前提下仍需決定的設計問題。每�
 - 前端 `TabIdentity` 模組在頁面載入時以 `BroadcastChannel("tab-identity")` 詢問「是否有其他分頁正在
   使用此 token」；若有回應，表示本分頁是「複製分頁」而沿用了同一份 sessionStorage，於是清除 token、
   回到角色選擇畫面重新取得新身分。
+- 已知限制：若兩個共用同一 token 的分頁在同一瞬間載入（例如瀏覽器還原工作階段），兩邊會互相回應而
+  同時清除身分，兩個分頁都需重新選擇角色。這不會造成身分共用或權限外洩，在本專題的展示情境中可接受。
 
 **理由**：
 
@@ -102,17 +104,22 @@ WebSocket）。本文件記錄在此前提下仍需決定的設計問題。每�
 
 **決定**：所有時間判定都由伺服器的 `Clock` 介面提供：`now()` 回傳 UTC 時間，`monotonic()` 回傳
 單調遞增秒數。逾時與判定使用 `monotonic()`，顯示用時間使用 `now()`。
-uvicorn 固定以單一 worker 執行，所有狀態變更都在同一個 asyncio 事件迴圈中進行；需要「讀取＋修改」的
-操作（建立活動、加入組別）以 `asyncio.Lock` 保護。
+uvicorn 固定以單一 worker 執行，所有狀態變更都在同一個 asyncio 事件迴圈中進行。服務方法為同步且不含
+`await`，在單一事件迴圈中天然不可分割，因此本子功能**不使用** `asyncio.Lock`；實作時讀取與寫入之間
+不得插入 `await`。後續若在讀取與寫入之間加入非同步 I/O（例如 Google Sheets），再以每個活動一把
+`asyncio.Lock` 保護。
 
 **理由**：
 
 - 記憶體儲存只能有一個行程，多 worker 會各自擁有一份狀態。
-- 後續搶答的「最快送出者勝」只要在同一個鎖內依伺服器收到訊息的順序與 `monotonic()` 判定，就能保證
-  公平且不受用戶端時鐘影響，不需重構。
+- 後續搶答的「最快送出者勝」只要在同步的處理器中依伺服器收到訊息的順序與 `monotonic()` 判定，就能
+  保證公平且不受用戶端時鐘影響，不需重構。
 - `monotonic()` 不受系統時間調整影響。
 
-**考慮過的替代方案**：相信用戶端時間戳記——可被竄改，違反憲章原則 IV。
+**考慮過的替代方案**：
+
+- 相信用戶端時間戳記：可被竄改，違反憲章原則 IV。
+- 現在就加 `asyncio.Lock`：同步方法不會被打斷，加鎖只增加複雜度，且容易誤在鎖內 `await`。
 
 ## R-06 設定與機敏資料（憲章原則 II、FR-002）
 
@@ -137,8 +144,9 @@ uvicorn 固定以單一 worker 執行，所有狀態變更都在同一個 asynci
   - FastAPI／Pydantic 請求模型檢查型別與必填欄位。
   - `InputValidator` 檢查業務規則：組別數 2～20、名稱 1～20 字、組別名稱不分大小寫不重複、暱稱
     1～20 字、活動代碼為 6 碼數字。
-- 所有錯誤統一為 `DomainError(code, message, http_status, details)`，由全域例外處理器轉成
-  `{"error": {"code", "message", "details"}}`，`message` 為繁體中文。
+- 所有錯誤統一以 `DomainError.of(code, details)` 建立：`message`（繁體中文）與 `http_status` 依
+  `ErrorCode` 查表、固定不變，因情況而異的說明放在 `details`。全域例外處理器把它轉成
+  `{"error": {"code", "message", "details"}}`。
 - Pydantic 預設的英文 422 錯誤同樣由自訂處理器轉為繁體中文訊息。
 - 前端一律顯示 `message`，不得無訊息失敗。
 
@@ -162,9 +170,15 @@ uvicorn 固定以單一 worker 執行，所有狀態變更都在同一個 asynci
 - **整合測試**（`tests/integration/`）：以 FastAPI `TestClient` 測 HTTP API 與 `websocket_connect`，
   每條 AC 至少一個測試，測試名稱含 AC 編號（例如 `test_ac_022_three_tabs_same_group_count_three`）。
 - **契約測試**（`tests/contract/`）：驗證 [contracts/](./contracts/) 定義的回應欄位與錯誤碼。
+- **前端純邏輯測試**（`tests/frontend/*.test.mjs`）：以 Node.js 內建的 `node --test` 測試
+  `tab_identity.js`、`realtime_client.js`、`view_state.js` 這些不碰 DOM 的模組（以假物件注入）。
+- **未授權請求**：每個受保護端點都以參數化測試驗證「沒有 token → 401」與「錯誤角色 → 403」
+  （憲章原則 IV）。
 - **SC-003**：以 40 個 token 模擬 40 名學生分散 6 組，比對人數。
 - **進行中／已結束的狀態**：開始與結束活動屬於後續子功能，測試透過 repository 夾具直接設定。
-- 測試指令：`python -m pytest`。
+- **單一測試指令**：`python -m pytest`。前端測試由 `tests/frontend/test_node_suite.py` 以
+  `subprocess` 呼叫 `node --test` 執行，Node.js 缺少或版本過舊時測試失敗並顯示原因，因此一個指令就能
+  跑完全部測試（憲章原則 III）。
 
 **理由**：每個功能都有正常與邊界案例；AC 編號可追溯（憲章原則 VI）。
 
@@ -172,14 +186,33 @@ uvicorn 固定以單一 worker 執行，所有狀態變更都在同一個 asynci
 
 **決定**：
 
-- 實作階段提供 `scripts/verify_diagrams.py`：
-  - 解析 `diagrams/001-class.puml` 的類別、列舉、介面名稱與方法名稱，比對程式中對應的
-    Python 類別與方法。圖表已改用與程式相同的 snake_case 方法與屬性名稱，兩邊直接比對，不需轉換。
-  - 解析組件圖的組件名稱，比對對應模組是否存在。
+- 實作階段提供 `scripts/verify_diagrams.py`，**雙向**比對。圖表已改用與程式相同的 snake_case 方法與
+  屬性名稱，兩邊直接比對，不需轉換。
+  - **類別圖 → 程式**：`diagrams/001-class.puml` 中每個 class、enum、interface 及其方法，都必須存在於
+    `src/quiz_app/` 對應的 Python 類別。
+  - **程式 → 類別圖**：`domain`、`services`、`repositories`、`realtime`、`infra` 套件中每個公開類別
+    （名稱不以 `_` 開頭的 class、Enum、Protocol）及其公開方法，都必須出現在類別圖。
+  - **組件圖**：每個組件都有 plan.md「圖表與程式對應」表中的檔案。
+- **不在比對範圍內**（純框架組裝或型別輔助，沒有設計上的意義）：
+  - `main.py`（`create_app`、`AppContainer`）、`__main__.py`
+  - `api/schemas.py`（Pydantic 模型，內容由 contracts 定義）與 `api/deps.py`
+  - 型別別名 `MessageHandler`、`SnapshotProvider`
+
+  controllers 仍由組件圖的比對涵蓋。
+- 所有模組層級的業務邏輯都必須放在類別中（例如 `GroupRosterEntry.from_activity`、`DomainError.of`），
+  不得以自由函式存在，否則無法在類別圖中表示。
+- **名稱對應規則**：
+  - 類別圖的私有成員 `- name` 對應程式的 `_name`；公開成員 `+ name` 對應同名、不以 `_` 開頭的成員。
+  - Enum 成員名稱雙向比對。
+  - `__dunder__` 方法（含 dataclass 自動產生的方法）不比對。
+  - 程式中的私有成員只在類別圖列出時才比對；私有的模組常數（例如 `_ERROR_SPECS`）不比對。
+  - pydantic 驗證器不得以 `_` 開頭（pydantic 會把底線開頭的類別屬性當成私有屬性），因此
+    `Settings.validate_app_host` 以公開成員列在類別圖中。
 - 時序圖的呼叫順序以整合測試覆蓋。
 - 不一致時腳本列出差異並以非零代碼結束。
 
-**理由**：讓「程式與圖表一致」成為可重複執行的檢查，而非人工比對。
+**理由**：讓「程式與圖表完全一致」（憲章原則 VIII）成為可重複執行的檢查；只檢查單一方向會漏掉
+「程式中多出、圖表沒有」的元素。
 
 ## R-11 為後續子功能預留的擴充點
 

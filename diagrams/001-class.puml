@@ -71,6 +71,30 @@ package "domain" {
     + name: str
     + online_count: int
     + member_nicknames: list[str]
+    + {static} from_activity(activity: Activity, online_participants: list[Participant]): list[GroupRosterEntry]
+  }
+  note bottom of GroupRosterEntry
+    from_activity：依組別建立順序列出（含 0 人組），
+    暱稱依 joined_at 排序、允許重複（FR-010、AC-013、AC-028）
+  end note
+
+  enum ErrorCode {
+    UNAUTHENTICATED
+    FORBIDDEN
+    WRONG_PASSCODE
+    PASSCODE_NOT_CONFIGURED
+    INVALID_REQUEST
+    INVALID_GROUPS
+    CONFIRM_END_REQUIRED
+    INVALID_JOIN_CODE
+    ACTIVITY_NOT_FOUND
+    ACTIVITY_ENDED
+    GROUP_REQUIRED
+    GROUP_NOT_FOUND
+    INVALID_NICKNAME
+    GROUP_LOCKED
+    INTERNAL_ERROR
+    UNKNOWN_MESSAGE
   }
 
   class ValidationError {
@@ -79,11 +103,16 @@ package "domain" {
   }
 
   class DomainError {
-    + code: str
+    + code: ErrorCode
     + message: str
     + http_status: int
     + details: list[ValidationError]
+    + {static} of(code: ErrorCode, details: list[ValidationError] | None = None): DomainError
   }
+  note bottom of DomainError
+    of：依 code 查表取得 http_status 與固定的繁體中文 message
+    （contracts 錯誤碼表），個別欄位說明放在 details
+  end note
 }
 
 package "services" {
@@ -161,6 +190,7 @@ package "realtime" {
   class ServerEvent {
     + type: EventType
     + payload: dict[str, object]
+    + to_message(): dict[str, object]
   }
 
   class Audience {
@@ -189,6 +219,16 @@ package "realtime" {
     後續子功能以 register 加入新訊息（如 buzz.submit）
   end note
 
+  class RealtimeGateway {
+    + auth_timeout_seconds: float = 5
+    + add_snapshot_provider(provider: SnapshotProvider): None
+    + handle(websocket: WebSocket): None
+  }
+  note bottom of RealtimeGateway
+    /ws 端點：auth 驗證（逾時或無效 token 以 4401 關閉）、
+    註冊連線、送出初始快照、把訊息交給 MessageRouter
+  end note
+
   class PresenceSweeper {
     + {static} INTERVAL_SECONDS: float = 1
     + run(): None
@@ -202,11 +242,20 @@ package "infra" {
     + monotonic(): float
   }
 
+  class SystemClock {
+    + now(): datetime
+    + monotonic(): float
+  }
+
   class Settings {
     + teacher_passcode: str | None
     + app_host: str = "127.0.0.1"
     + app_port: int = 8000
+    + {static} validate_app_host(value: str): str
   }
+  note bottom of Settings
+    validate_app_host：只接受 127.0.0.1、localhost、::1（research R-06）
+  end note
 }
 
 Session --> Role
@@ -215,6 +264,12 @@ Activity "1" *-- "2..20" Group : 包含
 Group "1" o-- "0..*" Participant : 在線成員
 Participant --> Session : 對應 token
 DomainError o-- ValidationError
+DomainError --> ErrorCode
+GroupRosterEntry ..> Activity : 由活動與在線成員產生
+Clock <|.. SystemClock
+RealtimeGateway --> SessionStore : 驗證 token
+RealtimeGateway --> ConnectionHub : 註冊連線
+RealtimeGateway --> MessageRouter : 分派訊息
 
 AuthService --> SessionStore
 AuthService --> Settings : 讀取通行碼
@@ -223,7 +278,8 @@ ActivityService --> InputValidator
 ActivityService --> ActivityRepository
 ActivityService --> MembershipService : 取得在線成員
 ActivityService --> EventPublisher : activity.state_changed
-ActivityService ..> GroupRosterEntry : 產生
+ActivityService ..> GroupRosterEntry : get_roster
+MembershipService ..> GroupRosterEntry : roster.updated payload
 MembershipService --> InputValidator
 MembershipService --> ActivityRepository
 MembershipService --> ParticipantRegistry

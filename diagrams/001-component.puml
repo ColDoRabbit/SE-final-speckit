@@ -18,6 +18,7 @@ package "瀏覽器分頁（static/，原生 JavaScript，僅負責呈現）" as 
   component "GroupWaitingView\n組別等待畫面" as GroupWaitingView
   component "TabIdentity\n分頁身分（sessionStorage token，\nBroadcastChannel 偵測複製分頁）" as TabIdentity
   component "RealtimeClient\nWebSocket 用戶端" as RealtimeClient
+  component "ViewState\n畫面狀態判斷（純函式）" as ViewState
 }
 
 package "伺服器（FastAPI，127.0.0.1，唯一權威）" as Server {
@@ -64,6 +65,8 @@ StudentJoinView --> TabIdentity
 GroupWaitingView --> TabIdentity
 TeacherConsoleView --> RealtimeClient
 GroupWaitingView --> RealtimeClient
+TeacherConsoleView --> ViewState : teacherPageState
+GroupWaitingView --> ViewState : waitingViewReaction
 
 RoleEntryView --> AuthController : 選擇角色／老師通行碼
 TeacherConsoleView --> ActivityController : Bearer token：目前活動、建立活動、組別列表

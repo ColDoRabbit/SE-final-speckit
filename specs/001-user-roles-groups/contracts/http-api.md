@@ -200,20 +200,24 @@ Request：
 
 ## 錯誤碼
 
-| code | HTTP | message（範例） |
+錯誤一律以 `DomainError.of(code, details)` 建立：`message` 與 HTTP 狀態由 `code` 決定、**固定不變**；
+因情況而異的說明（欄位、名稱）一律放在 `details`。前端以 `showError` 同時顯示 `message` 與
+`details`，例如 AC-017 會顯示「暱稱不符合規定。」與「請輸入暱稱。」。
+
+| code | HTTP | message |
 |------|------|-----------------|
 | `UNAUTHENTICATED` | 401 | 身分已失效，請重新選擇角色。 |
 | `FORBIDDEN` | 403 | 權限不足。 |
 | `WRONG_PASSCODE` | 401 | 老師通行碼錯誤。 |
 | `PASSCODE_NOT_CONFIGURED` | 503 | 系統尚未設定老師通行碼，請聯絡管理者。 |
-| `INVALID_REQUEST` | 422 | 送出的資料格式不正確：{欄位說明}。 |
+| `INVALID_REQUEST` | 422 | 送出的資料格式不正確，請檢查標示的欄位。（各欄位說明在 `details`） |
 | `INVALID_GROUPS` | 422 | 組別設定有誤，請修正後再送出。 |
 | `CONFIRM_END_REQUIRED` | 409 | 目前還有未結束的活動，請確認要結束它後再建立新活動。 |
 | `INVALID_JOIN_CODE` | 422 | 活動代碼必須是 6 位數字。 |
 | `ACTIVITY_NOT_FOUND` | 404 | 找不到這個活動，請確認活動代碼。 |
 | `ACTIVITY_ENDED` | 410 | 活動已結束，無法加入。 |
 | `GROUP_REQUIRED` | 422 | 請選擇組別。 |
-| `GROUP_NOT_FOUND` | 404 | 這個活動沒有名為「{名稱}」的組別。 |
-| `INVALID_NICKNAME` | 422 | 請輸入暱稱。／暱稱不可超過 20 個字。 |
+| `GROUP_NOT_FOUND` | 404 | 這個活動沒有您輸入的組別。（`details`：`group_name` — 沒有名為「X」的組別。） |
+| `INVALID_NICKNAME` | 422 | 暱稱不符合規定。（`details`：`nickname` — 「請輸入暱稱。」或「暱稱不可超過 20 個字。」） |
 | `GROUP_LOCKED` | 409 | 活動已開始，無法更換組別。 |
 | `INTERNAL_ERROR` | 500 | 系統發生錯誤，請稍後再試。（詳細內容只寫入伺服器 log，不含機敏資料） |

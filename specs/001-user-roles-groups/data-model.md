@@ -71,7 +71,7 @@
 | `nickname` | `str` | 去除前後空白後 1～20 字；**不**檢查重複（FR-016） |
 | `activity_id` | `str` | 所屬活動 |
 | `group_id` | `str` | 所屬組別；同一時間只屬於一組（FR-009） |
-| `joined_at` | `datetime` | UTC，顯示用 |
+| `joined_at` | `datetime` | UTC；首次加入與每次重新加入（含換組、離開後再加入）時都更新為當下時間；組別列表依此排序暱稱 |
 | `last_seen` | `float` | `Clock.monotonic()` 秒數；在加入、heartbeat、WebSocket 驗證時更新 |
 | `left_at` | `datetime \| None` | 按下「離開活動」時設定；重新加入時清除（FR-021） |
 
@@ -86,14 +86,19 @@
 | `group_id` | `str` | |
 | `name` | `str` | |
 | `online_count` | `int` | 該組在線人數，0 人組也列出（FR-010、AC-013） |
-| `member_nicknames` | `list[str]` | 在線成員暱稱，依加入時間排序；可有相同暱稱（AC-028） |
+| `member_nicknames` | `list[str]` | 在線成員暱稱，依 `joined_at` 排序；可有相同暱稱（AC-028） |
+
+**靜態方法**：`GroupRosterEntry.from_activity(activity, online_participants) -> list[GroupRosterEntry]`
+依組別建立順序產生列表。`ActivityService.get_roster` 與 `MembershipService` 推播的 `roster.updated`
+都使用它，確保兩者內容一致（contracts/websocket.md）。
 
 ### ValidationError／DomainError（錯誤）
 
 | 類別 | 欄位 | 說明 |
 |------|------|------|
 | `ValidationError` | `field: str`, `message: str` | 單一欄位的驗證錯誤，`message` 為繁體中文 |
-| `DomainError` | `code: str`, `message: str`, `http_status: int`, `details: list[ValidationError]` | 業務錯誤；錯誤碼見 [contracts/http-api.md](./contracts/http-api.md#錯誤碼) |
+| `ErrorCode` | 列舉，16 個值 | contracts 錯誤碼表的 15 個代碼，加上 WebSocket 的 `UNKNOWN_MESSAGE` |
+| `DomainError` | `code: ErrorCode`, `message: str`, `http_status: int`, `details: list[ValidationError]` | 業務錯誤；只能以 `DomainError.of(code, details)` 建立，`message` 與 `http_status` 依 `code` 查表而定；錯誤碼見 [contracts/http-api.md](./contracts/http-api.md#錯誤碼) |
 
 ## 狀態轉換
 
@@ -145,4 +150,5 @@
 | `ActivityRepository` | `dict[str, Activity]`（key：activity_id）、`dict[str, str]`（join_code → activity_id）、`set[str]`（用過的代碼） | `find_current_activity()` 回傳唯一一個未結束的活動 |
 | `ParticipantRegistry` | `dict[str, Participant]`（key：session_token） | |
 
-所有寫入都在單一 asyncio 事件迴圈中進行；需要「讀取＋修改」的操作以 `asyncio.Lock` 保護（research R-05）。
+所有寫入都在單一 asyncio 事件迴圈中進行。服務方法為同步且不含 `await`，天然不可分割，因此不使用
+`asyncio.Lock`；讀取與寫入之間不得插入 `await`（research R-05）。

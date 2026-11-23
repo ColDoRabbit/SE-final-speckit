@@ -34,7 +34,9 @@
 **Testing**:
 
 - 後端：`python -m pytest`（unit／integration／contract）
-- 前端純邏輯：`node --test tests/frontend/`（Node 內建測試，無相依套件）
+- 前端純邏輯：`node --test`（Node.js 22.12 以上的內建測試，無相依套件、無 package.json），由
+  `tests/frontend/test_node_suite.py` 在 pytest 中呼叫
+- **單一測試指令**：`python -m pytest`（憲章原則 III）
 - 圖表一致性：`python scripts/verify_diagrams.py`
 
 **Target Platform**: Windows 11 本機（亦可在 macOS／Linux 執行）；新版 Chromium／Firefox
@@ -64,15 +66,14 @@
 |------|--------------|:---:|:---:|
 | I. 品質與錯誤處理 | 兩層驗證（Pydantic＋`InputValidator`）；統一的 `DomainError` 格式與繁體中文訊息；Pydantic 422 也轉成中文；前端一律顯示 `message`（research R-07、contracts 錯誤碼表） | ✅ | ✅ |
 | II. 機敏資料 | `TEACHER_PASSCODE` 只從 `.env` 讀取；repo 只有 `.env.example`；`.env` 已在 `.gitignore`；token 與通行碼不寫入 log、不放 URL（R-01、R-06） | ✅ | ✅ |
-| III. 測試標準 | 每條 AC 至少一個整合測試，名稱含 AC 編號；每個服務都有正常與邊界案例的單元測試；以假時鐘測 30 秒邊界；每個 Phase 結束時回報 `pytest` 與 `node --test` 結果（R-09） | ✅ | ✅ |
+| III. 測試標準 | 每條 AC 至少一個整合測試，名稱含 AC 編號；每個服務都有正常與邊界案例的單元測試；以假時鐘測 30 秒邊界；前端 `node --test` 由 pytest 包裝，全部測試以單一指令 `python -m pytest` 執行；每個 Phase 結束時回報結果；每個受保護端點都有未授權請求測試（R-09） | ✅ | ✅ |
 | IV. 伺服器為唯一權威 | 角色、活動狀態、在線判定與時間全由伺服器決定；`/teacher` 只是外殼，資料只經 `RoleGuard` 保護的 API；`Clock` 介面（R-02、R-04、R-05） | ✅ | ✅ |
 | V. 不硬編碼位置 | 本子功能不讀寫外部文件；後續 Google Sheets 以 `GuidedNotesGateway` 隔離並依內容標記定位（R-11） | ✅（不適用） | ✅ |
 | VI. 可追溯性 | spec 已編號 FR／AC；本計畫與 contracts 標註 FR／AC；測試名稱含 AC 編號；tasks 將標註需求編號 | ✅ | ✅ |
-| VII. 程式碼風格 | Python 以 snake_case／PascalCase 並加型別標註，`mypy --strict` 檢查；JS 以 camelCase；文件為繁體中文、識別字為英文 | ✅ | ✅ |
-| VIII. PlantUML 設計優先 | 以 `diagrams/` 為藍圖：模組對應見下方「圖表與程式對應」；技術選型造成的調整已更新 `.puml` 並重新產生 PNG；實作後以 `verify_diagrams.py` 驗證（R-10） | ✅ | ✅ |
+| VII. 程式碼風格 | Python 以 snake_case／PascalCase 並加型別標註，`mypy --strict` 檢查；JS 以 camelCase；文件為繁體中文、識別字為英文。**JS 型別標註豁免**：純 JavaScript 不支援原生型別標註，依原則 VII「所選語言支援時」豁免，不要求 JSDoc | ✅ | ✅ |
+| VIII. PlantUML 設計優先（憲章 1.0.1） | 以 `diagrams/` 為藍圖：模組對應見下方「圖表與程式對應」；技術選型造成的調整已更新 `.puml` 並以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG，全部小於 4096 px；實作後以 `verify_diagrams.py` 雙向驗證（R-10） | ✅ | ✅ |
 
-**結果**：全部通過，無需列入 Complexity Tracking 的違規。兩項與憲章字面略有差異的做法列在
-Complexity Tracking 說明。
+**結果**：全部通過，沒有違規或例外（依憲章 1.0.1 重新檢查，2026-11-24）。
 
 ## 設計藍圖（憲章原則 VIII）
 
@@ -83,9 +84,11 @@ Complexity Tracking 說明。
 | 圖表 | 調整內容 | 原因 |
 |------|----------|------|
 | 全部 | 方法與屬性改為 snake_case，型別改為 Python 型別標註 | 讓圖表與 Python 程式名稱完全一致，便於自動驗證 |
+| 組件圖 | 新增 `ViewState`（前端畫面狀態判斷的純函式，可用 `node --test` 驗證） | /speckit-analyze 第二輪（M1）：前端模組需出現在組件圖 |
 | 組件圖 | 新增 `TabIdentity`、`RealtimeClient`、`RealtimeGateway`、`MessageRouter`、`ConnectionHub`、`PresenceSweeper`、`Clock`、`Settings`；依 api／realtime／services／repositories／infra 分組 | WebSocket 即時通訊與分頁 token（使用者指定） |
 | 類別圖 | 新增 realtime 套件（`EventType`、`ServerEvent`、`Audience`、`EventPublisher`、`ConnectionHub`、`MessageRouter`、`PresenceSweeper`）、infra 套件（`Clock`、`Settings`）、`DomainError`、`SessionStore`；`Session` 以 `token` 識別；`Activity` 加 `version`、`groups`、`to_state_payload()`；`MembershipService` 加 `get_joinable_activity`、`get_participant`、`expire_stale` | 推播擴充點、錯誤格式、記憶體儲存 |
-| 類別圖 | 版面引擎由 smetana 改為 ELK | smetana 版面寬 5465 px，超過 PlantUML 預設上限 4096 px 會被裁切 |
+| 類別圖 | 版面引擎由 smetana 改為 ELK | smetana 版面寬 5465 px，超過 PlantUML 預設上限 4096 px 會被裁切（憲章 1.0.1 允許） |
+| 類別圖 | 新增 `SystemClock`、`ErrorCode`（`DomainError.code` 改為此型別）、`RealtimeGateway`（`auth_timeout_seconds`、`add_snapshot_provider`、`handle`）；排名邏輯改為靜態方法 `GroupRosterEntry.from_activity` | /speckit-analyze 發現程式會有圖表沒有的元素（C1）；R-10 改為雙向比對 |
 | 時序圖 ×3 | heartbeat 改走 WebSocket（每 10 秒）；人數改為推播 `roster.updated`，不再輪詢；活動結束以 `activity.state_changed` 推播；HTTP 呼叫標示實際路徑與 Bearer token；學生加入前先取得組別清單 | 使用者指定 WebSocket；contracts |
 
 ### 圖表與程式對應
@@ -94,6 +97,7 @@ Complexity Tracking 說明。
 |----------|----------|
 | RoleEntryView／TeacherConsoleView／StudentJoinView／GroupWaitingView | `src/quiz_app/static/js/role_entry_view.js`、`teacher_console_view.js`、`student_join_view.js`、`group_waiting_view.js` |
 | TabIdentity／RealtimeClient | `src/quiz_app/static/js/tab_identity.js`、`realtime_client.js` |
+| ViewState | `src/quiz_app/static/js/view_state.js` |
 | AuthController／ActivityController／JoinController | `src/quiz_app/api/auth_controller.py`、`activity_controller.py`、`join_controller.py`（FastAPI `APIRouter`） |
 | RoleGuard | `src/quiz_app/services/role_guard.py` |
 | AuthService／ActivityService／MembershipService／InputValidator | `src/quiz_app/services/*.py`（檔名為 snake_case 的類別名稱） |
@@ -101,8 +105,8 @@ Complexity Tracking 說明。
 | RealtimeGateway／MessageRouter／ConnectionHub／PresenceSweeper | `src/quiz_app/realtime/gateway.py`、`message_router.py`、`connection_hub.py`、`presence_sweeper.py` |
 | EventType／ServerEvent／Audience／EventPublisher | `src/quiz_app/realtime/events.py` |
 | Role／ActivityStatus／Session／Activity／Group／Participant／GroupRosterEntry | `src/quiz_app/domain/enums.py`、`models.py` |
-| ValidationError／DomainError | `src/quiz_app/domain/errors.py` |
-| Clock／Settings | `src/quiz_app/infra/clock.py`、`settings.py` |
+| ValidationError／DomainError／ErrorCode | `src/quiz_app/domain/errors.py` |
+| Clock／SystemClock／Settings | `src/quiz_app/infra/clock.py`、`settings.py` |
 | LocalConfig | repo 根目錄 `.env`（不進版控）、`.env.example` |
 
 ## Project Structure
@@ -181,6 +185,7 @@ src/quiz_app/
     ├── css/app.css
     └── js/
         ├── api_client.js      # fetch 包裝：自動帶 Bearer token、統一錯誤顯示
+        ├── view_state.js      # 純函式：teacherPageState、waitingViewReaction（可用 node --test 測試）
         ├── tab_identity.js
         ├── realtime_client.js
         ├── role_entry_view.js
@@ -193,7 +198,7 @@ tests/
 ├── unit/                      # InputValidator、Activity、MembershipService、ActivityService、MessageRouter、ConnectionHub
 ├── integration/               # 每條 AC 的 HTTP 與 WebSocket 測試、SC-003 的 40 人測試
 ├── contract/                  # 回應格式與錯誤碼符合 contracts/
-└── frontend/                  # node --test：tab_identity、realtime_client 的版本判斷
+└── frontend/                  # *.test.mjs（tab_identity、realtime_client、view_state）＋ test_node_suite.py（由 pytest 呼叫 node --test）
 ```
 
 **Structure Decision**：採用單一 Python 套件（`src/quiz_app/`）。FastAPI 同時提供 API、WebSocket 與
@@ -203,15 +208,13 @@ tests/
 
 ## 實作階段與測試關卡（供 /speckit-tasks 參考）
 
-依憲章原則 III，每個 Phase 結束時執行下列指令並回報結果，全部通過才進入下一個 Phase：
+依憲章原則 III，每個 Phase 結束時執行下列**單一**指令並回報結果，全部通過才進入下一個 Phase：
 
 ```powershell
 python -m pytest
 ```
 
-```powershell
-node --test tests/frontend/
-```
+前端的 `node --test` 測試由 `tests/frontend/test_node_suite.py` 自動執行（research R-09）。
 
 | Phase | 內容 | 對應 |
 |-------|------|------|
@@ -224,9 +227,5 @@ node --test tests/frontend/
 
 ## Complexity Tracking
 
-憲章檢查沒有違規。以下兩項與憲章字面略有不同，記錄理由：
-
-| 項目 | 原因 | 為何不用字面做法 |
-|------|------|------------------|
-| PlantUML 指令多加 `-charset UTF-8` | `.puml` 含繁體中文，Windows 預設編碼會讓中文變成亂碼 | 憲章指令 `java -jar plantuml.jar "./diagrams/*.puml"` 在本機會產生亂碼圖；加參數不改變產出位置與檔名 |
-| 類別圖使用 `!pragma layout elk`，其他圖使用 smetana | 本機沒有 Graphviz；smetana 排出的類別圖超過 4096 px 會被裁切 | 安裝 Graphviz 或調高大小上限都需要改變憲章指定的指令或環境；ELK 已內建於 `plantuml.jar` |
+憲章檢查沒有違規，也沒有例外。原本列在此處的 `-charset UTF-8` 與 ELK 版面引擎兩項，已由憲章 1.0.1
+（原則 VIII）明文納入，不再是例外。
