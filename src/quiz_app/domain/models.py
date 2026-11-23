@@ -50,11 +50,11 @@ class Activity:
 
     def is_group_locked(self) -> bool:
         """進行中的活動禁止換組（FR-017）。"""
-        return self.status is ActivityStatus.IN_PROGRESS
+        return self.status == ActivityStatus.IN_PROGRESS
 
     def end(self) -> None:
         """結束活動並遞增版本；已結束時不動作（FR-003）。"""
-        if self.status is ActivityStatus.ENDED:
+        if self.status == ActivityStatus.ENDED:
             return
         self.status = ActivityStatus.ENDED
         self.version += 1

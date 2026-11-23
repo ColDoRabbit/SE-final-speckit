@@ -30,7 +30,7 @@ class ActivityRepository:
     def find_current_activity(self) -> Activity | None:
         """回傳唯一一個未結束的活動，沒有則回傳 None。"""
         for activity in self._activities.values():
-            if activity.status is not ActivityStatus.ENDED:
+            if activity.status != ActivityStatus.ENDED:
                 return activity
         return None
 

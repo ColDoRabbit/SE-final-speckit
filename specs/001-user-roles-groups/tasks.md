@@ -396,7 +396,7 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
 
 ### Tests for User Story 2
 
-- [ ] T051 [P] [US2] 撰寫 `MembershipService` 加入流程的單元測試（FakeClock、假 publisher），檔案：tests/unit/test_membership_service.py（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021；AC-001、AC-002、AC-009、AC-010、AC-015 ~ AC-017、AC-019、AC-020、AC-028）
+- [X] T051 [P] [US2] 撰寫 `MembershipService` 加入流程的單元測試（FakeClock、假 publisher），檔案：tests/unit/test_membership_service.py（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021；AC-001、AC-002、AC-009、AC-010、AC-015 ~ AC-017、AC-019、AC-020、AC-028）
   - 依 contracts 的 7 步驟順序丟出對應錯誤碼。
   - 正常加入。
   - 同一 token 重新加入同組不新增紀錄，且 `joined_at` 更新（FR-009）。
@@ -407,10 +407,10 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
   - `leave` 設定 `left_at` 且可重複呼叫；重新加入時清除 `left_at`。
   - `heartbeat` 更新 `last_seen` 並回傳活動狀態；未加入時回傳 None。
   - `get_participant`。
-- [ ] T052 [US2] 撰寫 `AuthService.enter_as_student` 的單元測試，檔案：tests/unit/test_auth_service.py（FR-001、FR-019）
+- [X] T052 [US2] 撰寫 `AuthService.enter_as_student` 的單元測試，檔案：tests/unit/test_auth_service.py（FR-001、FR-019）
   - 每次呼叫都回傳**不同**的 token，角色為 `STUDENT`。
   - 檔案與 T038 相同，需在 T038 之後撰寫。
-- [ ] T053 [P] [US2] 撰寫 US2 加入流程整合測試，檔案：tests/integration/test_us2_student_join.py（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021；AC-001、AC-002、AC-009、AC-010、AC-015 ~ AC-017、AC-019、AC-020、AC-028）
+- [X] T053 [P] [US2] 撰寫 US2 加入流程整合測試，檔案：tests/integration/test_us2_student_join.py（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021；AC-001、AC-002、AC-009、AC-010、AC-015 ~ AC-017、AC-019、AC-020、AC-028）
   - `test_ac_001_join_existing_group`
   - `test_ac_002_missing_group_rejected`
   - `test_ac_009_unknown_group_rejected`
@@ -425,7 +425,7 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
   - `test_refresh_keeps_identity_via_sessions_me`
   - `test_leave_is_idempotent`
   - `test_groups_list_for_join_code`
-- [ ] T054 [P] [US2] 撰寫存取控制整合測試，檔案：tests/integration/test_us2_access_control.py（FR-013、FR-014、FR-019；AC-004、AC-011、AC-023；SC-005）
+- [X] T054 [P] [US2] 撰寫存取控制整合測試，檔案：tests/integration/test_us2_access_control.py（FR-013、FR-014、FR-019；AC-004、AC-011、AC-023；SC-005）
   - `test_ac_004_student_token_cannot_read_teacher_activity`：回 403，且 body 不含 `activity`。
   - `test_ac_011_student_cannot_create_activity`：回 403，且不會建立活動。
   - `test_ac_023_teacher_tab_does_not_grant_student_tab`：同時持有老師與學生 token，學生 token 仍為 403。
@@ -442,16 +442,16 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
     | `GET /api/sessions/me` | 401 | （不限角色，只測無效 token → 401） |
   - 斷言所有 403 回應的 body 都不含活動或組別資料。
   - `/ws` 的未授權案例由 T011 涵蓋；roster 端點的案例於 US3 的 T069 補上（該端點在 US3 才建立）。
-- [ ] T055 [P] [US2] 撰寫 US2 即時通訊整合測試，檔案：tests/integration/test_us2_realtime.py（FR-012、FR-022；AC-030）
+- [X] T055 [P] [US2] 撰寫 US2 即時通訊整合測試，檔案：tests/integration/test_us2_realtime.py（FR-012、FR-022；AC-030）
   - `test_ac_030_student_receives_activity_ended`：學生 WebSocket 已連線，老師確認後建立新活動，學生
     收到 `activity.state_changed`（`status=ENDED`、`version` 已遞增）。
   - `test_heartbeat_updates_last_seen`：使用 FakeClock。
   - `test_joined_student_gets_initial_state_snapshot`
-- [ ] T056 [P] [US2] 撰寫 US2 契約測試，檔案：tests/contract/test_us2_contract.py（FR-006、FR-019；SC-006；contracts/http-api.md）
+- [X] T056 [P] [US2] 撰寫 US2 契約測試，檔案：tests/contract/test_us2_contract.py（FR-006、FR-019；SC-006；contracts/http-api.md）
   - 驗證下列端點的回應欄位與錯誤碼／HTTP 狀態：`POST /api/sessions/student`、`GET /api/sessions/me`、
     `GET /api/activities/{join_code}/groups`、`POST /api/join`、`POST /api/leave`。
   - 錯誤碼與狀態需符合 contracts 的「加入檢查順序」表，`message` 皆為繁體中文。
-- [ ] T057 [US2] 在 Node 測試中加入等待畫面反應的案例，檔案：tests/frontend/view_state.test.mjs（FR-022；AC-030）
+- [X] T057 [US2] 在 Node 測試中加入等待畫面反應的案例，檔案：tests/frontend/view_state.test.mjs（FR-022；AC-030）
   - `waitingViewReaction(payload, current)`：
     - **正常案例**：所屬活動 `status=ENDED` 且 `version` 較新時回傳 `"show_ended_and_return"`。
     - **邊界案例**：其他 `activity_id` 的事件回傳 `"ignore"`；同活動但 `version` 不較新時回傳
@@ -460,9 +460,9 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
 
 ### Implementation for User Story 2
 
-- [ ] T058 [US2] 實作 `AuthService.enter_as_student()`（依賴 T043），檔案：src/quiz_app/services/auth_service.py（FR-001、FR-019）
+- [X] T058 [US2] 實作 `AuthService.enter_as_student()`（依賴 T043），檔案：src/quiz_app/services/auth_service.py（FR-001、FR-019）
   - 以 `SessionStore.create(Role.STUDENT)` 建立 Session。
-- [ ] T059 [US2] 實作 `MembershipService` 的加入流程（依賴 T019、T020、T022、T023），檔案：src/quiz_app/services/membership_service.py（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021；AC-001、AC-002、AC-009、AC-010、AC-015 ~ AC-017、AC-019、AC-020、AC-028）
+- [X] T059 [US2] 實作 `MembershipService` 的加入流程（依賴 T019、T020、T022、T023），檔案：src/quiz_app/services/membership_service.py（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021；AC-001、AC-002、AC-009、AC-010、AC-015 ~ AC-017、AC-019、AC-020、AC-028）
   - 常數 `PRESENCE_TIMEOUT_SECONDS = 30`。
   - `get_joinable_activity(join_code)`：依序檢查格式、存在、未結束。
   - `get_participant(session)`。
@@ -473,29 +473,29 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
   - `leave(session)`：設定 `left_at`，可重複呼叫。
   - `heartbeat(session)`：更新 `last_seen`，回傳所屬活動狀態；未加入時回傳 None。
   - 時間一律取自 `Clock`；方法為同步且不含 `await`（research R-05）。
-- [ ] T060 [US2] 實作學生身分 API（依賴 T058、T059），檔案：src/quiz_app/api/auth_controller.py（FR-001、FR-019）
+- [X] T060 [US2] 實作學生身分 API（依賴 T058、T059），檔案：src/quiz_app/api/auth_controller.py（FR-001、FR-019）
   - `POST /api/sessions/student` 回傳 201。
   - `GET /api/sessions/me`：回傳 role 與 participant（含 `online`）；token 無效時回 401。
-- [ ] T061 [US2] 實作學生加入 API（依賴 T031、T059），檔案：src/quiz_app/api/join_controller.py（FR-006 ~ FR-008、FR-021；AC-002、AC-009、AC-010、AC-016）
+- [X] T061 [US2] 實作學生加入 API（依賴 T031、T059），檔案：src/quiz_app/api/join_controller.py（FR-006 ~ FR-008、FR-021；AC-002、AC-009、AC-010、AC-016）
   - `GET /api/activities/{join_code}/groups`、`POST /api/join`（200）、`POST /api/leave`（204）。
   - 三者都使用 `student_session` dependency。
-- [ ] T062 [US2] 在 `create_app` 中完成 US2 的組裝（依賴 T028、T060、T061），檔案：src/quiz_app/main.py（FR-012、FR-022）
+- [X] T062 [US2] 在 `create_app` 中完成 US2 的組裝（依賴 T028、T060、T061），檔案：src/quiz_app/main.py（FR-012、FR-022）
   - `include_router` JoinController。
   - 在 `MessageRouter` 註冊 `"heartbeat"`，呼叫 `MembershipService.heartbeat`（老師送的忽略）。
   - 以 `RealtimeGateway.add_snapshot_provider` 加入學生快照：已加入的學生在連線時收到所屬活動的
     `activity.state_changed`。
-- [ ] T063 [US2] 在 `view_state.js` 加入 `waitingViewReaction`，讓 T057 通過（依賴 T048），檔案：src/quiz_app/static/js/view_state.js（FR-022；AC-030）
+- [X] T063 [US2] 在 `view_state.js` 加入 `waitingViewReaction`，讓 T057 通過（依賴 T048），檔案：src/quiz_app/static/js/view_state.js（FR-022；AC-030）
   - 純函式；比較 `activity_id` 與 `version`，規則依 contracts/websocket.md。
-- [ ] T064 [US2] 在角色進入畫面加入「學生」按鈕，檔案：src/quiz_app/static/js/role_entry_view.js（FR-001、FR-019）
+- [X] T064 [US2] 在角色進入畫面加入「學生」按鈕，檔案：src/quiz_app/static/js/role_entry_view.js（FR-001、FR-019）
   - 點選後 `POST /api/sessions/student`，成功時 `setToken` 並導向 `/student`。
-- [ ] T065 [US2] 實作學生加入畫面，檔案：src/quiz_app/static/student.html、src/quiz_app/static/js/student_join_view.js（FR-006 ~ FR-008、FR-016、FR-019；AC-001、AC-002、AC-009、AC-010、AC-017）
+- [X] T065 [US2] 實作學生加入畫面，檔案：src/quiz_app/static/student.html、src/quiz_app/static/js/student_join_view.js（FR-006 ~ FR-008、FR-016、FR-019；AC-001、AC-002、AC-009、AC-010、AC-017）
   - 載入時先 `TabIdentity.init()`，再 `GET /api/sessions/me`：
     - 401：回到 `/`。
     - 已加入且 `online`：直接切換到等待畫面。
   - 輸入活動代碼後 `GET /api/activities/{code}/groups`，以下拉選單顯示組別，並提供「自行輸入組別名稱」
     的文字框。
   - 送出 `POST /api/join`；錯誤一律以 `showError` 顯示，不得無訊息失敗。
-- [ ] T066 [US2] 實作組別等待畫面（依賴 T063），檔案：src/quiz_app/static/js/group_waiting_view.js（FR-009、FR-012、FR-021、FR-022；AC-014、AC-030）
+- [X] T066 [US2] 實作組別等待畫面（依賴 T063），檔案：src/quiz_app/static/js/group_waiting_view.js（FR-009、FR-012、FR-021、FR-022；AC-014、AC-030）
   - 顯示活動代碼、組別名稱、暱稱。
   - 以 `createRealtimeClient({heartbeat: true})` 連線。
   - 收到 `activity.state_changed` 時呼叫 `waitingViewReaction()`；結果為 `"show_ended_and_return"`

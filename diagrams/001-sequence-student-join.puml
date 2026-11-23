@@ -80,6 +80,9 @@ GroupWaitingView -> RealtimeClient : connect()
 RealtimeClient -> RealtimeGateway : WebSocket /ws
 RealtimeClient -> RealtimeGateway : {type: "auth", payload: {token}}
 RealtimeGateway -> ConnectionHub : register(session, websocket)
+RealtimeGateway -> MembershipService : heartbeat(session)（快照：連線即視為一次連繫）
+RealtimeGateway -> ConnectionHub : publish(activity.state_changed, Audience(session_token))
+ConnectionHub -> RealtimeClient : 初始快照 {type: "activity.state_changed", payload: {..., version}}
 loop 每 10 秒
   RealtimeClient -> RealtimeGateway : {type: "heartbeat"}
   RealtimeGateway -> MessageRouter : dispatch(session, message)

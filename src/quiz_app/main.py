@@ -11,11 +11,14 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from quiz_app.api import activity_controller, auth_controller
+from quiz_app.api import activity_controller, auth_controller, join_controller
 from quiz_app.api.error_handlers import register_error_handlers
+from quiz_app.domain.enums import Role
+from quiz_app.domain.models import Session
 from quiz_app.infra.clock import Clock, SystemClock
 from quiz_app.infra.settings import Settings
 from quiz_app.realtime.connection_hub import ConnectionHub
+from quiz_app.realtime.events import EventType, ServerEvent
 from quiz_app.realtime.gateway import RealtimeGateway
 from quiz_app.realtime.message_router import MessageRouter
 from quiz_app.repositories.activity_repository import ActivityRepository
@@ -24,6 +27,7 @@ from quiz_app.repositories.session_store import SessionStore
 from quiz_app.services.activity_service import ActivityService
 from quiz_app.services.auth_service import AuthService
 from quiz_app.services.input_validator import InputValidator
+from quiz_app.services.membership_service import MembershipService
 from quiz_app.services.role_guard import RoleGuard
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -46,6 +50,7 @@ class AppContainer:
     gateway: RealtimeGateway
     auth_service: AuthService
     activity_service: ActivityService
+    membership_service: MembershipService
 
 
 def build_container(settings: Settings, clock: Clock) -> AppContainer:
@@ -55,7 +60,10 @@ def build_container(settings: Settings, clock: Clock) -> AppContainer:
     input_validator = InputValidator()
     hub = ConnectionHub(participant_registry)
     router = MessageRouter(hub)
-    return AppContainer(
+    membership_service = MembershipService(
+        activity_repository, participant_registry, input_validator, hub, clock
+    )
+    container = AppContainer(
         settings=settings,
         clock=clock,
         session_store=session_store,
@@ -68,7 +76,36 @@ def build_container(settings: Settings, clock: Clock) -> AppContainer:
         gateway=RealtimeGateway(session_store, hub, router),
         auth_service=AuthService(settings, session_store),
         activity_service=ActivityService(activity_repository, input_validator, hub, clock),
+        membership_service=membership_service,
     )
+    _register_realtime_handlers(container)
+    return container
+
+
+def _register_realtime_handlers(container: AppContainer) -> None:
+    """WebSocket 訊息處理器與連線初始快照（contracts/websocket.md）。"""
+
+    def on_heartbeat(session: Session, message: dict[str, object]) -> None:
+        if session.role is Role.STUDENT:  # 老師送的 heartbeat 忽略
+            container.membership_service.heartbeat(session)
+
+    def student_snapshot(session: Session) -> list[ServerEvent]:
+        """已加入且未離開的學生：連線即視為一次連繫，並送出所屬活動的目前狀態。"""
+        if session.role is not Role.STUDENT:
+            return []
+        participant = container.membership_service.get_participant(session)
+        if participant is None or participant.left_at is not None:
+            return []
+        container.membership_service.heartbeat(session)
+        activity = container.activity_repository.find_activity_by_id(participant.activity_id)
+        if activity is None:
+            return []
+        return [
+            ServerEvent(type=EventType.ACTIVITY_STATE_CHANGED, payload=activity.to_state_payload())
+        ]
+
+    container.router.register("heartbeat", on_heartbeat)
+    container.gateway.add_snapshot_provider(student_snapshot)
 
 
 @asynccontextmanager
@@ -77,7 +114,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def _page_route(file_name: str) -> FileResponse | HTMLResponse:
+async def _page_route(file_name: str) -> FileResponse | HTMLResponse:
     path = STATIC_DIR / file_name
     if not path.is_file():
         return HTMLResponse("<p>此頁面尚未建立。</p>", status_code=404)
@@ -92,14 +129,14 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     register_error_handlers(app)
     app.include_router(auth_controller.router)
     app.include_router(activity_controller.router)
+    app.include_router(join_controller.router)
 
     for path, file_name in _PAGES.items():
-        app.add_api_route(
-            path,
-            lambda file_name=file_name: _page_route(file_name),
-            methods=["GET"],
-            include_in_schema=False,
-        )
+
+        async def page(file_name: str = file_name) -> FileResponse | HTMLResponse:
+            return await _page_route(file_name)
+
+        app.add_api_route(path, page, methods=["GET"], include_in_schema=False, response_model=None)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.add_api_websocket_route("/ws", container.gateway.handle)
     return app

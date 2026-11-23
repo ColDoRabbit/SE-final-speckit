@@ -64,7 +64,10 @@ class InputValidator:
         """活動代碼必須是 6 位半形數字。"""
         if _JOIN_CODE_PATTERN.fullmatch(code):
             return []
-        return [ValidationError(field="join_code", message="活動代碼必須是 6 位數字。")]
+        shown = code if code else "（空白）"
+        return [
+            ValidationError(field="join_code", message=f"請輸入 6 位半形數字，目前為「{shown}」。")
+        ]
 
     def validate_nickname(self, nickname: str) -> list[ValidationError]:
         """暱稱去除前後空白後 1～20 字；不檢查是否與他人重複（FR-016）。"""

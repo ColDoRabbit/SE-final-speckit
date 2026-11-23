@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 class _Connection:
     session: Session
     websocket: WebSocket
+    loop: asyncio.AbstractEventLoop
     queue: asyncio.Queue[dict[str, object]] = field(default_factory=asyncio.Queue)
     sender: asyncio.Task[None] | None = None
 
@@ -33,8 +34,9 @@ class ConnectionHub:
 
     def register(self, session: Session, websocket: WebSocket) -> None:
         """註冊連線並啟動其傳送 task（必須在事件迴圈中呼叫）。"""
-        connection = _Connection(session=session, websocket=websocket)
-        connection.sender = asyncio.get_running_loop().create_task(self._send_loop(connection))
+        loop = asyncio.get_running_loop()
+        connection = _Connection(session=session, websocket=websocket, loop=loop)
+        connection.sender = loop.create_task(self._send_loop(connection))
         self._connections[id(websocket)] = connection
 
     def unregister(self, session: Session, websocket: WebSocket) -> None:
@@ -44,11 +46,26 @@ class ConnectionHub:
             connection.sender.cancel()
 
     def publish(self, event: ServerEvent, audience: Audience) -> None:
-        """同步方法：把事件放進每條符合條件連線的佇列。"""
+        """同步方法：把事件放進每條符合條件連線的佇列。
+
+        可從任何執行緒呼叫：不在連線所屬的事件迴圈時，改以 call_soon_threadsafe 交回該迴圈，
+        避免 asyncio.Queue 被跨執行緒操作而漏送事件。
+        """
         message = event.to_message()
         for connection in list(self._connections.values()):
             if self._matches(connection.session, audience):
-                connection.queue.put_nowait(message)
+                self._enqueue(connection, message)
+
+    @staticmethod
+    def _enqueue(connection: _Connection, message: dict[str, object]) -> None:
+        try:
+            running: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is connection.loop:
+            connection.queue.put_nowait(message)
+        else:
+            connection.loop.call_soon_threadsafe(connection.queue.put_nowait, message)
 
     def _matches(self, session: Session, audience: Audience) -> bool:
         if audience.session_token is not None and session.token != audience.session_token:

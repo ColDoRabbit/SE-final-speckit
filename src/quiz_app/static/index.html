@@ -13,15 +13,13 @@
 
       <section id="role-choice" class="role-choice">
         <button type="button" id="choose-teacher">我是老師</button>
-        <button type="button" id="choose-student" class="secondary" disabled title="學生加入功能即將開放">
-          我是學生
-        </button>
+        <button type="button" id="choose-student" class="secondary">我是學生</button>
       </section>
 
-      <form id="teacher-form" hidden>
+      <form id="teacher-form" method="post" action="#" hidden>
         <label>
           老師通行碼
-          <input type="password" id="passcode" name="passcode" autocomplete="current-password" required />
+          <input type="password" id="passcode" name="passcode" autocomplete="current-password" />
         </label>
         <button type="submit">進入管理頁面</button>
       </form>

@@ -7,6 +7,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from quiz_app.domain.enums import ActivityStatus, Role
+from quiz_app.domain.models import Activity, Group
 
 # ---- 請求 ----
 
@@ -89,3 +90,17 @@ class ParticipantView(JoinResponse):
 class MeResponse(BaseModel):
     role: Role
     participant: ParticipantView | None
+
+
+def activity_state_view(activity: Activity) -> ActivityStateView:
+    """活動的狀態快照（與 activity.state_changed 的 payload 欄位相同）。"""
+    return ActivityStateView(
+        activity_id=activity.activity_id,
+        join_code=activity.join_code,
+        status=activity.status,
+        version=activity.version,
+    )
+
+
+def group_view(group: Group) -> GroupView:
+    return GroupView(group_id=group.group_id, name=group.name)

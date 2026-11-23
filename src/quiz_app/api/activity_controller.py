@@ -32,14 +32,16 @@ def to_activity_view(activity: Activity) -> ActivityView:
 
 
 @router.get("/activity", response_model=CurrentActivityResponse)
-def get_current_activity(session: TeacherSession, request: Request) -> CurrentActivityResponse:
+async def get_current_activity(
+    session: TeacherSession, request: Request
+) -> CurrentActivityResponse:
     """目前未結束的活動；沒有時回傳 null（FR-003）。"""
     activity = get_container(request).activity_service.get_current_activity(session)
     return CurrentActivityResponse(activity=to_activity_view(activity) if activity else None)
 
 
 @router.post("/activities", status_code=201, response_model=CreateActivityResponse)
-def create_activity(
+async def create_activity(
     body: CreateActivityRequest, session: TeacherSession, request: Request
 ) -> CreateActivityResponse:
     """建立活動；已有未結束活動時需 confirm_end_current=true（AC-027、AC-029）。"""

@@ -119,6 +119,20 @@ def test_failed_connection_is_removed_without_affecting_others() -> None:
     asyncio.run(scenario())
 
 
+def test_publish_from_another_thread_is_delivered() -> None:
+    """回歸測試：在執行緒池中呼叫 publish（例如同步端點）時事件仍須送達。"""
+
+    async def scenario() -> None:
+        hub = ConnectionHub(ParticipantRegistry())
+        ws = FakeWebSocket()
+        hub.register(_session("t", Role.TEACHER), ws)  # type: ignore[arg-type]
+        await asyncio.to_thread(hub.publish, _event(7), Audience(role=Role.TEACHER))
+        await _flush()
+        assert [message["payload"]["n"] for message in ws.sent] == [7]
+
+    asyncio.run(scenario())
+
+
 def test_unregister_stops_delivery() -> None:
     async def scenario() -> None:
         hub = ConnectionHub(ParticipantRegistry())

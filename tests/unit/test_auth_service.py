@@ -42,6 +42,15 @@ def test_ac_008_wrong_passcode_is_rejected() -> None:
     assert excinfo.value.http_status == 401
 
 
+def test_enter_as_student_returns_distinct_student_sessions() -> None:
+    service, store = _service(None)  # 學生進入不需要通行碼
+    first = service.enter_as_student()
+    second = service.enter_as_student()
+    assert first.role is Role.STUDENT and second.role is Role.STUDENT
+    assert first.token != second.token
+    assert store.get(first.token) == first
+
+
 @pytest.mark.parametrize("configured", [None, ""])
 def test_unconfigured_passcode_is_reported(configured: str | None) -> None:
     service, _ = _service(configured)

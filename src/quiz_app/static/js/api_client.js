@@ -68,9 +68,12 @@ export function showError(element, error) {
   const message = document.createElement("p");
   message.textContent = error.message;
   element.append(message);
-  if (Array.isArray(error.details) && error.details.length > 0) {
+  const details = Array.isArray(error.details)
+    ? error.details.filter((detail) => detail.message !== error.message)
+    : [];
+  if (details.length > 0) {
     const list = document.createElement("ul");
-    for (const detail of error.details) {
+    for (const detail of details) {
       const item = document.createElement("li");
       item.textContent = detail.message;
       list.append(item);

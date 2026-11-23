@@ -29,3 +29,7 @@ class AuthService:
         if not secrets.compare_digest(passcode.encode("utf-8"), expected.encode("utf-8")):
             raise DomainError.of(ErrorCode.WRONG_PASSCODE)
         return self._session_store.create(Role.TEACHER)
+
+    def enter_as_student(self) -> Session:
+        """學生不需通行碼；每次呼叫都是新的分頁身分（FR-019）。"""
+        return self._session_store.create(Role.STUDENT)

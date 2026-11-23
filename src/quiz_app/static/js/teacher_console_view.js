@@ -100,7 +100,8 @@ async function main() {
   } else {
     showError(elements.error, result.error);
   }
-  elements.createForm.addEventListener("submit", createActivity);
 }
 
+// 模組載入時就同步綁定，避免載入期間的送出變成瀏覽器原生 GET 送出。
+elements.createForm.addEventListener("submit", createActivity);
 main();
