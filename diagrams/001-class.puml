@@ -1,0 +1,117 @@
+@startuml 001-class
+' 子功能 001：使用者角色與組別 — 類別圖
+' 對應需求：FR-001 ~ FR-015
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+title 子功能 001：使用者角色與組別 — 類別圖
+
+enum Role {
+  TEACHER
+  STUDENT
+}
+
+enum ActivityStatus {
+  PREPARING
+  IN_PROGRESS
+  ENDED
+}
+
+class Session {
+  + sessionId: str
+  + role: Role
+  + createdAt: datetime
+}
+
+class Activity {
+  + activityId: str
+  + joinCode: str
+  + status: ActivityStatus
+  + createdAt: datetime
+  + findGroupByName(name: str): Group | None
+}
+
+class Group {
+  + groupId: str
+  + name: str
+  + activityId: str
+}
+
+class Participant {
+  + participantId: str
+  + sessionId: str
+  + activityId: str
+  + groupId: str
+  + joinedAt: datetime
+  + lastSeenAt: datetime
+  + isOnline(now: datetime, timeoutSeconds: int): bool
+}
+
+class GroupRosterEntry {
+  + groupId: str
+  + name: str
+  + onlineCount: int
+}
+
+class ValidationError {
+  + field: str
+  + message: str
+}
+
+class InputValidator {
+  + {static} MIN_GROUPS: int = 2
+  + {static} MAX_GROUPS: int = 20
+  + {static} MAX_NAME_LENGTH: int = 20
+  + validateGroupNames(names: list[str]): list[ValidationError]
+  + validateJoinCode(code: str): list[ValidationError]
+  + normalizeName(name: str): str
+}
+
+class AuthService {
+  + enterAsTeacher(passcode: str): Session
+  + enterAsStudent(): Session
+}
+
+class RoleGuard {
+  + requireTeacher(session: Session): None
+}
+
+class ActivityService {
+  + createActivity(session: Session, groupNames: list[str]): Activity
+  + getRoster(session: Session, activityId: str): list[GroupRosterEntry]
+  - generateUniqueJoinCode(): str
+}
+
+class MembershipService {
+  + {static} PRESENCE_TIMEOUT_SECONDS: int = 30
+  + joinGroup(session: Session, joinCode: str, groupName: str): Participant
+  + heartbeat(session: Session): None
+  + leave(session: Session): None
+  + countOnline(activityId: str, now: datetime): dict[str, int]
+}
+
+interface ActivityRepository {
+  + saveActivity(activity: Activity, groups: list[Group]): None
+  + findActivityByJoinCode(code: str): Activity | None
+  + listGroups(activityId: str): list[Group]
+  + findParticipantBySession(sessionId: str): Participant | None
+  + saveParticipant(participant: Participant): None
+  + listParticipants(activityId: str): list[Participant]
+}
+
+Session --> Role
+Activity --> ActivityStatus
+Activity "1" *-- "2..20" Group : 包含
+Group "1" o-- "0..*" Participant : 在線成員
+Participant --> Session : 對應
+
+AuthService ..> Session : 建立
+RoleGuard ..> Session : 檢查角色
+ActivityService --> RoleGuard
+ActivityService --> InputValidator
+ActivityService --> ActivityRepository
+ActivityService ..> GroupRosterEntry : 產生
+MembershipService --> InputValidator
+MembershipService --> ActivityRepository
+InputValidator ..> ValidationError : 產生
+
+@enduml

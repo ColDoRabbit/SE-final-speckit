@@ -1,0 +1,46 @@
+@startuml 001-sequence-roster-and-guard
+' 子功能 001 — 時序圖：老師查看組別人數、學生被拒絕存取管理功能
+' 對應：US-03、US-02；FR-010 ~ FR-014；AC-003、AC-004、AC-011 ~ AC-014
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：老師查看組別人數與伺服器端存取控制（US-03、US-02）
+
+actor "老師" as Teacher
+actor "學生" as Student
+participant "TeacherConsoleView" as TeacherConsoleView
+participant "ActivityController" as ActivityController
+participant "RoleGuard" as RoleGuard
+participant "SessionStore" as SessionStore
+participant "ActivityService" as ActivityService
+participant "MembershipService" as MembershipService
+database "ActivityRepository" as ActivityRepository
+
+== 老師查看組別列表（FR-010 ~ FR-012） ==
+loop 每 3 秒自動更新，或人數變動時（SC-004）
+  TeacherConsoleView -> ActivityController : GET 組別列表(activityId)
+  ActivityController -> RoleGuard : requireTeacher(session)
+  RoleGuard -> SessionStore : 查詢 session 角色
+  SessionStore --> RoleGuard : TEACHER
+  RoleGuard --> ActivityController : 通過
+  ActivityController -> ActivityService : getRoster(session, activityId)
+  ActivityService -> ActivityRepository : listGroups(activityId)
+  ActivityService -> MembershipService : countOnline(activityId, now)
+  MembershipService -> ActivityRepository : listParticipants(activityId)
+  note right of MembershipService
+    只計入 lastSeenAt 在 30 秒內
+    且未離開的參與者（AC-014）
+  end note
+  MembershipService --> ActivityService : 各組在線人數
+  ActivityService --> ActivityController : list[GroupRosterEntry]（含 0 人組別，AC-013）
+  ActivityController --> TeacherConsoleView : 組別與人數
+  TeacherConsoleView --> Teacher : 顯示各組人數（AC-003、AC-012）
+end
+
+== 學生嘗試存取老師管理功能（FR-013、FR-014） ==
+Student -> ActivityController : 開啟管理頁面或直接送出管理請求（AC-004、AC-011）
+ActivityController -> RoleGuard : requireTeacher(session)
+RoleGuard -> SessionStore : 查詢 session 角色
+SessionStore --> RoleGuard : STUDENT（或無 session）
+RoleGuard --> ActivityController : 拒絕：權限不足
+ActivityController --> Student : 拒絕回應（不含任何管理資料）
+
+@enduml

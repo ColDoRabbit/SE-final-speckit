@@ -1,0 +1,57 @@
+@startuml 001-sequence-student-join
+' 子功能 001 — 時序圖：學生加入組別
+' 對應：US-02；FR-006 ~ FR-009、FR-012；AC-001、AC-002、AC-009、AC-010
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：學生輸入活動代碼並加入組別（US-02）
+
+actor "學生" as Student
+participant "RoleEntryView" as RoleEntryView
+participant "StudentJoinView" as StudentJoinView
+participant "GroupWaitingView" as GroupWaitingView
+participant "AuthController" as AuthController
+participant "AuthService" as AuthService
+participant "JoinController" as JoinController
+participant "MembershipService" as MembershipService
+participant "InputValidator" as InputValidator
+database "ActivityRepository" as ActivityRepository
+
+Student -> RoleEntryView : 選擇「學生」
+RoleEntryView -> AuthController : POST 學生進入
+AuthController -> AuthService : enterAsStudent()
+AuthService --> AuthController : Session(role=STUDENT)
+AuthController --> RoleEntryView : 進入成功
+RoleEntryView -> StudentJoinView : 導向加入畫面
+
+Student -> StudentJoinView : 輸入活動代碼、選擇或輸入組別並送出
+StudentJoinView -> JoinController : POST 加入(joinCode, groupName)
+JoinController -> MembershipService : joinGroup(session, joinCode, groupName)
+MembershipService -> InputValidator : validateJoinCode(joinCode)
+MembershipService -> ActivityRepository : findActivityByJoinCode(joinCode)
+alt 活動代碼錯誤或找不到（AC-010）
+  MembershipService --> JoinController : 錯誤：找不到該活動
+  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+else 未選組別（AC-002）
+  MembershipService --> JoinController : 錯誤：請選擇組別
+  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+else 組別不屬於此活動（AC-009）
+  MembershipService --> JoinController : 錯誤：該組別不存在
+  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+else 組別存在（AC-001）
+  MembershipService -> ActivityRepository : findParticipantBySession(sessionId)
+  note right of MembershipService
+    已存在則更新組別與 lastSeenAt，
+    不重複計算（FR-009）
+  end note
+  MembershipService -> ActivityRepository : saveParticipant(participant)
+  MembershipService --> JoinController : Participant
+  JoinController --> StudentJoinView : 加入成功（活動、組別名稱）
+  StudentJoinView -> GroupWaitingView : 導向該組等待畫面
+end
+
+loop 在等待畫面期間（FR-012）
+  GroupWaitingView -> JoinController : POST heartbeat
+  JoinController -> MembershipService : heartbeat(session)
+  MembershipService -> ActivityRepository : 更新 lastSeenAt
+end
+
+@enduml

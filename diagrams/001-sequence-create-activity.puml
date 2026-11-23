@@ -1,0 +1,56 @@
+@startuml 001-sequence-create-activity
+' 子功能 001 — 時序圖：老師進入並建立活動
+' 對應：US-01；FR-001 ~ FR-005；AC-005 ~ AC-008
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：老師進入系統並建立活動（US-01）
+
+actor "老師" as Teacher
+participant "RoleEntryView" as RoleEntryView
+participant "TeacherConsoleView" as TeacherConsoleView
+participant "AuthController" as AuthController
+participant "AuthService" as AuthService
+participant "LocalConfig" as LocalConfig
+participant "ActivityController" as ActivityController
+participant "RoleGuard" as RoleGuard
+participant "ActivityService" as ActivityService
+participant "InputValidator" as InputValidator
+database "ActivityRepository" as ActivityRepository
+
+== 以老師身分進入（FR-001、FR-002） ==
+Teacher -> RoleEntryView : 選擇「老師」並輸入通行碼
+RoleEntryView -> AuthController : POST 老師進入(passcode)
+AuthController -> AuthService : enterAsTeacher(passcode)
+AuthService -> LocalConfig : 讀取 TEACHER_PASSCODE
+alt 未設定通行碼
+  AuthService --> AuthController : 錯誤：系統尚未設定老師通行碼
+  AuthController --> RoleEntryView : 錯誤訊息
+else 通行碼錯誤（AC-008）
+  AuthService --> AuthController : 錯誤：通行碼錯誤
+  AuthController --> RoleEntryView : 錯誤訊息，不得進入
+else 通行碼正確
+  AuthService --> AuthController : Session(role=TEACHER)
+  AuthController --> RoleEntryView : 進入成功
+  RoleEntryView -> TeacherConsoleView : 導向老師管理畫面
+end
+
+== 建立活動並設定組別（FR-003 ~ FR-005） ==
+Teacher -> TeacherConsoleView : 輸入組別名稱清單並送出
+TeacherConsoleView -> ActivityController : POST 建立活動(groupNames)
+ActivityController -> RoleGuard : requireTeacher(session)
+RoleGuard --> ActivityController : 通過
+ActivityController -> ActivityService : createActivity(session, groupNames)
+ActivityService -> InputValidator : validateGroupNames(groupNames)
+alt 驗證失敗（AC-006 重複、AC-007 少於 2 組等）
+  InputValidator --> ActivityService : list[ValidationError]
+  ActivityService --> ActivityController : 驗證錯誤
+  ActivityController --> TeacherConsoleView : 顯示具體錯誤，不建立活動
+else 驗證通過（AC-005）
+  InputValidator --> ActivityService : 無錯誤
+  ActivityService -> ActivityService : generateUniqueJoinCode()
+  ActivityService -> ActivityRepository : saveActivity(activity, groups)
+  ActivityService --> ActivityController : Activity
+  ActivityController --> TeacherConsoleView : 活動代碼與組別清單
+  TeacherConsoleView --> Teacher : 顯示活動代碼
+end
+
+@enduml

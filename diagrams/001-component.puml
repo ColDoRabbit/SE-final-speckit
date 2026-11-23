@@ -1,0 +1,60 @@
+@startuml 001-component
+' 子功能 001：使用者角色與組別 — 組件圖
+' 對應需求：FR-001 ~ FR-014
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam componentStyle rectangle
+title 子功能 001：使用者角色與組別 — 組件圖
+
+actor "老師" as Teacher
+actor "學生" as Student
+
+package "前端（僅負責呈現）" as Frontend {
+  component "RoleEntryView\n角色進入畫面" as RoleEntryView
+  component "TeacherConsoleView\n老師管理畫面" as TeacherConsoleView
+  component "StudentJoinView\n學生加入畫面" as StudentJoinView
+  component "GroupWaitingView\n組別等待畫面" as GroupWaitingView
+}
+
+package "伺服器（唯一權威）" as Server {
+  component "AuthController\n角色進入 API" as AuthController
+  component "ActivityController\n活動與組別 API" as ActivityController
+  component "JoinController\n學生加入 API" as JoinController
+  component "RoleGuard\n角色授權檢查" as RoleGuard
+  component "AuthService\n角色驗證" as AuthService
+  component "ActivityService\n活動與組別管理" as ActivityService
+  component "MembershipService\n加入與在線人數" as MembershipService
+  component "InputValidator\n輸入驗證" as InputValidator
+  component "SessionStore\n工作階段" as SessionStore
+  database "ActivityRepository\n活動／組別／參與者資料" as ActivityRepository
+}
+
+component "LocalConfig\n本機設定（.env）" as LocalConfig
+
+Teacher --> RoleEntryView
+Teacher --> TeacherConsoleView
+Student --> RoleEntryView
+Student --> StudentJoinView
+Student --> GroupWaitingView
+
+RoleEntryView --> AuthController : 選擇角色／老師通行碼
+TeacherConsoleView --> ActivityController : 建立活動、查詢組別人數
+StudentJoinView --> JoinController : 活動代碼＋組別
+GroupWaitingView --> JoinController : 定期連繫（heartbeat）
+
+AuthController --> AuthService
+AuthService --> LocalConfig : 讀取 TEACHER_PASSCODE
+AuthService --> SessionStore : 記錄角色
+
+ActivityController --> RoleGuard : 每次請求檢查老師角色
+RoleGuard --> SessionStore
+ActivityController --> ActivityService
+JoinController --> MembershipService
+
+ActivityService --> InputValidator
+MembershipService --> InputValidator
+ActivityService --> ActivityRepository
+MembershipService --> ActivityRepository
+MembershipService --> SessionStore
+
+@enduml
