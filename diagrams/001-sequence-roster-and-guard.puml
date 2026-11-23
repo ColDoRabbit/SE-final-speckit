@@ -1,6 +1,6 @@
 @startuml 001-sequence-roster-and-guard
 ' 子功能 001 — 時序圖：老師查看組別人數、學生被拒絕存取管理功能
-' 對應：US-03、US-02；FR-010 ~ FR-014；AC-003、AC-004、AC-011 ~ AC-014
+' 對應：US-03、US-02；FR-010 ~ FR-014、FR-018 ~ FR-020；AC-003、AC-004、AC-011 ~ AC-014、AC-018、AC-021 ~ AC-023
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：老師查看組別人數與伺服器端存取控制（US-03、US-02）
 
@@ -13,8 +13,10 @@ participant "SessionStore" as SessionStore
 participant "ActivityService" as ActivityService
 participant "MembershipService" as MembershipService
 database "ActivityRepository" as ActivityRepository
+participant "ParticipantRegistry" as ParticipantRegistry
 
 == 老師查看組別列表（FR-010 ~ FR-012） ==
+Teacher -> TeacherConsoleView : 從活動列表點選一場活動（FR-020）
 loop 每 3 秒自動更新，或人數變動時（SC-004）
   TeacherConsoleView -> ActivityController : GET 組別列表(activityId)
   ActivityController -> RoleGuard : requireTeacher(session)
@@ -23,22 +25,27 @@ loop 每 3 秒自動更新，或人數變動時（SC-004）
   RoleGuard --> ActivityController : 通過
   ActivityController -> ActivityService : getRoster(session, activityId)
   ActivityService -> ActivityRepository : listGroups(activityId)
-  ActivityService -> MembershipService : countOnline(activityId, now)
-  MembershipService -> ActivityRepository : listParticipants(activityId)
+  ActivityService -> MembershipService : listOnlineMembers(activityId, now)
+  MembershipService -> ParticipantRegistry : listByActivity(activityId)
   note right of MembershipService
     只計入 lastSeenAt 在 30 秒內
-    且未離開的參與者（AC-014）
+    且 leftAt 為空的參與者（AC-014、AC-026）；
+    重新啟動後為空，人數為 0（AC-021）
   end note
-  MembershipService --> ActivityService : 各組在線人數
+  MembershipService --> ActivityService : 各組在線成員
   ActivityService --> ActivityController : list[GroupRosterEntry]（含 0 人組別，AC-013）
-  ActivityController --> TeacherConsoleView : 組別與人數
-  TeacherConsoleView --> Teacher : 顯示各組人數（AC-003、AC-012）
+  ActivityController --> TeacherConsoleView : 組別、人數與成員暱稱
+  TeacherConsoleView --> Teacher : 顯示各組人數與暱稱（AC-003、AC-012、AC-018）
 end
 
 == 學生嘗試存取老師管理功能（FR-013、FR-014） ==
 Student -> ActivityController : 開啟管理頁面或直接送出管理請求（AC-004、AC-011）
 ActivityController -> RoleGuard : requireTeacher(session)
 RoleGuard -> SessionStore : 查詢 session 角色
+note right of SessionStore
+  以該分頁自己的 session 判定，即使同瀏覽器
+  另有老師分頁也不會取得老師權限（FR-019、AC-023）
+end note
 SessionStore --> RoleGuard : STUDENT（或無 session）
 RoleGuard --> ActivityController : 拒絕：權限不足
 ActivityController --> Student : 拒絕回應（不含任何管理資料）

@@ -1,6 +1,6 @@
 @startuml 001-sequence-create-activity
 ' 子功能 001 — 時序圖：老師進入並建立活動
-' 對應：US-01；FR-001 ~ FR-005；AC-005 ~ AC-008
+' 對應：US-01；FR-001 ~ FR-005、FR-020；AC-005 ~ AC-008、AC-024、AC-025
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：老師進入系統並建立活動（US-01）
 
@@ -31,6 +31,21 @@ else 通行碼正確
   AuthService --> AuthController : Session(role=TEACHER)
   AuthController --> RoleEntryView : 進入成功
   RoleEntryView -> TeacherConsoleView : 導向老師管理畫面
+end
+
+== 載入未結束的活動列表（FR-020） ==
+TeacherConsoleView -> ActivityController : GET 活動列表
+ActivityController -> RoleGuard : requireTeacher(session)
+RoleGuard --> ActivityController : 通過
+ActivityController -> ActivityService : listOpenActivities(session)
+ActivityService -> ActivityRepository : listActivitiesNotEnded()
+ActivityService --> ActivityController : list[ActivitySummary]（新到舊）
+alt 沒有未結束的活動（AC-025）
+  ActivityController --> TeacherConsoleView : 空列表
+  TeacherConsoleView --> Teacher : 顯示「目前沒有活動」與建立活動入口
+else 有活動（AC-024）
+  ActivityController --> TeacherConsoleView : 活動列表
+  TeacherConsoleView --> Teacher : 顯示活動代碼、建立時間、狀態、組別數
 end
 
 == 建立活動並設定組別（FR-003 ~ FR-005） ==

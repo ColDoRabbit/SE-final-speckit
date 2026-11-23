@@ -1,6 +1,6 @@
 @startuml 001-class
 ' 子功能 001：使用者角色與組別 — 類別圖
-' 對應需求：FR-001 ~ FR-015
+' 對應需求：FR-001 ~ FR-021
 !pragma layout smetana
 skinparam defaultFontName "Microsoft JhengHei"
 title 子功能 001：使用者角色與組別 — 類別圖
@@ -21,6 +21,18 @@ class Session {
   + role: Role
   + createdAt: datetime
 }
+note right of Session
+  每個瀏覽器分頁各自持有一個 Session，
+  同瀏覽器的分頁不共用身分（FR-019）
+end note
+
+class ActivitySummary {
+  + activityId: str
+  + joinCode: str
+  + createdAt: datetime
+  + status: ActivityStatus
+  + groupCount: int
+}
 
 class Activity {
   + activityId: str
@@ -28,7 +40,13 @@ class Activity {
   + status: ActivityStatus
   + createdAt: datetime
   + findGroupByName(name: str): Group | None
+  + isJoinable(): bool
+  + isGroupLocked(): bool
 }
+note right of Activity
+  isJoinable：PREPARING / IN_PROGRESS 為 true，ENDED 為 false（FR-015）
+  isGroupLocked：IN_PROGRESS 時為 true，禁止換組（FR-017）
+end note
 
 class Group {
   + groupId: str
@@ -39,10 +57,12 @@ class Group {
 class Participant {
   + participantId: str
   + sessionId: str
+  + nickname: str
   + activityId: str
   + groupId: str
   + joinedAt: datetime
   + lastSeenAt: datetime
+  + leftAt: datetime | None
   + isOnline(now: datetime, timeoutSeconds: int): bool
 }
 
@@ -50,6 +70,7 @@ class GroupRosterEntry {
   + groupId: str
   + name: str
   + onlineCount: int
+  + memberNicknames: list[str]
 }
 
 class ValidationError {
@@ -63,6 +84,7 @@ class InputValidator {
   + {static} MAX_NAME_LENGTH: int = 20
   + validateGroupNames(names: list[str]): list[ValidationError]
   + validateJoinCode(code: str): list[ValidationError]
+  + validateNickname(nickname: str): list[ValidationError]
   + normalizeName(name: str): str
 }
 
@@ -77,25 +99,33 @@ class RoleGuard {
 
 class ActivityService {
   + createActivity(session: Session, groupNames: list[str]): Activity
+  + listOpenActivities(session: Session): list[ActivitySummary]
   + getRoster(session: Session, activityId: str): list[GroupRosterEntry]
   - generateUniqueJoinCode(): str
 }
 
 class MembershipService {
   + {static} PRESENCE_TIMEOUT_SECONDS: int = 30
-  + joinGroup(session: Session, joinCode: str, groupName: str): Participant
+  + joinGroup(session: Session, joinCode: str, groupName: str, nickname: str): Participant
   + heartbeat(session: Session): None
   + leave(session: Session): None
-  + countOnline(activityId: str, now: datetime): dict[str, int]
+  + listOnlineMembers(activityId: str, now: datetime): dict[str, list[Participant]]
+}
+
+class ParticipantRegistry {
+  ' 僅存在記憶體，不跨重新啟動保留（FR-018）
+  + findBySession(sessionId: str): Participant | None
+  + save(participant: Participant): None
+  + listByActivity(activityId: str): list[Participant]
 }
 
 interface ActivityRepository {
+  ' 保存於本機，跨重新啟動保留（FR-018）
   + saveActivity(activity: Activity, groups: list[Group]): None
   + findActivityByJoinCode(code: str): Activity | None
+  + findActivityById(activityId: str): Activity | None
+  + listActivitiesNotEnded(): list[Activity]
   + listGroups(activityId: str): list[Group]
-  + findParticipantBySession(sessionId: str): Participant | None
-  + saveParticipant(participant: Participant): None
-  + listParticipants(activityId: str): list[Participant]
 }
 
 Session --> Role
@@ -110,8 +140,11 @@ ActivityService --> RoleGuard
 ActivityService --> InputValidator
 ActivityService --> ActivityRepository
 ActivityService ..> GroupRosterEntry : 產生
+ActivityService ..> ActivitySummary : 產生
 MembershipService --> InputValidator
 MembershipService --> ActivityRepository
+MembershipService --> ParticipantRegistry
+ActivityService --> MembershipService : 取得在線成員
 InputValidator ..> ValidationError : 產生
 
 @enduml

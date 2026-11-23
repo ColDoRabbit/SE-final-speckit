@@ -1,6 +1,6 @@
 @startuml 001-component
 ' 子功能 001：使用者角色與組別 — 組件圖
-' 對應需求：FR-001 ~ FR-014
+' 對應需求：FR-001 ~ FR-021
 !pragma layout smetana
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam componentStyle rectangle
@@ -25,8 +25,9 @@ package "伺服器（唯一權威）" as Server {
   component "ActivityService\n活動與組別管理" as ActivityService
   component "MembershipService\n加入與在線人數" as MembershipService
   component "InputValidator\n輸入驗證" as InputValidator
-  component "SessionStore\n工作階段" as SessionStore
-  database "ActivityRepository\n活動／組別／參與者資料" as ActivityRepository
+  component "SessionStore\n工作階段（每分頁一個，FR-019）" as SessionStore
+  database "ActivityRepository\n活動／組別（本機保存）" as ActivityRepository
+  component "ParticipantRegistry\n參與者與在線狀態（僅記憶體）" as ParticipantRegistry
 }
 
 component "LocalConfig\n本機設定（.env）" as LocalConfig
@@ -38,9 +39,9 @@ Student --> StudentJoinView
 Student --> GroupWaitingView
 
 RoleEntryView --> AuthController : 選擇角色／老師通行碼
-TeacherConsoleView --> ActivityController : 建立活動、查詢組別人數
-StudentJoinView --> JoinController : 活動代碼＋組別
-GroupWaitingView --> JoinController : 定期連繫（heartbeat）
+TeacherConsoleView --> ActivityController : 活動列表、建立活動、查詢組別人數
+StudentJoinView --> JoinController : 活動代碼＋組別＋暱稱
+GroupWaitingView --> JoinController : 定期連繫（heartbeat）、離開活動
 
 AuthController --> AuthService
 AuthService --> LocalConfig : 讀取 TEACHER_PASSCODE
@@ -55,6 +56,8 @@ ActivityService --> InputValidator
 MembershipService --> InputValidator
 ActivityService --> ActivityRepository
 MembershipService --> ActivityRepository
+MembershipService --> ParticipantRegistry
 MembershipService --> SessionStore
+ActivityService --> MembershipService : 取得在線成員
 
 @enduml

@@ -1,8 +1,9 @@
 @startuml 001-sequence-student-join
 ' 子功能 001 — 時序圖：學生加入組別
-' 對應：US-02；FR-006 ~ FR-009、FR-012；AC-001、AC-002、AC-009、AC-010
+' 對應：US-02；FR-006 ~ FR-009、FR-012、FR-015 ~ FR-017、FR-021
+' 驗收：AC-001、AC-002、AC-009、AC-010、AC-014 ~ AC-017、AC-019、AC-020、AC-026
 skinparam defaultFontName "Microsoft JhengHei"
-title 時序圖：學生輸入活動代碼並加入組別（US-02）
+title 時序圖：學生輸入活動代碼、暱稱並加入組別（US-02）
 
 actor "學生" as Student
 participant "RoleEntryView" as RoleEntryView
@@ -14,6 +15,7 @@ participant "JoinController" as JoinController
 participant "MembershipService" as MembershipService
 participant "InputValidator" as InputValidator
 database "ActivityRepository" as ActivityRepository
+participant "ParticipantRegistry" as ParticipantRegistry
 
 Student -> RoleEntryView : 選擇「學生」
 RoleEntryView -> AuthController : POST 學生進入
@@ -22,13 +24,16 @@ AuthService --> AuthController : Session(role=STUDENT)
 AuthController --> RoleEntryView : 進入成功
 RoleEntryView -> StudentJoinView : 導向加入畫面
 
-Student -> StudentJoinView : 輸入活動代碼、選擇或輸入組別並送出
-StudentJoinView -> JoinController : POST 加入(joinCode, groupName)
-JoinController -> MembershipService : joinGroup(session, joinCode, groupName)
+Student -> StudentJoinView : 輸入活動代碼、暱稱，選擇或輸入組別並送出
+StudentJoinView -> JoinController : POST 加入(joinCode, groupName, nickname)
+JoinController -> MembershipService : joinGroup(session, joinCode, groupName, nickname)
 MembershipService -> InputValidator : validateJoinCode(joinCode)
 MembershipService -> ActivityRepository : findActivityByJoinCode(joinCode)
 alt 活動代碼錯誤或找不到（AC-010）
   MembershipService --> JoinController : 錯誤：找不到該活動
+  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+else 活動已結束：activity.isJoinable() 為 false（AC-016）
+  MembershipService --> JoinController : 錯誤：活動已結束，無法加入
   JoinController --> StudentJoinView : 顯示錯誤，不得進入
 else 未選組別（AC-002）
   MembershipService --> JoinController : 錯誤：請選擇組別
@@ -36,22 +41,46 @@ else 未選組別（AC-002）
 else 組別不屬於此活動（AC-009）
   MembershipService --> JoinController : 錯誤：該組別不存在
   JoinController --> StudentJoinView : 顯示錯誤，不得進入
-else 組別存在（AC-001）
-  MembershipService -> ActivityRepository : findParticipantBySession(sessionId)
-  note right of MembershipService
-    已存在則更新組別與 lastSeenAt，
-    不重複計算（FR-009）
-  end note
-  MembershipService -> ActivityRepository : saveParticipant(participant)
-  MembershipService --> JoinController : Participant
-  JoinController --> StudentJoinView : 加入成功（活動、組別名稱）
-  StudentJoinView -> GroupWaitingView : 導向該組等待畫面
+else 暱稱空白、過長或同組重複（AC-017）
+  MembershipService -> InputValidator : validateNickname(nickname)
+  MembershipService --> JoinController : 錯誤：指出暱稱問題
+  JoinController --> StudentJoinView : 顯示錯誤，不得進入
+else 資料皆有效
+  MembershipService -> ParticipantRegistry : findBySession(sessionId)
+  alt 已在其他組別且 activity.isGroupLocked()（AC-020）
+    MembershipService --> JoinController : 錯誤：活動已開始，無法更換組別
+    JoinController --> StudentJoinView : 顯示錯誤，維持原組別
+  else 新加入、重新加入原組別、或準備中換組（AC-001、AC-015、AC-019）
+    note right of MembershipService
+      已存在則更新組別、暱稱與 lastSeenAt，
+      不重複計算（FR-009）
+    end note
+    MembershipService -> ParticipantRegistry : save(participant)
+    MembershipService --> JoinController : Participant
+    JoinController --> StudentJoinView : 加入成功（活動、組別名稱）
+    StudentJoinView -> GroupWaitingView : 導向該組等待畫面
+  end
 end
 
 loop 在等待畫面期間（FR-012）
   GroupWaitingView -> JoinController : POST heartbeat
   JoinController -> MembershipService : heartbeat(session)
-  MembershipService -> ActivityRepository : 更新 lastSeenAt
+  MembershipService -> ParticipantRegistry : 更新 lastSeenAt
+end
+
+== 離開活動（FR-021） ==
+alt 按下「離開活動」（AC-014）
+  Student -> GroupWaitingView : 按下「離開活動」
+  GroupWaitingView -> JoinController : POST 離開
+  JoinController -> MembershipService : leave(session)
+  MembershipService -> ParticipantRegistry : 設定 leftAt = now（立即不計入）
+  JoinController --> GroupWaitingView : 已離開
+  GroupWaitingView -> StudentJoinView : 回到加入畫面
+else 直接關閉分頁或斷線（AC-026）
+  note over GroupWaitingView, ParticipantRegistry
+    不再送出 heartbeat；lastSeenAt 超過 30 秒後
+    isOnline() 為 false，不再計入在線人數（FR-012）
+  end note
 end
 
 @enduml
