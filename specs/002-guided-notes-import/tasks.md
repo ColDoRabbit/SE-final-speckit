@@ -45,24 +45,25 @@ python -m pytest
 
 **Purpose**: 加入 Google 相依與設定，並讓圖表驗證工具能處理多份圖表（先維持只驗證 001）
 
-- [ ] T001 更新相依套件，檔案：pyproject.toml（Setup；research R-12）。內容如下：
+- [X] T001 更新相依套件，檔案：pyproject.toml（Setup；research R-12）。內容如下：
   - `dependencies` 加入 `google-auth>=2.30`、`requests>=2.32`。
   - `dev` 加入 `types-requests>=2.32`。
   - 新增 `[[tool.mypy.overrides]]`：`module = ["google.*"]`、`ignore_missing_imports = true`（只在
     `google-auth` 缺少型別資訊時需要；不得放寬 `quiz_app` 自身的檢查）。
+    **實作結果**：`google-auth` 2.63 已附 `py.typed`，不需要 override，未加入。
 
   完成後執行 `python -m pip install -e ".[dev]"`，並確認 `python -m pytest` 仍全部通過。
-- [ ] T002 [P] 更新 `.env.example` 與 `.gitignore`，檔案：.env.example、.gitignore（Setup；FR-005；憲章原則 II；research R-13）
+- [X] T002 [P] 更新 `.env.example` 與 `.gitignore`，檔案：.env.example、.gitignore（Setup；FR-005；憲章原則 II；research R-13）
   - `.env.example` 新增 `GOOGLE_SERVICE_ACCOUNT_FILE=C:/path/outside/repo/YOUR_SERVICE_ACCOUNT_KEY.json`，
     上方以繁體中文註解說明：服務帳戶 JSON 金鑰檔的路徑、檔案必須放在專案資料夾以外、不得進版控、
     未設定時無法匯入題目。
   - `.gitignore` 新增 `*service-account*.json`、`credentials*.json`（防呆，不取代「放在專案外」的規定）。
   - 兩個檔案都已是無 BOM 的 UTF-8，編輯時維持此編碼（CLAUDE.md）；不需重新存檔或轉碼。
-- [ ] T003 [P] `Settings` 新增 `google_service_account_file: Path | None = None`（對應環境變數
+- [X] T003 [P] `Settings` 新增 `google_service_account_file: Path | None = None`（對應環境變數
   `GOOGLE_SERVICE_ACCOUNT_FILE`），並在 docstring 註明不得在 repr／log 中輸出金鑰內容；同時撰寫單元測試：
   未設定時為 `None`、設定時轉為 `Path`、`repr(settings)` 不含路徑以外的機敏內容。檔案：
   src/quiz_app/infra/settings.py、tests/unit/test_002_settings.py（FR-005；research R-13）
-- [ ] T004 先擴充 `verify_diagrams.py` 的測試，檔案：tests/unit/test_verify_diagrams.py（Setup；憲章原則 VIII；research R-20）。新增案例：
+- [X] T004 先擴充 `verify_diagrams.py` 的測試，檔案：tests/unit/test_verify_diagrams.py（Setup；憲章原則 VIII；research R-20）。新增案例：
   - `--class-diagram`、`--component-diagram`、`--plan` 可重複指定；兩份類別圖中同名類別的方法與列舉成員
     會合併（例如 A 圖的 `ErrorCode` 有 `X`、B 圖的 `ErrorCode <<001 擴充>>` 有 `Y`，程式有 `X`、`Y` 時通過）。
   - 只寫 `class Foo <<001>>`（沒有大括號）的引用不會覆蓋另一份圖已列出的成員。
@@ -70,7 +71,7 @@ python -m pytest
   - 多份 plan 的「圖表與程式對應」表會合併。
   - `integrations/` 套件中未出現在類別圖的公開類別會被回報。
   - 既有 12 個測試不修改仍然通過。
-- [ ] T005 實作 `verify_diagrams.py` 多圖表支援，檔案：scripts/verify_diagrams.py（Setup；research R-20）。內容如下：
+- [X] T005 實作 `verify_diagrams.py` 多圖表支援，檔案：scripts/verify_diagrams.py（Setup；research R-20）。內容如下：
   - `DiagramVerifier` 的 `class_diagram`、`component_diagram`、`plan` 改為 `list[Path]`；解析時依序讀取並
     以類別名稱合併 `methods`、`enum_members`（聯集）。
   - 組件名稱以 `re.sub(r"\s*<<[^>]*>>", "", name).strip()` 去除標記。
