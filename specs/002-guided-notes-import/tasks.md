@@ -350,7 +350,7 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T039 [P] [US3] 撰寫 US3 整合測試，檔案：tests/integration/test_002_us3_blank_positions.py（FR-011、FR-015；AC-003、AC-012、AC-013、AC-024 ~ AC-026）。透過 HTTP 匯入後，從
+- [X] T039 [P] [US3] 撰寫 US3 整合測試，檔案：tests/integration/test_002_us3_blank_positions.py（FR-011、FR-015；AC-003、AC-012、AC-013、AC-024 ~ AC-026）。透過 HTTP 匯入後，從
   `container.question_repository` 取出 `QuestionSet` 比對：
   - AC-012：第 3 題單題的位置為（第 3 題起點列, 作答欄），`uses_fallback` 為 `False`。
   - AC-013：第 1 題題組的 blank（1）（2）在各自標籤列的「作答欄＋1」，`uses_fallback` 為 `False`。
@@ -360,16 +360,18 @@ python -m pytest
   - AC-003：平移 5 列 2 欄後，每個位置的 `row` 加 5、`column` 加 2。
   - 右格已有內容（例如上次匯出的答案）→ 位置仍為右格（FR-011）。
   - `QuestionSet` 與其中所有物件都沒有保存題目敘述（以產生器填入的假題目文字搜尋 `repr` 結果）。
-- [ ] T040 [P] [US3] 撰寫 `write_cells` 單元測試，檔案：tests/unit/test_002_google_sheets_gateway.py（research R-14）：送出
+- [X] T040 [P] [US3] 撰寫 `write_cells` 單元測試，檔案：tests/unit/test_002_google_sheets_gateway.py（research R-14）：送出
   `POST …/values:batchUpdate`，`valueInputOption` 為 `RAW`，每個 `CellWrite` 對應一個 `'工作表名稱'!A1` 範圍；`writes` 為空時不送出請求；
   403 → `SHEET_ACCESS_DENIED`。同時在 tests/unit/test_002_fake_gateway.py 驗證 `FakeGuidedNotesGateway.write_cells` 會記錄呼叫。
 
 ### 實作
 
-- [ ] T041 [US3] 依 T039 的結果修正 `_resolve_answer_cell` 與 `_build_question`（若有失敗），檔案：src/quiz_app/services/guided_notes_parser.py（FR-011、FR-015）。
-- [ ] T042 [US3] 實作 `GoogleSheetsGateway.write_cells`，檔案：src/quiz_app/integrations/google_sheets_gateway.py（research R-14；預留給匯出子功能）：
+- [X] T041 [US3] 依 T039 的結果修正 `_resolve_answer_cell` 與 `_build_question`（若有失敗），檔案：src/quiz_app/services/guided_notes_parser.py（FR-011、FR-015）。
+  - **實作結果**：T039 的 10 個測試第一次執行即全部通過（FR-011 已在 T022 實作），不需修改。T039 另補兩個案例：起點列的作答格屬於從上一列開始的合併範圍、欄位順序調換並插入欄與空白列時的位置。
+- [X] T042 [US3] 實作 `GoogleSheetsGateway.write_cells`，檔案：src/quiz_app/integrations/google_sheets_gateway.py（research R-14；預留給匯出子功能）：
   以 `asyncio.to_thread` 呼叫 `values:batchUpdate`（`valueInputOption=RAW`），範圍由 `SheetSource.worksheet_title` 與
   `CellPosition.to_a1()` 組成；錯誤依 R-17 對應。本子功能不在任何畫面或 API 中呼叫它。
+  - **實作補充**：讀取與寫入共用同一個錯誤對應（`_send`）；寫入遇到 403 時，提示改為「並設為『編輯者』」。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。
 

@@ -67,6 +67,8 @@ class _HttpSession(Protocol):
         self, url: str, *, params: dict[str, str] | None = ..., timeout: Any = ...
     ) -> _HttpResponse: ...
 
+    def post(self, url: str, *, json: Any = ..., timeout: Any = ...) -> _HttpResponse: ...
+
 
 class GoogleSheetsGateway:
     """GuidedNotesGateway 的 Google 實作；測試可注入 `credentials_loader` 與 `session_factory`。"""
@@ -95,8 +97,15 @@ class GoogleSheetsGateway:
         return await asyncio.to_thread(self._fetch, session, sheet_url, email)
 
     async def write_cells(self, source: SheetSource, writes: list[CellWrite]) -> None:
-        """預留給後續匯出子功能（tasks T042 實作）。"""
-        raise NotImplementedError("寫回答案由後續匯出子功能實作。")
+        """把文字寫入指定儲存格（預留給後續匯出子功能；本子功能沒有畫面或 API 呼叫它）。
+
+        以 `values:batchUpdate`（`valueInputOption=RAW`）一次寫入；沒有內容時不送出請求。
+        """
+        if not writes:
+            return
+        session = self._ensure_session()
+        email = self.service_account_email()
+        await asyncio.to_thread(self._write, session, source, writes, email)
 
     # ---------- 憑證 ----------
 
@@ -180,8 +189,7 @@ class GoogleSheetsGateway:
         if row_count <= 0 or column_count <= 0:
             return []
         last_cell = CellPosition(row_count, column_count).to_a1()
-        quoted_title = title.replace("'", "''")
-        cell_range = quote(f"'{quoted_title}'!A1:{last_cell}", safe="")
+        cell_range = quote(f"{self._sheet_prefix(title)}A1:{last_cell}", safe="")
         payload = self._get_json(
             session,
             f"{SHEETS_API}/{spreadsheet_id}/values/{cell_range}",
@@ -215,11 +223,33 @@ class GoogleSheetsGateway:
             logger.info("無法確認試算表編輯權限（%s）", type(error).__name__)
             return False
 
-    def _get_json(
-        self, session: _HttpSession, url: str, params: dict[str, str], email: str
-    ) -> dict[str, Any]:
+    def _write(
+        self, session: _HttpSession, source: SheetSource, writes: list[CellWrite], email: str
+    ) -> None:
+        prefix = self._sheet_prefix(source.worksheet_title)
+        body = {
+            "valueInputOption": "RAW",
+            "data": [
+                {"range": f"{prefix}{write.cell.to_a1()}", "values": [[write.text]]}
+                for write in writes
+            ],
+        }
+        url = f"{SHEETS_API}/{source.spreadsheet_id}/values:batchUpdate"
+        self._send(
+            lambda: session.post(url, json=body, timeout=TIMEOUT_SECONDS), email, writing=True
+        )
+
+    @staticmethod
+    def _sheet_prefix(title: str) -> str:
+        """A1 範圍的工作表前綴；名稱中的 `'` 改為 `''`。"""
+        return "'" + title.replace("'", "''") + "'!"
+
+    def _send(
+        self, call: Callable[[], _HttpResponse], email: str, *, writing: bool = False
+    ) -> _HttpResponse:
+        """送出請求並把連線錯誤與非 200 狀態轉為 DomainError（research R-17）。"""
         try:
-            response = session.get(url, params=params, timeout=TIMEOUT_SECONDS)
+            response = call()
         except RefreshError:
             logger.warning("Google 拒絕服務帳戶憑證（無法取得存取權杖）")
             raise DomainError.of(ErrorCode.GOOGLE_NOT_CONFIGURED) from None
@@ -227,7 +257,15 @@ class GoogleSheetsGateway:
             logger.warning("無法連線到 Google 試算表（%s）", type(error).__name__)
             raise DomainError.of(ErrorCode.SHEET_UNAVAILABLE) from None
         if response.status_code != 200:
-            raise self._status_error(response.status_code, email)
+            raise self._status_error(response.status_code, email, writing)
+        return response
+
+    def _get_json(
+        self, session: _HttpSession, url: str, params: dict[str, str], email: str
+    ) -> dict[str, Any]:
+        response = self._send(
+            lambda: session.get(url, params=params, timeout=TIMEOUT_SECONDS), email
+        )
         try:
             payload = response.json()
         except ValueError:
@@ -238,8 +276,8 @@ class GoogleSheetsGateway:
         return payload
 
     @staticmethod
-    def _status_error(status: int, email: str) -> DomainError:
-        logger.warning("讀取 Google 試算表失敗（HTTP %s）", status)
+    def _status_error(status: int, email: str, writing: bool = False) -> DomainError:
+        logger.warning("%s Google 試算表失敗（HTTP %s）", "寫入" if writing else "讀取", status)
         if status == 404:
             return DomainError.of(ErrorCode.SHEET_NOT_FOUND)
         if status == 400:
@@ -250,9 +288,12 @@ class GoogleSheetsGateway:
             )
             return DomainError.of(ErrorCode.SHEET_NOT_FOUND, [ValidationError("sheet_url", hint)])
         if status == 403:
-            hint = (
-                f"請把試算表分享給「{email}」，權限至少為「檢視者」（之後匯出答案需要「編輯者」）。"
+            permission = (
+                "並設為「編輯者」。"
+                if writing
+                else "權限至少為「檢視者」（之後匯出答案需要「編輯者」）。"
             )
+            hint = f"請把試算表分享給「{email}」，{permission}"
             return DomainError.of(
                 ErrorCode.SHEET_ACCESS_DENIED, [ValidationError("sheet_url", hint)]
             )

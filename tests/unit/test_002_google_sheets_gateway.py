@@ -16,7 +16,7 @@ import pytest
 import requests
 
 from quiz_app.domain.errors import DomainError, ErrorCode
-from quiz_app.domain.questions import CellRange, SheetUrl
+from quiz_app.domain.questions import CellPosition, CellRange, CellWrite, SheetSource, SheetUrl
 from quiz_app.infra.settings import Settings
 from quiz_app.integrations.google_sheets_gateway import GoogleSheetsGateway
 
@@ -62,6 +62,8 @@ class _Session:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.posts: list[tuple[str, Any]] = []
+        self.post_result: _Response | Exception = _Response(200, {"totalUpdatedCells": 1})
         self.meta: _Response | Exception = _Response(
             200, {"properties": {"title": "第三章"}, "sheets": [_sheet(0, "學習單", 0)]}
         )
@@ -69,6 +71,12 @@ class _Session:
         self.drive: _Response | Exception = _Response(
             200, {"capabilities": {"canModifyContent": True}}
         )
+
+    def post(self, url: str, json: Any = None, timeout: Any = None) -> Any:
+        self.posts.append((url, json))
+        if isinstance(self.post_result, Exception):
+            raise self.post_result
+        return self.post_result
 
     def get(self, url: str, params: dict[str, Any] | None = None, timeout: Any = None) -> Any:
         self.calls.append((url, dict(params or {})))
@@ -348,3 +356,67 @@ def test_errors_do_not_log_secrets(harness: _Harness, caplog: pytest.LogCaptureF
     with caplog.at_level(logging.DEBUG):
         harness.error()
     assert SECRET_MARKER not in caplog.text
+
+
+# ---------- write_cells（預留給匯出子功能；research R-14） ----------
+
+SOURCE = SheetSource(
+    url=f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit#gid=7",
+    spreadsheet_id=SHEET_ID,
+    spreadsheet_title="第三章",
+    worksheet_id=7,
+    worksheet_title="Ann's 學習單",
+)
+
+
+def _write(harness: _Harness, writes: list[CellWrite]) -> None:
+    asyncio.run(harness.gateway.write_cells(SOURCE, writes))
+
+
+def test_write_cells_sends_batch_update(harness: _Harness) -> None:
+    _write(
+        harness,
+        [
+            CellWrite(CellPosition(5, 4), "葉綠體"),
+            CellWrite(CellPosition(6, 3), "（2）二氧化碳"),
+        ],
+    )
+    assert len(harness.session.posts) == 1
+    url, body = harness.session.posts[0]
+    assert url == f"https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}/values:batchUpdate"
+    assert body == {
+        "valueInputOption": "RAW",
+        "data": [
+            {"range": "'Ann''s 學習單'!D5", "values": [["葉綠體"]]},
+            {"range": "'Ann''s 學習單'!C6", "values": [["（2）二氧化碳"]]},
+        ],
+    }
+
+
+def test_write_cells_without_writes_sends_nothing(harness: _Harness) -> None:
+    _write(harness, [])
+    assert harness.session.posts == []
+    assert harness.loads == 0  # 沒有要寫的內容時也不載入憑證
+
+
+def test_write_cells_permission_denied(harness: _Harness) -> None:
+    harness.session.post_result = _Response(403, {"error": {}})
+    with pytest.raises(DomainError) as caught:
+        _write(harness, [CellWrite(CellPosition(1, 1), "x")])
+    assert caught.value.code is ErrorCode.SHEET_ACCESS_DENIED
+    assert EMAIL in caught.value.details[0].message
+
+
+@pytest.mark.parametrize("failure", [_Response(500, {"error": {}}), requests.Timeout("slow")])
+def test_write_cells_unavailable(harness: _Harness, failure: Any) -> None:
+    harness.session.post_result = failure
+    with pytest.raises(DomainError) as caught:
+        _write(harness, [CellWrite(CellPosition(1, 1), "x")])
+    assert caught.value.code is ErrorCode.SHEET_UNAVAILABLE
+
+
+def test_write_cells_not_configured(tmp_path: Path) -> None:
+    gateway = _gateway_without_loader(None)
+    with pytest.raises(DomainError) as caught:
+        asyncio.run(gateway.write_cells(SOURCE, [CellWrite(CellPosition(1, 1), "x")]))
+    assert caught.value.code is ErrorCode.GOOGLE_NOT_CONFIGURED
