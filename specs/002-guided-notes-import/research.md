@@ -61,6 +61,10 @@
 - 憑證在**第一次匯入時**才載入（lazy），伺服器在沒有設定 Google 的情況下仍可正常啟動與使用 001 的
   功能。變數未設定、檔案不存在或不是有效的服務帳戶 JSON 時，回傳 `GOOGLE_NOT_CONFIGURED`
   （「系統尚未設定 Google 存取憑證」，AC-017）。
+- 伺服器啟動時若 `GOOGLE_SERVICE_ACCOUNT_FILE` 未設定或檔案不存在，以 `logging.warning` 記錄一行繁體中文
+  提示「未設定 Google 服務帳戶金鑰（GOOGLE_SERVICE_ACCOUNT_FILE），匯入題目功能停用」，不輸出路徑或檔案內容；
+  啟動時不解析金鑰（解析仍在第一次匯入時進行）。這符合憲章原則 II「啟動時缺少機敏設定要顯示清楚的錯誤並
+  停止相關功能」：伺服器照常提供 001 的功能，只停用匯入。
 - 服務帳戶 email 從憑證檔讀出（`Credentials.service_account_email`，即 JSON 的 `client_email`），
   `GoogleSheetsGateway.service_account_email()` 提供給錯誤訊息與「需要編輯權限」提醒。
 - 憑證內容、私鑰與存取權杖不得寫入 log、錯誤訊息或回應；錯誤訊息只出現服務帳戶 email（不是機密）。
@@ -86,7 +90,8 @@
   `SheetSource`。`write_cells` 以 `values:batchUpdate`（`valueInputOption=RAW`）實作，本子功能只以
   模擬的 HTTP session 做單元測試，不在畫面上使用。
 - 測試用的 `FakeGuidedNotesGateway`（`tests/support/fake_guided_notes_gateway.py`）：
-  - 以工作表名稱 → `SheetGrid` 的字典描述一份模擬試算表（可有多個工作表，用來測 FR-006）。
+  - 以 `(sheetId, 工作表名稱, SheetGrid)` 的清單描述一份模擬試算表；清單順序即工作表順序，第一個為
+    「第一個工作表」（可有多個工作表，用來測 FR-006 依 gid 選擇與預設第一個）。
   - 可設定 `writable`、要拋出的錯誤（`SHEET_NOT_FOUND` 等），以及讀取期間要執行的回呼（用來在
     「讀取中」結束活動，測 AC-023）。
   - `write_cells` 把寫入記錄在清單中，供之後匯出子功能的測試使用。
@@ -106,10 +111,14 @@
 
 1. `_locate_header`：由上而下找第一個同時有「題號」「題目」「作答」（去除前後空白、完全相等）的列；
    找不到時 `HEADER_NOT_FOUND`，`details` 列出缺少的標題（以「同一列中出現最多標題的列」為準）。
-2. `_find_question_rows`：標題列下方「題號」欄去除空白後符合 `^[1-9][0-9]*$` 的列為起點列；每題
-   範圍到下一個起點列的前一列，最後一題到 `grid.row_count()`。沒有起點列時 `NO_QUESTIONS`。
+2. `_find_question_rows`：標題列下方「題號」欄去除空白後符合 `^([1-9][0-9]*)(\.0+)?$` 的列為起點列，
+   題號為第一個群組的整數（「1.0」「3.00」視為 1、3；儲存格套用數字格式時 `FORMATTED_VALUE` 可能顯示小數）；
+   「3.5」「0」「-1」不符合。每題範圍到下一個起點列的前一列，最後一題到 `grid.row_count()`。沒有起點列時
+   `NO_QUESTIONS`。
 3. `_check_duplicate_numbers`：同一題號出現在多個起點列時 `DUPLICATE_QUESTION_NUMBER`，`details`
-   每個重複題號一筆（例如「題號 3：第 8、15 列」）。
+   每個重複題號一筆（例如「題號 3：第 8、15 列」）。題號儲存格未合併、且題組每一列都填同一題號時同樣報錯，
+   錯誤訊息提示只保留第一列的題號或合併儲存格（spec 邊界情況）；不自動把連續相同題號合併成一題，避免
+   把真正重複的題號誤判為題組。
 4. `_build_question`：範圍內每列的「作答」欄以 `_parse_blank_label` 判斷是否以 `（n）` 或 `(n)` 開頭
    （正規表示式 `^[（(]\s*([1-9][0-9]*)\s*[）)]`，全形與半形可混用）。沒有標籤為單題；標籤必須依列由上而下
    為 1, 2, …, n，否則 `INVALID_BLANK_LABELS`。
@@ -191,11 +200,14 @@
 - 002 的測試檔與測試函式都加上 `002` 前綴，避免與 001 的 `test_ac_001_*` 撞名：
   `tests/integration/test_002_us1_import.py`、函式 `test_002_ac_003_shifted_table_same_result` 等。
 - `scripts/verify_diagrams.py` 擴充為多份圖表：
-  - 預設讀取 `diagrams/*-class.puml` 與 `diagrams/*-component.puml` 全部，以及 `specs/*/plan.md` 的
-    「圖表與程式對應」表；同名類別合併成員（002 的 `<<001>>` 元素只是引用，`<<001 擴充>>` 只列新增成員）。
+  - 可讀取多份類別圖、組件圖與 plan 的「圖表與程式對應」表；同名類別合併成員（002 的 `<<001>>` 元素只是
+    引用，`<<001 擴充>>` 只列新增成員）。
+  - **分兩階段啟用**：預設要檢查的子功能以 `ACTIVE_FEATURES` 指定。Setup 階段（tasks T005）只有
+    `("001",)`，因為 002 的程式要到各 Phase 完成後才存在，若一開始就檢查 002，`test_current_code_matches_diagrams`
+    會讓每個 Phase 關卡都失敗；Polish 階段（tasks T049）改為 `("001", "002")`。
   - 組件名稱去除 `<<…>>` 標記後再比對。
   - `CHECKED_PACKAGES` 加入 `integrations`。
   - 命令列參數 `--class-diagram`、`--component-diagram`、`--plan` 改為可重複，001 既有的
     `tests/unit/test_verify_diagrams.py` 不需修改即可通過。
-- `python -m pytest` 仍是單一測試指令；`tests/unit/test_verify_diagrams.py::test_current_code_matches_diagrams`
-  因此同時驗證 001 與 002 的圖表。
+- `python -m pytest` 仍是單一測試指令；T049 之後
+  `tests/unit/test_verify_diagrams.py::test_current_code_matches_diagrams` 同時驗證 001 與 002 的圖表。

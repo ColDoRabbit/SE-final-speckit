@@ -47,7 +47,7 @@ python -m pytest
 
 - [ ] T001 更新相依套件，檔案：pyproject.toml（Setup；research R-12）。內容如下：
   - `dependencies` 加入 `google-auth>=2.30`、`requests>=2.32`。
-  - `dev` 加入 `types-requests`。
+  - `dev` 加入 `types-requests>=2.32`。
   - 新增 `[[tool.mypy.overrides]]`：`module = ["google.*"]`、`ignore_missing_imports = true`（只在
     `google-auth` 缺少型別資訊時需要；不得放寬 `quiz_app` 自身的檢查）。
 
@@ -57,7 +57,7 @@ python -m pytest
     上方以繁體中文註解說明：服務帳戶 JSON 金鑰檔的路徑、檔案必須放在專案資料夾以外、不得進版控、
     未設定時無法匯入題目。
   - `.gitignore` 新增 `*service-account*.json`、`credentials*.json`（防呆，不取代「放在專案外」的規定）。
-  - 確認 `.env.example` 以 UTF-8 儲存（目前檔案的中文註解在部分工具中顯示為亂碼，一併以 UTF-8 重新存檔）。
+  - 兩個檔案都已是無 BOM 的 UTF-8，編輯時維持此編碼（CLAUDE.md）；不需重新存檔或轉碼。
 - [ ] T003 [P] `Settings` 新增 `google_service_account_file: Path | None = None`（對應環境變數
   `GOOGLE_SERVICE_ACCOUNT_FILE`），並在 docstring 註明不得在 repr／log 中輸出金鑰內容；同時撰寫單元測試：
   未設定時為 `None`、設定時轉為 `Path`、`repr(settings)` 不含路徑以外的機敏內容。檔案：
@@ -160,7 +160,8 @@ python -m pytest
   - `create_app(settings=None, clock=None, guided_notes_gateway: GuidedNotesGateway | None = None)`：注入時使用注入的
     gateway（預設 `GoogleSheetsGateway` 於 T029 加入）。
   - `tests/conftest.py`：新增 `fake_gateway` 夾具（預設一個 6 題單題的工作表）並傳入 `create_app`；新增
-    `import_questions(client, token, url)` 輔助函式；`settings` 夾具的 `google_service_account_file` 為 `None`。
+    `import_questions(client, token, url)` 輔助函式；`settings` 夾具**明確傳入** `google_service_account_file=None`
+    （`_env_file=None` 只停用 `.env`，系統環境變數仍會被讀取；明確傳入才能確保測試不會讀到開發者的真實金鑰，憲章原則 III）。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。
 
@@ -184,12 +185,15 @@ python -m pytest
 - [ ] T017 [P] [US1] 撰寫 `GuidedNotesParser` 單元測試，檔案：tests/unit/test_002_guided_notes_parser.py（FR-008 ~ FR-013；AC-001 ~ AC-003、AC-005、AC-009、AC-010、AC-020、AC-021、AC-027、AC-028；憲章原則 V）。以 T014 產生器建立資料：
   - 標題列：標題前後有空白仍可定位；三個標題分散在不同列時 `HEADER_NOT_FOUND`，`details` 列出缺少的標題；
     「作答」改成「答案」時 `details` 為「找不到「作答」。」；標題列上方有說明文字不影響；表格中重複的標題列被略過。
-  - 起點列：「題號」欄為 `"3"`、`" 3 "` 視為題號 3；`"例"`、`"3.5"`、`"-1"`、`"0"`、空白不是起點；空白分隔列不成為題目。
+  - 起點列：「題號」欄為 `"3"`、`" 3 "`、`"3.0"`、`"3.00"` 都視為題號 3，`"1.0"` 視為題號 1；`"例"`、`"3.5"`、`"3.01"`、
+    `"-1"`、`"0"`、`"0.0"`、空白不是起點；空白分隔列不成為題目（FR-009）。
   - 6 題單題 → 6 個 `SINGLE`（AC-001）；2 個題組（各 2 子填空）＋2 單題 → 4 題，第 1、2 題 `GROUP` 且 2 個 blank（AC-002）。
   - 題號儲存格**未合併**的題組仍判定為同一題組。
   - 平移 5 列 2 欄（AC-003）、作答欄移到題目欄左邊＋插入其他欄＋插入空白列（AC-009）：題號、題型、子填空數與原版相同。
   - 標題列下方沒有題號 → `NO_QUESTIONS`（AC-010）。
-  - 兩個起點列都是 3 → `DUPLICATE_QUESTION_NUMBER`，`details` 為「題號 3：第 X、Y 列」（AC-027）。
+  - 兩個起點列都是 3 → `DUPLICATE_QUESTION_NUMBER`，`details` 為「題號 3：第 X、Y 列」（AC-027）；`"3"` 與 `"3.0"` 也算重複。
+  - 題號儲存格未合併、題組的每一列都填同一題號 → `DUPLICATE_QUESTION_NUMBER`，`details` 列出所有列，錯誤訊息含
+    「只保留第一列的題號或把題號儲存格合併」（spec 邊界情況、FR-012）。
   - 題號 1、2、4、5 → 解析成功、4 題（AC-028 的提醒由 `missing_numbers` 測試）。
   - 標籤（1）（3）→ `INVALID_BLANK_LABELS`，`details` 指出題號（AC-020）；（2）（3）、（1）（1）同樣失敗。
   - 半形 `(1)`、`(2)`，以及全半形混用、標籤後接文字「（1）光合作用」都可辨識（AC-021）。
@@ -210,7 +214,9 @@ python -m pytest
   - AC-007：學生 token → 403 `FORBIDDEN` 且回應不含 `question_set`；沒有 token → 401。
   - AC-008：先 6 題再 4 題，只剩 4 題。
   - AC-016：`writable=False` → 200 且 `writable` 為 `false`、`service_account_email` 有值。
-  - AC-017：建立**未注入** gateway 的 app（`google_service_account_file=None`，使用真實 `GoogleSheetsGateway`）→ 503 `GOOGLE_NOT_CONFIGURED`，且沒有任何對外連線。
+  - AC-017：建立**未注入** gateway 的 app（`google_service_account_file=None`，使用真實 `GoogleSheetsGateway`）→ 503 `GOOGLE_NOT_CONFIGURED`，且沒有任何對外連線；
+    同時以 `caplog` 確認建立 app 時記錄了「未設定 Google 服務帳戶金鑰（GOOGLE_SERVICE_ACCOUNT_FILE），匯入題目功能停用」
+    警告（憲章原則 II；research R-13）。
   - AC-018：以 001 的 `POST /api/teacher/activities`（`confirm_end_current: true`）建立新活動後，GET 為 `question_set: null`。
   - AC-021：半形標籤的題組。AC-023：`on_fetch` 結束活動 → 409 `ACTIVITY_CHANGED`。
   - AC-028：題號 1、2、4、5 → 200，`missing_numbers == [3]`。
@@ -230,9 +236,11 @@ python -m pytest
 - [ ] T022 [US1] 實作 `GuidedNotesParser`，檔案：src/quiz_app/services/guided_notes_parser.py（FR-008 ~ FR-013；research R-15；憲章原則 V）。方法與類別圖相同：
   - `HEADER_TITLES = ("題號", "題目", "作答")`；`parse(grid) -> list[Question]` 依序呼叫下列私有方法。
   - `_locate_header`：第一個同時含三個標題（`strip()` 後完全相等）的列；找不到時以「出現最多標題的列」決定缺少哪些標題放入 `details`。
-  - `_find_question_rows`：標題列下方「題號」欄 `strip()` 後符合 `^[1-9][0-9]*$` 的列；回傳 `(start_row, number)` 清單；
+  - `_find_question_rows`：標題列下方「題號」欄 `strip()` 後符合 `^([1-9][0-9]*)(\.0+)?$` 的列，題號取第一個群組的整數
+    （「1.0」→ 1、「3.00」→ 3；「3.5」不符合）；回傳 `(start_row, number)` 清單；
     範圍到下一個起點列的前一列，最後一題到 `grid.row_count()`；沒有時 `NO_QUESTIONS`。
-  - `_check_duplicate_numbers`：重複題號 → `DUPLICATE_QUESTION_NUMBER`，每個題號一筆 `details`「題號 3：第 8、15 列」。
+  - `_check_duplicate_numbers`：重複題號 → `DUPLICATE_QUESTION_NUMBER`，每個題號一筆 `details`「題號 3：第 8、15 列」；
+    不自動把連續相同的題號合併成同一題（research R-15）。
   - `_parse_blank_label`：`^[（(]\s*([1-9][0-9]*)\s*[）)]`（全形與半形可混用）。
   - `_build_question`：沒有標籤為 `SINGLE`；標籤依列必須為 1..n，否則 `INVALID_BLANK_LABELS`（每題一筆 `details`，例如「題號 2：缺少（2）」）。
   - `_resolve_answer_cell(grid, row, column, is_group)`：單題取合併範圍左上角；題組取右格，標籤格與右格同屬一個
@@ -275,7 +283,9 @@ python -m pytest
   - `question_import_panel.js` 匯出 `mountQuestionImportPanel(root, api)`：送出時停用按鈕並顯示「匯入中…」，成功時顯示總題數與工作表名稱，
     失敗時以 001 的 `showError` 顯示 `message` 與 `details`；網址輸入框保留老師輸入的內容。
 - [ ] T029 [US1] 組裝 US1，檔案：src/quiz_app/main.py（FR-001、FR-005）：`AppContainer` 新增 `guided_notes_parser`、`question_import_service`；
-  未注入 gateway 時建立 `GoogleSheetsGateway(settings)`（不在啟動時讀取憑證）；掛載 `question_controller.router`。
+  未注入 gateway 時建立 `GoogleSheetsGateway(settings)`（不在啟動時解析憑證）；`google_service_account_file` 未設定或檔案不存在時，
+  以 `logging.warning` 記錄「未設定 Google 服務帳戶金鑰（GOOGLE_SERVICE_ACCOUNT_FILE），匯入題目功能停用」，不輸出路徑或檔案內容
+  （憲章原則 II；research R-13）；掛載 `question_controller.router`。
 - [ ] T030 [US1] 在老師畫面掛上匯入面板，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-002）：目前活動存在時顯示
   `questions-section`；匯入失敗時保留原本顯示的結果。
 

@@ -30,7 +30,7 @@
 - 沿用 001：`fastapi`、`uvicorn[standard]`、`pydantic-settings`；開發 `pytest`、`httpx`、`ruff`、`mypy`
 - 新增執行期：`google-auth>=2.30`（服務帳戶憑證、權杖更新）、`requests>=2.32`（`AuthorizedSession`
   的傳輸層）
-- 新增開發：`types-requests`（`mypy --strict`）；`google-auth` 若缺少型別資訊，於 `pyproject.toml` 以
+- 新增開發：`types-requests>=2.32`（`mypy --strict`）；`google-auth` 若缺少型別資訊，於 `pyproject.toml` 以
   `[[tool.mypy.overrides]]` 對 `google.*` 設定 `ignore_missing_imports`，不放寬專案自身的檢查
 
 **Storage**: 伺服器記憶體（`QuestionRepository`，以 `activity_id` 為鍵）；重新啟動即清空
@@ -68,7 +68,7 @@
 | 原則 | 本計畫的做法 | Phase 0 前 | Phase 1 後 |
 |------|--------------|:---:|:---:|
 | I. 品質與錯誤處理 | 網址、Google 回應、試算表內容都先驗證；13 個新錯誤碼各有固定的繁體中文訊息，`details` 說明修正方式（缺少的標題、重複題號、分享對象）；Google 例外一律轉為 `DomainError`，不吞例外、不回傳部分結果（R-15、R-17、contracts） | ✅ | ✅ |
-| II. 機敏資料 | 憑證檔路徑只從 `.env`（`GOOGLE_SERVICE_ACCOUNT_FILE`）讀取，憑證檔放專案外；`.env.example` 只放明顯的假路徑；`.gitignore` 加上憑證檔名防呆；缺少憑證時回 `GOOGLE_NOT_CONFIGURED` 並停用匯入，不以預設值替代；log 與錯誤只出現服務帳戶 email（R-13） | ✅ | ✅ |
+| II. 機敏資料 | 憑證檔路徑只從 `.env`（`GOOGLE_SERVICE_ACCOUNT_FILE`）讀取，憑證檔放專案外；`.env.example` 只放明顯的假路徑；`.gitignore` 加上憑證檔名防呆；啟動時缺少憑證設定會在 log 顯示繁體中文警告，匯入時回 `GOOGLE_NOT_CONFIGURED` 並停用匯入，不以預設值替代；log 與錯誤只出現服務帳戶 email（R-13） | ✅ | ✅ |
 | III. 測試標準 | 每條 AC 至少一個測試，名稱含 `002_ac_###`；解析器以模擬 `SheetGrid` 測正常與邊界案例；假 gateway 讓測試不連線、不用真實憑證；單一指令 `python -m pytest`；每個 Phase 回報結果（R-14、R-20） | ✅ | ✅ |
 | IV. 伺服器為唯一權威 | 角色由 `teacher_session` 每次請求檢查；活動狀態由伺服器判定並在讀取後重新確認（AC-023）；`imported_at` 用伺服器 `Clock`；學生 token 對兩個端點都回 403（AC-007、AC-014）；不新增推播給學生 | ✅ | ✅ |
 | V. 不硬編碼位置 | 標題列依文字定位、題目起點依題號、範圍依下一個起點列、作答位置依標題欄與合併儲存格推導（R-15）；找不到標題時指出缺少的標題；AC-003（平移）與 AC-009（欄位順序調換、插入欄與空白列）即原則 V 要求的測試 | ✅ | ✅ |
@@ -149,7 +149,7 @@ diagrams/
 只列出新增（＋）與修改（～）的檔案，其餘沿用 001：
 
 ```text
-～ pyproject.toml                      # 新增 google-auth、requests；dev 新增 types-requests；mypy overrides
+～ pyproject.toml                      # 新增 google-auth、requests；dev 新增 types-requests>=2.32；mypy overrides
 ～ .env.example                        # GOOGLE_SERVICE_ACCOUNT_FILE=（明顯的假路徑，指向專案外）
 ～ .gitignore                          # *service-account*.json、credentials*.json
 ～ scripts/verify_diagrams.py          # 多份圖表與 plan、去除 <<…>>、檢查 integrations/（R-20）
@@ -189,17 +189,24 @@ tests/
 │   ＋ guided_notes_builder.py         # 產生範本與變形學習單的 SheetGrid
 ├── ～ conftest.py                     # 注入假 gateway 的 app／client 夾具
 ├── unit/
+│   ＋ test_002_settings.py            # google_service_account_file
+│   ＋ test_002_error_codes.py         # 13 個錯誤碼的狀態與訊息
+│   ＋ test_002_question_repository.py
 │   ＋ test_002_sheet_url.py
-│   ＋ test_002_guided_notes_parser.py # FR-008 ~ FR-013、AC-003、AC-009、AC-012、AC-013、AC-020、AC-021、AC-024 ~ AC-028
+│   ＋ test_002_guided_notes_parser.py # FR-008 ~ FR-013、AC-003、AC-009、AC-020、AC-021、AC-027、AC-028
 │   ＋ test_002_question_models.py     # missing_numbers、to_summary、to_a1、CellRange
 │   ＋ test_002_question_import_service.py
 │   ＋ test_002_google_sheets_gateway.py  # 模擬 HTTP session：請求、GridRange 轉換、錯誤對應、write_cells
+│   ＋ test_002_fake_gateway.py        # 假 gateway 的工作表選擇與 write_cells 記錄
+│   ＋ test_002_sc_002_variants.py     # SC-002、SC-003：範本＋4 份變形
 │   ～ test_verify_diagrams.py         # 多份圖表、<<…>> 去除
 ├── integration/
 │   ＋ test_002_us1_import.py
 │   ＋ test_002_us2_question_list.py
 │   ＋ test_002_us3_blank_positions.py
 │   ＋ test_002_no_secrets_in_logs.py  # 憑證內容不出現在 log 與回應
+│   ＋ test_002_sc_001_performance.py  # SC-001：50 題
+│   ＋ test_002_sc_005_student_access.py  # SC-005：學生存取一律拒絕
 ├── contract/
 │   ＋ test_002_question_contract.py
 └── frontend/
