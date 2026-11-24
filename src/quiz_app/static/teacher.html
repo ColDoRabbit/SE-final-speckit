@@ -34,6 +34,42 @@
         <p class="hint">人數會自動更新：學生加入或離開時立即反映；直接關閉分頁約 30 秒後反映。</p>
       </section>
 
+      <section id="questions-section" hidden>
+        <h2>題目（Guided Notes）</h2>
+        <form id="import-form" method="post" action="#">
+          <label>
+            Google 試算表網址（請在學習單所在的分頁複製網址）
+            <input
+              id="sheet-url"
+              name="sheet_url"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"
+            />
+          </label>
+          <button id="import-button" type="submit">匯入</button>
+          <p class="hint">
+            只有活動「準備中」時可以匯入；重新匯入會取代目前的題目。試算表需先分享給系統的服務帳戶。
+          </p>
+        </form>
+        <div id="import-error" class="error" role="alert" hidden></div>
+        <p id="question-summary" class="question-summary" hidden></p>
+        <ul id="question-reminders" class="reminders" hidden></ul>
+        <p id="question-empty" class="hint" hidden></p>
+        <table id="question-table" class="roster" hidden>
+          <thead>
+            <tr>
+              <th scope="col">題號</th>
+              <th scope="col">題型</th>
+              <th scope="col">子填空數</th>
+              <th scope="col">備註</th>
+            </tr>
+          </thead>
+          <tbody id="question-rows"></tbody>
+        </table>
+      </section>
+
       <section id="create-section" hidden>
         <h2 id="create-title">建立活動</h2>
         <form id="create-form" method="post" action="#">

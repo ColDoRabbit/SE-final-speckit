@@ -222,3 +222,112 @@ def test_component_with_missing_file_is_reported(
     assert "檔案不存在 src/quiz_app/realtime/presence_sweeper.py（組件：PresenceSweeper）" in out
     # 列在 .gitignore 的 .env 不要求存在；這個暫存 repo 沒有 .gitignore，因此會回報。
     assert "檔案不存在 .env（組件：LocalConfig）" in out
+
+
+# ---------- 多份圖表與 plan（子功能 002；research R-20） ----------
+
+PLAN_001 = ROOT / "specs" / "001-user-roles-groups" / "plan.md"
+
+
+def test_class_diagrams_are_merged_by_class_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 001 圖少了 FORBIDDEN，由第二份圖的 <<001 擴充>> 補上；合併後應與程式一致。
+    base = _copy_text(CLASS_DIAGRAM, tmp_path / "base.puml", "    FORBIDDEN\n", "")
+    extension = tmp_path / "extension.puml"
+    extension.write_text(
+        "@startuml\n"
+        "enum ErrorCode <<001 擴充>> {\n  FORBIDDEN\n}\n"
+        "class ActivityService <<001>>\n"
+        "@enduml\n",
+        encoding="utf-8",
+    )
+    code, out = _run(
+        capsys,
+        "--class-diagram",
+        base,
+        "--class-diagram",
+        extension,
+        "--class-diagram",
+        ROOT / "diagrams" / "002-class.puml",
+    )
+    assert code == 0, out
+
+
+def test_reference_without_body_keeps_members_from_other_diagram(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.puml"
+    reference.write_text("@startuml\nclass ActivityService <<001>>\n@enduml\n", encoding="utf-8")
+    verifier = verify_diagrams.DiagramVerifier(
+        [reference, CLASS_DIAGRAM], [COMPONENT_DIAGRAM], SRC, [PLAN_001], ROOT
+    )
+    methods = verifier.parse_class_diagram()["ActivityService"].methods
+    assert "_generate_unique_join_code" in methods
+
+
+def test_component_stereotype_is_removed_before_mapping(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    diagram = tmp_path / "component.puml"
+    diagram.write_text(
+        "@startuml\n"
+        'component "RoleGuard <<001>>\n角色授權檢查" as RoleGuard\n'
+        'component "TeacherConsoleView <<001 擴充>>\n老師管理畫面" as TeacherConsoleView\n'
+        "@enduml\n",
+        encoding="utf-8",
+    )
+    code, out = _run(capsys, "--component-diagram", diagram)
+    assert code == 0, out
+
+
+def test_mappings_from_multiple_plans_are_merged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    diagram = _copy_text(
+        COMPONENT_DIAGRAM,
+        tmp_path / "component.puml",
+        "@enduml",
+        'component "GhostView\n幽靈畫面" as GhostView\n@enduml',
+    )
+    extra_plan = tmp_path / "plan.md"
+    extra_plan.write_text(
+        "# Plan\n\n### 圖表與程式對應\n\n"
+        "| 圖表元素 | 程式位置 |\n|----------|----------|\n"
+        "| GhostView | `src/quiz_app/main.py` |\n",
+        encoding="utf-8",
+    )
+    code, out = _run(
+        capsys, "--component-diagram", diagram, "--plan", PLAN_001, "--plan", extra_plan
+    )
+    assert code == 0, out
+
+
+def test_integrations_package_is_checked(
+    src_copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _append(
+        src_copy / "integrations" / "__init__.py",
+        "\n\nclass UndocumentedGateway:\n    def fetch(self) -> None:\n        return None\n",
+    )
+    code, out = _run(capsys, "--src", src_copy)
+    assert code == 1
+    assert "程式 → 類別圖：類別圖缺少類別 UndocumentedGateway（integrations/__init__.py）" in out
+
+
+def test_default_features_include_001_and_002() -> None:
+    # 002 tasks T049：002 的程式完成後，預設同時雙向驗證 001 與 002 的圖表。
+    assert verify_diagrams.ACTIVE_FEATURES == ("001", "002")
+
+
+def test_inactive_feature_diagram_documents_code_without_requiring_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 參考圖中的 GhostService 不存在於程式也不回報；但程式中未記載於任何圖的類別仍會回報。
+    reference = tmp_path / "999-class.puml"
+    reference.write_text(
+        "@startuml\nclass GhostService {\n  + haunt(): None\n}\n@enduml\n", encoding="utf-8"
+    )
+    verifier = verify_diagrams.DiagramVerifier(
+        [CLASS_DIAGRAM], [COMPONENT_DIAGRAM], SRC, [PLAN_001], ROOT, reference_diagrams=[reference]
+    )
+    verifier.check_class_diagram()
+    assert not any("GhostService" in issue for issue in verifier.issues)

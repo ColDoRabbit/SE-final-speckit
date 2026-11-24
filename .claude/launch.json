@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "quiz-app-test",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\catvi\\AppData\\Local\\Temp\\claude\\d3195f9b3cca36dc\\021313c0-ed48-4bbd-ae19-03eff4c8659a\\scratchpad\\start-test-server.ps1"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "quiz-app-fake-google",
+      "runtimeExecutable": "D:\\school\\se_final\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\Users\\catvi\\AppData\\Local\\Temp\\claude\\d3195f9b3cca36dc\\021313c0-ed48-4bbd-ae19-03eff4c8659a\\scratchpad\\start-fake-google-server.py"
+      ],
+      "port": 8001
+    }
+  ]
+}

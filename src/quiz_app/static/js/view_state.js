@@ -31,3 +31,52 @@ export function waitingViewReaction(payload, current) {
   }
   return payload.status === "ENDED" ? "show_ended_and_return" : "ignore";
 }
+
+const KIND_LABELS = { SINGLE: "單題", GROUP: "題組" };
+const FALLBACK_NOTE = "答案會接在標籤後面寫入";
+const HIDDEN_PANEL = {
+  visible: false,
+  canImport: false,
+  emptyMessage: null,
+  summary: null,
+  reminders: [],
+  rows: [],
+};
+
+/**
+ * 題目匯入面板要顯示什麼（子功能 002 FR-002、FR-007、FR-011、FR-012、FR-018、FR-019；research R-19）。
+ * activity 為目前活動（或 null），questionSet 為 GET /api/teacher/questions 的 question_set（或 null）。
+ * 回傳 { visible, canImport, emptyMessage, summary, reminders, rows }；是否真的能匯入仍由伺服器判定。
+ */
+export function questionPanelState(activity, questionSet) {
+  if (!activity || activity.status === "ENDED") {
+    return { ...HIDDEN_PANEL };
+  }
+  const canImport = activity.status === "PREPARING";
+  if (!questionSet) {
+    return { ...HIDDEN_PANEL, visible: true, canImport, emptyMessage: "尚未匯入題目" };
+  }
+  const reminders = [];
+  if (!questionSet.writable) {
+    const target = questionSet.service_account_email
+      ? `「${questionSet.service_account_email}」`
+      : "系統的服務帳戶";
+    reminders.push(`之後匯出答案需要編輯權限：請把試算表分享給${target}，並設為「編輯者」。`);
+  }
+  if (questionSet.missing_numbers.length > 0) {
+    reminders.push(`學習單缺少第 ${questionSet.missing_numbers.join("、")} 題，請確認題號是否正確。`);
+  }
+  return {
+    visible: true,
+    canImport,
+    emptyMessage: null,
+    summary: `共 ${questionSet.total} 題（工作表：${questionSet.source.worksheet_title}）`,
+    reminders,
+    rows: questionSet.questions.map((question) => ({
+      number: question.number,
+      kindLabel: KIND_LABELS[question.kind] ?? question.kind,
+      blankCount: question.blank_count,
+      fallbackNote: question.uses_fallback ? FALLBACK_NOTE : "",
+    })),
+  };
+}

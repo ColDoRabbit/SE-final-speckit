@@ -3,6 +3,10 @@ plantuml.jar
 .venv
 .venv/
 
+# Google 服務帳戶金鑰（防呆；金鑰檔應放在專案資料夾以外，憲章原則 II）
+*service-account*.json
+credentials*.json
+
 # Python
 __pycache__/
 *.pyc

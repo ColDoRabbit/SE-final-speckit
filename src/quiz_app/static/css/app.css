@@ -163,3 +163,42 @@ button.secondary {
   letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
 }
+
+/* 題目匯入（子功能 002） */
+#questions-section {
+  margin-top: 24px;
+}
+
+#questions-section form .hint {
+  margin: 0;
+}
+
+.question-summary {
+  margin: 12px 0;
+  font-weight: 600;
+}
+
+/* 題目清單的提醒（缺少題號、需要編輯權限；FR-007、FR-012） */
+.reminders {
+  margin: 12px 0;
+  padding: 10px 14px 10px 32px;
+  color: #7a4b00;
+  background: #fff4dc;
+  border: 1px solid #f3d58a;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+#question-table {
+  margin-top: 12px;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* 錯誤細節可能含長網址，窄螢幕時換行，不產生水平捲軸 */
+.error li {
+  overflow-wrap: anywhere;
+}

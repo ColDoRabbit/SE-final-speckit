@@ -1,4 +1,4 @@
-"""錯誤類別（憲章原則 I；contracts/http-api.md 錯誤碼）。
+"""錯誤類別（憲章原則 I；001 與 002 contracts/http-api.md 錯誤碼）。
 
 錯誤一律以 `DomainError.of(code, details)` 建立：`message` 與 HTTP 狀態由 `code` 決定、固定不變，
 因情況而異的說明放在 `details`。
@@ -19,7 +19,7 @@ class ValidationError:
 
 
 class ErrorCode(StrEnum):
-    """錯誤碼（contracts 錯誤碼表 15 個，加上 WebSocket 的 UNKNOWN_MESSAGE）。"""
+    """錯誤碼：001 contracts 錯誤碼表 15 個、WebSocket 的 UNKNOWN_MESSAGE，以及 002 的 13 個。"""
 
     UNAUTHENTICATED = "UNAUTHENTICATED"
     FORBIDDEN = "FORBIDDEN"
@@ -37,6 +37,20 @@ class ErrorCode(StrEnum):
     GROUP_LOCKED = "GROUP_LOCKED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
     UNKNOWN_MESSAGE = "UNKNOWN_MESSAGE"
+    # 子功能 002：匯入 Guided Notes
+    INVALID_SHEET_URL = "INVALID_SHEET_URL"
+    GOOGLE_NOT_CONFIGURED = "GOOGLE_NOT_CONFIGURED"
+    SHEET_NOT_FOUND = "SHEET_NOT_FOUND"
+    WORKSHEET_NOT_FOUND = "WORKSHEET_NOT_FOUND"
+    SHEET_ACCESS_DENIED = "SHEET_ACCESS_DENIED"
+    SHEET_UNAVAILABLE = "SHEET_UNAVAILABLE"
+    HEADER_NOT_FOUND = "HEADER_NOT_FOUND"
+    NO_QUESTIONS = "NO_QUESTIONS"
+    DUPLICATE_QUESTION_NUMBER = "DUPLICATE_QUESTION_NUMBER"
+    INVALID_BLANK_LABELS = "INVALID_BLANK_LABELS"
+    NO_CURRENT_ACTIVITY = "NO_CURRENT_ACTIVITY"
+    ACTIVITY_NOT_PREPARING = "ACTIVITY_NOT_PREPARING"
+    ACTIVITY_CHANGED = "ACTIVITY_CHANGED"
 
 
 _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
@@ -56,6 +70,35 @@ _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
     ErrorCode.GROUP_LOCKED: (409, "活動已開始，無法更換組別。"),
     ErrorCode.INTERNAL_ERROR: (500, "系統發生錯誤，請稍後再試。"),
     ErrorCode.UNKNOWN_MESSAGE: (400, "無法辨識的訊息類型。"),
+    # 子功能 002（specs/002-guided-notes-import/contracts/http-api.md 錯誤碼表，逐字相同）
+    ErrorCode.INVALID_SHEET_URL: (422, "請輸入 Google 試算表網址。"),
+    ErrorCode.GOOGLE_NOT_CONFIGURED: (503, "系統尚未設定 Google 存取憑證，請聯絡管理者。"),
+    ErrorCode.SHEET_NOT_FOUND: (422, "找不到這份試算表，請確認網址。"),
+    ErrorCode.WORKSHEET_NOT_FOUND: (
+        422,
+        "找不到網址所指的工作表，請在學習單分頁重新複製網址。",
+    ),
+    ErrorCode.SHEET_ACCESS_DENIED: (422, "系統沒有權限讀取這份試算表。"),
+    ErrorCode.SHEET_UNAVAILABLE: (502, "暫時無法讀取試算表，請稍後再試。"),
+    ErrorCode.HEADER_NOT_FOUND: (
+        422,
+        "學習單格式不符：找不到同一列含有「題號」「題目」「作答」的標題列。",
+    ),
+    ErrorCode.NO_QUESTIONS: (422, "找不到任何題目：標題列下方的「題號」欄沒有正整數。"),
+    ErrorCode.DUPLICATE_QUESTION_NUMBER: (
+        422,
+        "學習單中有重複的題號，請修正後再匯入；若為同一題組，只保留第一列的題號或把題號儲存格合併。",
+    ),
+    ErrorCode.INVALID_BLANK_LABELS: (422, "題組的子填空標籤必須從（1）開始連續編號。"),
+    ErrorCode.NO_CURRENT_ACTIVITY: (409, "請先建立活動。"),
+    ErrorCode.ACTIVITY_NOT_PREPARING: (
+        409,
+        "活動已開始，無法匯入題目。如需使用其他題目，請建立新活動後再匯入。",
+    ),
+    ErrorCode.ACTIVITY_CHANGED: (
+        409,
+        "匯入期間活動已改變或已不在「準備中」，這次匯入的題目沒有保存。請確認目前的活動後重新匯入。",
+    ),
 }
 
 
