@@ -581,7 +581,7 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
 
 **Purpose**: 圖表一致性、程式碼品質、機敏資料檢查、文件與最終驗證
 
-- [ ] T078 [P] 實作圖表一致性檢查腳本（雙向），檔案：scripts/verify_diagrams.py（憲章原則 VIII；research R-10）
+- [X] T078 [P] 實作圖表一致性檢查腳本（雙向），檔案：scripts/verify_diagrams.py（憲章原則 VIII；research R-10）
   - **類別圖 → 程式**：從 `diagrams/001-class.puml` 解析 class／enum／interface 名稱與方法名稱，以 `ast`
     確認 `src/quiz_app/` 中都有同名的類別與方法。
   - **程式 → 類別圖**：`domain`、`services`、`repositories`、`realtime`、`infra` 套件中每個公開類別
@@ -596,7 +596,7 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
   - **組件圖**：從 `diagrams/001-component.puml` 解析組件名稱，依 plan.md「圖表與程式對應」表比對
     檔案是否存在。
   - 結果：全部一致時印出「圖表與程式一致」並以 0 結束；否則逐項列出差異（標明方向）並以 1 結束。
-- [ ] T079 [P] 撰寫 `verify_diagrams.py` 的單元測試，檔案：tests/unit/test_verify_diagrams.py（憲章原則 VIII）
+- [X] T079 [P] 撰寫 `verify_diagrams.py` 的單元測試，檔案：tests/unit/test_verify_diagrams.py（憲章原則 VIII）
   - **正常案例**：目前的程式與圖表一致，回傳 0。
   - **邊界案例**：
     - 以暫存的 `.puml` 加入一個不存在的類別與方法時回傳 1，並列出兩者名稱（圖表 → 程式）。
@@ -604,24 +604,24 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
     - 排除清單中的檔案（例如 `main.py` 的 `AppContainer`）不會被回報。
     - 類別圖的 `- generate_unique_join_code` 對應程式的 `_generate_unique_join_code`，不會被回報。
     - 程式中未列在圖上的私有方法與 `__init__` 不會被回報；Enum 少一個成員時回傳 1。
-- [ ] T080 [P] 撰寫「log 不含機敏資料」測試，檔案：tests/integration/test_no_secrets_in_logs.py（憲章原則 II；FR-002）
+- [X] T080 [P] 撰寫「log 不含機敏資料」測試，檔案：tests/integration/test_no_secrets_in_logs.py（憲章原則 II；FR-002）
   - 以 `caplog` 擷取老師登入（含錯誤通行碼）、學生加入與 WebSocket auth 的 log。
   - 斷言 log 中不出現通行碼與任何 token 字串。
-- [ ] T081 建立 README，檔案：README.md（憲章原則 VII；plan.md Constraints）
+- [X] T081 建立 README，檔案：README.md（憲章原則 VII；plan.md Constraints）
   - 以繁體中文說明專案簡介、先決條件（Python 3.11+、Node.js 22.12+、Java、`plantuml.jar` 的版本與取得
     方式）、安裝、啟動、測試（單一指令 `python -m pytest`，已包含前端測試）與圖表指令
     （`java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"`）。
   - 連到 `specs/001-user-roles-groups/quickstart.md`。
   - 註明只監聽 127.0.0.1、必須以單一 worker 執行。
-- [ ] T082 執行 `ruff check src tests` 與 `mypy`（strict），修正全部問題，使所有函式具型別標註。檔案：src/quiz_app/**/*.py（憲章原則 VII）
-- [ ] T083 重新產生圖表並驗證一致性，檔案：diagrams/*.puml、diagrams/*.png（憲章原則 VIII）
+- [X] T082 執行 `ruff check src tests` 與 `mypy`（strict），修正全部問題，使所有函式具型別標註。檔案：src/quiz_app/**/*.py（憲章原則 VII）
+- [X] T083 重新產生圖表並驗證一致性，檔案：diagrams/*.puml、diagrams/*.png（憲章原則 VIII）
   - 執行 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 與 `python scripts/verify_diagrams.py`。
   - 確認所有 PNG 寬高不超過 4096 px（憲章 1.0.1）。
   - 有差異時修正程式，或更新 `.puml` 並重新產生 PNG，直到一致。
   - 時序圖的呼叫順序，以 Phase 3 ~ 5 的整合測試全部通過作為佐證。
-- [ ] T084 依 quickstart.md 的手動驗證情境 1 ~ 14 逐項操作，結果記錄於 specs/001-user-roles-groups/checklists/quickstart-validation.md（SC-001 ~ SC-006；AC-001、AC-002、AC-004、AC-005、AC-008、AC-009、AC-013、AC-014、AC-016、AC-022、AC-023、AC-026 ~ AC-030）
+- [X] T084 依 quickstart.md 的手動驗證情境 1 ~ 14 逐項操作，結果記錄於 specs/001-user-roles-groups/checklists/quickstart-validation.md（SC-001 ~ SC-006；AC-001、AC-002、AC-004、AC-005、AC-008、AC-009、AC-013、AC-014、AC-016、AC-022、AC-023、AC-026 ~ AC-030）
   - 每項記錄「通過／失敗」與觀察。
-- [ ] T085 最終測試回報，檔案：specs/001-user-roles-groups/checklists/test-report.md（憲章原則 III）
+- [X] T085 最終測試回報，檔案：specs/001-user-roles-groups/checklists/test-report.md（憲章原則 III）
   - 執行 `python -m pytest`（已包含前端測試）。
   - 記錄實際指令、通過與失敗數量，以及 AC 覆蓋清單（每條 AC 對應的測試函式）。
 
