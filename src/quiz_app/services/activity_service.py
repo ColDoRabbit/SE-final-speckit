@@ -11,11 +11,12 @@ from collections.abc import Callable
 
 from quiz_app.domain.enums import ActivityStatus, Role
 from quiz_app.domain.errors import DomainError, ErrorCode
-from quiz_app.domain.models import Activity, Group, Session
+from quiz_app.domain.models import Activity, Group, GroupRosterEntry, Session
 from quiz_app.infra.clock import Clock
 from quiz_app.realtime.events import Audience, EventPublisher, EventType, ServerEvent
 from quiz_app.repositories.activity_repository import ActivityRepository
 from quiz_app.services.input_validator import InputValidator
+from quiz_app.services.membership_service import MembershipService
 
 JOIN_CODE_SPACE = 10**6
 MAX_JOIN_CODE_ATTEMPTS = 50
@@ -30,12 +31,14 @@ class ActivityService:
         input_validator: InputValidator,
         publisher: EventPublisher,
         clock: Clock,
+        membership_service: MembershipService,
         random_below: Callable[[int], int] = secrets.randbelow,
     ) -> None:
         self._activity_repository = activity_repository
         self._input_validator = input_validator
         self._publisher = publisher
         self._clock = clock
+        self._membership_service = membership_service
         self._random_below = random_below
 
     def create_activity(
@@ -79,6 +82,16 @@ class ActivityService:
         """回傳目前未結束的活動，沒有則回傳 None。"""
         self._require_teacher(session)
         return self._activity_repository.find_current_activity()
+
+    def get_roster(self, session: Session, activity_id: str) -> list[GroupRosterEntry]:
+        """組別列表：所有組別（含 0 人組）、在線人數與暱稱（FR-010、FR-011）。"""
+        self._require_teacher(session)
+        activity = self._activity_repository.find_activity_by_id(activity_id)
+        if activity is None:
+            raise DomainError.of(ErrorCode.ACTIVITY_NOT_FOUND)
+        members = self._membership_service.list_online_members(activity_id)
+        online = [participant for group in members.values() for participant in group]
+        return GroupRosterEntry.from_activity(activity, online)
 
     def _generate_unique_join_code(self) -> str:
         """6 碼數字（可有前導 0），在本次伺服器執行期間唯一（FR-004）。"""

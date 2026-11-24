@@ -14,6 +14,8 @@ from quiz_app.api.schemas import (
     CreateActivityResponse,
     CurrentActivityResponse,
     GroupView,
+    RosterGroupView,
+    RosterView,
 )
 from quiz_app.domain.models import Activity
 
@@ -49,3 +51,13 @@ async def create_activity(
         session, body.group_names, body.confirm_end_current
     )
     return CreateActivityResponse(activity=to_activity_view(activity))
+
+
+@router.get("/activities/{activity_id}/roster", response_model=RosterView)
+async def get_roster(activity_id: str, session: TeacherSession, request: Request) -> RosterView:
+    """組別、在線人數與暱稱；內容與 roster.updated 推播相同（FR-010、FR-011）。"""
+    entries = get_container(request).activity_service.get_roster(session, activity_id)
+    return RosterView(
+        activity_id=activity_id,
+        groups=[RosterGroupView.model_validate(entry.to_payload()) for entry in entries],
+    )

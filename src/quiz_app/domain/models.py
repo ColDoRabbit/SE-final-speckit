@@ -95,6 +95,15 @@ class GroupRosterEntry:
     online_count: int
     member_nicknames: list[str]
 
+    def to_payload(self) -> dict[str, object]:
+        """GET roster 回應與 roster.updated 推播共用的格式（contracts）。"""
+        return {
+            "group_id": self.group_id,
+            "name": self.name,
+            "online_count": self.online_count,
+            "member_nicknames": list(self.member_nicknames),
+        }
+
     @staticmethod
     def from_activity(
         activity: Activity, online_participants: list[Participant]

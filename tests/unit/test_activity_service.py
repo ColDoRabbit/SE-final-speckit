@@ -13,8 +13,10 @@ from quiz_app.domain.errors import DomainError, ErrorCode
 from quiz_app.domain.models import Session
 from quiz_app.realtime.events import Audience, EventType, ServerEvent
 from quiz_app.repositories.activity_repository import ActivityRepository
+from quiz_app.repositories.participant_registry import ParticipantRegistry
 from quiz_app.services.activity_service import ActivityService
 from quiz_app.services.input_validator import InputValidator
+from quiz_app.services.membership_service import MembershipService
 
 NOW = datetime(2026, 11, 24, 8, 0, tzinfo=UTC)
 TEACHER = Session(token="t", role=Role.TEACHER, created_at=NOW)
@@ -47,8 +49,12 @@ def _service(
 ) -> tuple[ActivityService, ActivityRepository, FakePublisher]:
     repository = ActivityRepository()
     publisher = FakePublisher()
+    validator = InputValidator()
+    membership = MembershipService(
+        repository, ParticipantRegistry(), validator, publisher, _Clock()
+    )
     kwargs = {} if random_below is None else {"random_below": random_below}
-    service = ActivityService(repository, InputValidator(), publisher, _Clock(), **kwargs)
+    service = ActivityService(repository, validator, publisher, _Clock(), membership, **kwargs)
     return service, repository, publisher
 
 

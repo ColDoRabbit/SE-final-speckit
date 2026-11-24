@@ -516,16 +516,16 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
 
 ### Tests for User Story 3
 
-- [ ] T067 [P] [US3] 撰寫在線判定與推播的單元測試（FakeClock、假 publisher），檔案：tests/unit/test_membership_presence.py（FR-011、FR-012；AC-014、AC-026）
+- [X] T067 [P] [US3] 撰寫在線判定與推播的單元測試（FakeClock、假 publisher），檔案：tests/unit/test_membership_presence.py（FR-011、FR-012；AC-014、AC-026）
   - `list_online_members` 排除已按離開與超過 30 秒未連繫的學生（30.0 秒仍在線，30.001 秒離線）。
   - `expire_stale()`：回傳人數有變動的 activity_id 集合，且每個活動只發布一次 `roster.updated`；
     沒有變化時不發布。
   - `join_group`、`leave` 都以 `Audience(activity_id, role=TEACHER)` 發布 `roster.updated`。
-- [ ] T068 [P] [US3] 撰寫 `get_roster` 的單元測試，檔案：tests/unit/test_activity_service_roster.py（FR-010、FR-011；AC-013、AC-018、AC-028）
+- [X] T068 [P] [US3] 撰寫 `get_roster` 的單元測試，檔案：tests/unit/test_activity_service_roster.py（FR-010、FR-011；AC-013、AC-018、AC-028）
   - 包含 0 人組，且依建立順序排列。
   - 暱稱依 `joined_at` 排序，相同暱稱都列出。
   - 不存在的 activity_id 丟出 `ACTIVITY_NOT_FOUND`。
-- [ ] T069 [P] [US3] 撰寫 US3 整合測試，檔案：tests/integration/test_us3_roster.py（FR-010 ~ FR-012、FR-014；AC-003、AC-011 ~ AC-014、AC-018、AC-022、AC-026；SC-004、SC-005）
+- [X] T069 [P] [US3] 撰寫 US3 整合測試，檔案：tests/integration/test_us3_roster.py（FR-010 ~ FR-012、FR-014；AC-003、AC-011 ~ AC-014、AC-018、AC-022、AC-026；SC-004、SC-005）
   - `test_ac_003_two_groups_counts`
   - `test_ac_012_three_students_same_group`
   - `test_ac_013_empty_group_listed_with_zero`
@@ -537,35 +537,35 @@ heartbeat；活動結束時 5 秒內收到通知。學生無法使用任何老�
   - `test_teacher_gets_initial_roster_snapshot`
   - `test_ac_011_student_cannot_read_roster`：學生 token 回 403，且 body 不含 `groups`（AC-011、FR-014）。
   - `test_roster_requires_token`：沒有 token 回 401（憲章原則 IV）。
-- [ ] T070 [P] [US3] 撰寫 SC-003 規模測試，檔案：tests/integration/test_sc_003_scale.py（FR-011；SC-003）
+- [X] T070 [P] [US3] 撰寫 SC-003 規模測試，檔案：tests/integration/test_sc_003_scale.py（FR-011；SC-003）
   - 建立 40 個學生 token，分散加入 6 組，roster 各組人數與實際完全相符。
   - 其中 10 人離開後，人數仍完全相符。
-- [ ] T071 [P] [US3] 撰寫 US3 契約測試，檔案：tests/contract/test_us3_contract.py（FR-010；SC-006；contracts/http-api.md、contracts/websocket.md）
+- [X] T071 [P] [US3] 撰寫 US3 契約測試，檔案：tests/contract/test_us3_contract.py（FR-010；SC-006；contracts/http-api.md、contracts/websocket.md）
   - `GET /api/teacher/activities/{id}/roster` 的欄位符合 contracts；不存在時回 404。
   - `roster.updated` 的 payload 與 GET roster 的回應完全相同。
 
 ### Implementation for User Story 3
 
-- [ ] T072 [US3] 在 `MembershipService` 加入在線判定與推播（依賴 T059、T025），檔案：src/quiz_app/services/membership_service.py（FR-011、FR-012；AC-014、AC-026）
+- [X] T072 [US3] 在 `MembershipService` 加入在線判定與推播（依賴 T059、T025），檔案：src/quiz_app/services/membership_service.py（FR-011、FR-012；AC-014、AC-026）
   - `list_online_members(activity_id) -> dict[group_id, list[Participant]]`：依
     `is_online(clock.monotonic(), 30)` 篩選。
   - `expire_stale() -> set[str]`：比對上次記錄的在線集合，找出變動的活動並各發布一次 `roster.updated`。
   - `join_group` 與 `leave` 成功後發布 `roster.updated`。
   - payload 由 `GroupRosterEntry.from_activity()` 產生，送給 `Audience(activity_id, role=TEACHER)`。
-- [ ] T073 [US3] 實作 `ActivityService.get_roster(session, activity_id)`（依賴 T044、T072），檔案：src/quiz_app/services/activity_service.py（FR-010、FR-011；AC-003、AC-013）
+- [X] T073 [US3] 實作 `ActivityService.get_roster(session, activity_id)`（依賴 T044、T072），檔案：src/quiz_app/services/activity_service.py（FR-010、FR-011；AC-003、AC-013）
   - 以 `GroupRosterEntry.from_activity(activity, list_online_members())` 產生列表。
   - 活動不存在時丟出 `ACTIVITY_NOT_FOUND`。
-- [ ] T074 [US3] 實作 `PresenceSweeper`（依賴 T072），檔案：src/quiz_app/realtime/presence_sweeper.py（FR-012；AC-026）
+- [X] T074 [US3] 實作 `PresenceSweeper`（依賴 T072），檔案：src/quiz_app/realtime/presence_sweeper.py（FR-012；AC-026）
   - `INTERVAL_SECONDS = 1`。
   - `sweep_once()` 呼叫 `MembershipService.expire_stale()`。
   - `run()` 以 `asyncio.sleep(INTERVAL_SECONDS)` 迴圈執行；例外只記錄 log、不中止迴圈；可被取消。
-- [ ] T075 [US3] 實作 `GET /api/teacher/activities/{activity_id}/roster`（依賴 T073），檔案：src/quiz_app/api/activity_controller.py（FR-010、FR-014；AC-003）
+- [X] T075 [US3] 實作 `GET /api/teacher/activities/{activity_id}/roster`（依賴 T073），檔案：src/quiz_app/api/activity_controller.py（FR-010、FR-014；AC-003）
   - 使用 `teacher_session` dependency。
-- [ ] T076 [US3] 在 `create_app` 中完成 US3 的組裝（依賴 T074、T075），檔案：src/quiz_app/main.py（FR-010、FR-012）
+- [X] T076 [US3] 在 `create_app` 中完成 US3 的組裝（依賴 T074、T075），檔案：src/quiz_app/main.py（FR-010、FR-012）
   - lifespan 啟動 `PresenceSweeper.run()` 的 task，關閉時取消。
   - 以 `RealtimeGateway.add_snapshot_provider` 加入老師快照：目前活動存在時，送出
     `activity.state_changed` 與 `roster.updated`。
-- [ ] T077 [US3] 在老師畫面加入組別列表，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-010 ~ FR-012；AC-003、AC-012 ~ AC-014、AC-018、AC-022、AC-026）
+- [X] T077 [US3] 在老師畫面加入組別列表，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-010 ~ FR-012；AC-003、AC-012 ~ AC-014、AC-018、AC-022、AC-026）
   - 顯示組別名稱、在線人數、暱稱，0 人組也顯示。
   - 初次載入時 `GET roster`。
   - 以 `createRealtimeClient({heartbeat: false})` 連線：

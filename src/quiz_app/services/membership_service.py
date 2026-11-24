@@ -1,6 +1,8 @@
-"""學生加入、離開與 heartbeat（FR-006 ~ FR-009、FR-015 ~ FR-017、FR-021）。
+"""學生加入、離開、heartbeat 與在線人數（FR-006 ~ FR-012、FR-015 ~ FR-017、FR-021）。
 
 加入的檢查順序依 contracts/http-api.md「加入檢查順序」表，遇到第一個錯誤就停止。
+人數一有變動就推播 `roster.updated` 給老師：加入、換組、離開時立即推播；逾時由
+PresenceSweeper 呼叫 `expire_stale()` 偵測後推播。
 方法皆為同步且不含 await：在單一事件迴圈中天然不可分割（research R-05）。
 """
 
@@ -8,9 +10,9 @@ from __future__ import annotations
 
 from quiz_app.domain.enums import ActivityStatus, Role
 from quiz_app.domain.errors import DomainError, ErrorCode, ValidationError
-from quiz_app.domain.models import Activity, Participant, Session
+from quiz_app.domain.models import Activity, GroupRosterEntry, Participant, Session
 from quiz_app.infra.clock import Clock
-from quiz_app.realtime.events import EventPublisher
+from quiz_app.realtime.events import Audience, EventPublisher, EventType, ServerEvent
 from quiz_app.repositories.activity_repository import ActivityRepository
 from quiz_app.repositories.participant_registry import ParticipantRegistry
 from quiz_app.services.input_validator import InputValidator
@@ -34,6 +36,8 @@ class MembershipService:
         self._input_validator = input_validator
         self._publisher = publisher
         self._clock = clock
+        # 每個活動上次推播時的在線 token 集合，用來判斷是否需要再推播。
+        self._last_published_online: dict[str, frozenset[str]] = {}
 
     def get_joinable_activity(self, join_code: str) -> Activity:
         """檢查步驟 1～3：代碼格式、活動存在、活動未結束。"""
@@ -93,14 +97,18 @@ class MembershipService:
             left_at=None,
         )
         self._participant_registry.save(participant)
+        if existing is not None and existing.activity_id != activity.activity_id:
+            self._publish_roster(existing.activity_id)  # 從舊活動移出
+        self._publish_roster(activity.activity_id)
         return participant
 
     def leave(self, session: Session) -> None:
-        """按下「離開活動」：立即不計入在線人數；可重複呼叫（FR-021）。"""
+        """按下「離開活動」：立即不計入在線人數並推播；可重複呼叫（FR-021、AC-014）。"""
         participant = self._participant_registry.find_by_session(session.token)
         if participant is None or participant.left_at is not None:
             return
         participant.left_at = self._clock.now()
+        self._publish_roster(participant.activity_id)
 
     def heartbeat(self, session: Session) -> ActivityStatus | None:
         """更新最後連繫時間並回傳所屬活動狀態；未加入時回傳 None。已離開者不會因此恢復在線。"""
@@ -111,3 +119,41 @@ class MembershipService:
             participant.last_seen = self._clock.monotonic()
         activity = self._activity_repository.find_activity_by_id(participant.activity_id)
         return activity.status if activity is not None else None
+
+    def list_online_members(self, activity_id: str) -> dict[str, list[Participant]]:
+        """以 group_id 分組的在線參與者（未按離開且 30 秒內有連繫，FR-012）。"""
+        now = self._clock.monotonic()
+        members: dict[str, list[Participant]] = {}
+        for participant in self._participant_registry.list_by_activity(activity_id):
+            if participant.is_online(now, self.PRESENCE_TIMEOUT_SECONDS):
+                members.setdefault(participant.group_id, []).append(participant)
+        return members
+
+    def expire_stale(self) -> set[str]:
+        """與上次推播時的在線集合比對；有變動的活動各推播一次並回傳其 activity_id（AC-026）。"""
+        changed: set[str] = set()
+        for activity_id, previous in list(self._last_published_online.items()):
+            if self._online_tokens(activity_id) != previous:
+                self._publish_roster(activity_id)
+                changed.add(activity_id)
+        return changed
+
+    def _online_tokens(self, activity_id: str) -> frozenset[str]:
+        members = self.list_online_members(activity_id)
+        return frozenset(p.session_token for group in members.values() for p in group)
+
+    def _publish_roster(self, activity_id: str) -> None:
+        activity = self._activity_repository.find_activity_by_id(activity_id)
+        if activity is None:
+            return
+        online = [p for group in self.list_online_members(activity_id).values() for p in group]
+        entries = GroupRosterEntry.from_activity(activity, online)
+        payload: dict[str, object] = {
+            "activity_id": activity_id,
+            "groups": [entry.to_payload() for entry in entries],
+        }
+        self._publisher.publish(
+            ServerEvent(type=EventType.ROSTER_UPDATED, payload=payload),
+            Audience(activity_id=activity_id, role=Role.TEACHER),
+        )
+        self._last_published_online[activity_id] = frozenset(p.session_token for p in online)

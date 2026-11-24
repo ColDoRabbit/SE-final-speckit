@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 TEST_PASSCODE = "test-pass"
 WS_AUTH_TIMEOUT_SECONDS = 0.2
+SWEEP_INTERVAL_SECONDS = 0.05
 
 
 class FakeClock:
@@ -57,6 +58,8 @@ def app(settings: Any, clock: FakeClock) -> FastAPI:
 
     application = create_app(settings, clock)
     application.state.container.gateway.auth_timeout_seconds = WS_AUTH_TIMEOUT_SECONDS
+    # 背景逾時檢查改為每 0.05 秒一次，讓 AC-026 測試不必真的等一秒。
+    application.state.container.sweeper.INTERVAL_SECONDS = SWEEP_INTERVAL_SECONDS
     return application
 
 

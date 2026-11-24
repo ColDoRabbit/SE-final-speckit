@@ -1,12 +1,15 @@
-// 老師管理畫面（TeacherConsoleView；FR-003、FR-013；AC-004、AC-005、AC-027、AC-029）。
-// 畫面只負責呈現；權限與活動狀態一律以伺服器回應為準（憲章原則 IV）。
+// 老師管理畫面（TeacherConsoleView；FR-003、FR-010 ~ FR-013；AC-003 ~ AC-005、AC-012 ~ AC-014、
+// AC-018、AC-022、AC-026、AC-027、AC-029）。
+// 畫面只負責呈現；權限、活動狀態與人數一律以伺服器回應為準（憲章原則 IV）。
 
 import { request, showError } from "./api_client.js";
-import { clearToken, init } from "./tab_identity.js";
+import { createRealtimeClient } from "./realtime_client.js";
+import { clearToken, getToken, init } from "./tab_identity.js";
 import { teacherPageState } from "./view_state.js";
 
 const STATUS_LABELS = { PREPARING: "準備中", IN_PROGRESS: "進行中", ENDED: "已結束" };
 const CONFIRM_END_MESSAGE = "目前活動將結束，是否繼續？";
+const DISCONNECTED_MESSAGE = "與伺服器的即時連線中斷，人數可能不是最新的，請重新整理頁面。";
 
 const elements = {
   loading: document.getElementById("loading"),
@@ -14,7 +17,7 @@ const elements = {
   activitySection: document.getElementById("activity-section"),
   joinCode: document.getElementById("join-code"),
   status: document.getElementById("activity-status"),
-  groupList: document.getElementById("group-list"),
+  rosterBody: document.getElementById("roster-body"),
   createSection: document.getElementById("create-section"),
   createTitle: document.getElementById("create-title"),
   createForm: document.getElementById("create-form"),
@@ -24,20 +27,59 @@ const elements = {
 
 let currentActivity = null;
 
+function isCurrent(activityId) {
+  return currentActivity !== null && activityId === currentActivity.activity_id;
+}
+
+function renderRoster(groups) {
+  elements.rosterBody.replaceChildren(
+    ...groups.map((group) => {
+      const row = document.createElement("tr");
+      const name = document.createElement("td");
+      name.textContent = group.name;
+      const count = document.createElement("td");
+      count.className = "count";
+      count.textContent = String(group.online_count);
+      const members = document.createElement("td");
+      if (group.member_nicknames.length === 0) {
+        members.className = "empty";
+        members.textContent = "（尚無成員）";
+      } else {
+        members.textContent = group.member_nicknames.join("、");
+      }
+      row.append(name, count, members);
+      return row;
+    }),
+  );
+}
+
+function renderStatus(status) {
+  elements.status.textContent = STATUS_LABELS[status] ?? status;
+}
+
+async function loadRoster(activityId) {
+  const result = await request("GET", `/api/teacher/activities/${encodeURIComponent(activityId)}/roster`);
+  if (!result.ok) {
+    showError(elements.error, result.error);
+    return;
+  }
+  if (isCurrent(result.data.activity_id)) {
+    renderRoster(result.data.groups);
+  }
+}
+
 function renderActivity(activity) {
   currentActivity = activity;
   elements.activitySection.hidden = false;
   elements.joinCode.textContent = activity.join_code;
-  elements.status.textContent = STATUS_LABELS[activity.status] ?? activity.status;
-  elements.groupList.replaceChildren(
-    ...activity.groups.map((group) => {
-      const item = document.createElement("li");
-      item.textContent = group.name;
-      return item;
-    }),
+  renderStatus(activity.status);
+  // 先以 0 人顯示所有組別，再以伺服器的列表取代（AC-013）。
+  renderRoster(
+    activity.groups.map((group) => ({ ...group, online_count: 0, member_nicknames: [] })),
   );
   elements.createTitle.textContent = "建立新活動（目前活動將結束）";
   elements.createSection.hidden = false;
+  loadRoster(activity.activity_id);
 }
 
 function renderEmpty() {
@@ -52,6 +94,35 @@ function renderForbidden() {
   elements.activitySection.remove();
   elements.createSection.remove();
   elements.forbidden.hidden = false;
+}
+
+function connectRealtime() {
+  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+  createRealtimeClient({
+    url: `${scheme}://${window.location.host}/ws`,
+    token: getToken(),
+    heartbeat: false,
+    handlers: {
+      // 只套用目前顯示活動的事件；舊活動的 ENDED 等事件直接忽略（contracts/websocket.md）。
+      "roster.updated": (payload) => {
+        if (isCurrent(payload.activity_id)) {
+          renderRoster(payload.groups);
+        }
+      },
+      "activity.state_changed": (payload) => {
+        if (isCurrent(payload.activity_id)) {
+          currentActivity = { ...currentActivity, status: payload.status, version: payload.version };
+          renderStatus(payload.status);
+        }
+      },
+      error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
+    },
+    onAuthFailed: () => {
+      clearToken();
+      window.location.assign("/");
+    },
+    onDisconnected: () => showError(elements.error, { message: DISCONNECTED_MESSAGE, details: [] }),
+  });
 }
 
 function readGroupNames() {
@@ -91,15 +162,21 @@ async function main() {
   if (state === "redirect_login") {
     clearToken();
     window.location.assign("/");
-  } else if (state === "forbidden") {
+    return;
+  }
+  if (state === "forbidden") {
     renderForbidden();
-  } else if (state === "empty") {
+    return;
+  }
+  if (state === "empty") {
     renderEmpty();
   } else if (state === "activity") {
     renderActivity(result.data.activity);
   } else {
     showError(elements.error, result.error);
+    return;
   }
+  connectRealtime();
 }
 
 // 模組載入時就同步綁定，避免載入期間的送出變成瀏覽器原生 GET 送出。

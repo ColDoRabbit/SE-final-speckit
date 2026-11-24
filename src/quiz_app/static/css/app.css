@@ -140,6 +140,11 @@ button.secondary {
   color: var(--color-muted);
 }
 
+.hint {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
 /* 權限不足提示（FR-013） */
 .forbidden {
   padding: 32px 16px;

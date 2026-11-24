@@ -20,8 +20,18 @@
         <p>活動代碼（請告訴學生）：</p>
         <p id="join-code" class="join-code"></p>
         <p>狀態：<span id="activity-status"></span></p>
-        <h3>組別</h3>
-        <ul id="group-list"></ul>
+        <h3>組別與在線人數</h3>
+        <table class="roster">
+          <thead>
+            <tr>
+              <th scope="col">組別</th>
+              <th scope="col">在線人數</th>
+              <th scope="col">成員暱稱</th>
+            </tr>
+          </thead>
+          <tbody id="roster-body"></tbody>
+        </table>
+        <p class="hint">人數會自動更新：學生加入或離開時立即反映；直接關閉分頁約 30 秒後反映。</p>
       </section>
 
       <section id="create-section" hidden>

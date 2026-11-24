@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -21,6 +23,7 @@ from quiz_app.realtime.connection_hub import ConnectionHub
 from quiz_app.realtime.events import EventType, ServerEvent
 from quiz_app.realtime.gateway import RealtimeGateway
 from quiz_app.realtime.message_router import MessageRouter
+from quiz_app.realtime.presence_sweeper import PresenceSweeper
 from quiz_app.repositories.activity_repository import ActivityRepository
 from quiz_app.repositories.participant_registry import ParticipantRegistry
 from quiz_app.repositories.session_store import SessionStore
@@ -51,6 +54,7 @@ class AppContainer:
     auth_service: AuthService
     activity_service: ActivityService
     membership_service: MembershipService
+    sweeper: PresenceSweeper
 
 
 def build_container(settings: Settings, clock: Clock) -> AppContainer:
@@ -75,8 +79,11 @@ def build_container(settings: Settings, clock: Clock) -> AppContainer:
         router=router,
         gateway=RealtimeGateway(session_store, hub, router),
         auth_service=AuthService(settings, session_store),
-        activity_service=ActivityService(activity_repository, input_validator, hub, clock),
+        activity_service=ActivityService(
+            activity_repository, input_validator, hub, clock, membership_service
+        ),
         membership_service=membership_service,
+        sweeper=PresenceSweeper(membership_service),
     )
     _register_realtime_handlers(container)
     return container
@@ -104,14 +111,39 @@ def _register_realtime_handlers(container: AppContainer) -> None:
             ServerEvent(type=EventType.ACTIVITY_STATE_CHANGED, payload=activity.to_state_payload())
         ]
 
+    def teacher_snapshot(session: Session) -> list[ServerEvent]:
+        """老師連線時：目前活動存在就送出其狀態與組別列表（contracts/websocket.md）。"""
+        if session.role is not Role.TEACHER:
+            return []
+        activity = container.activity_service.get_current_activity(session)
+        if activity is None:
+            return []
+        entries = container.activity_service.get_roster(session, activity.activity_id)
+        roster: dict[str, object] = {
+            "activity_id": activity.activity_id,
+            "groups": [entry.to_payload() for entry in entries],
+        }
+        return [
+            ServerEvent(type=EventType.ACTIVITY_STATE_CHANGED, payload=activity.to_state_payload()),
+            ServerEvent(type=EventType.ROSTER_UPDATED, payload=roster),
+        ]
+
     container.router.register("heartbeat", on_heartbeat)
     container.gateway.add_snapshot_provider(student_snapshot)
+    container.gateway.add_snapshot_provider(teacher_snapshot)
 
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # 預留：US3 會在此啟停 PresenceSweeper。
-    yield
+    """啟動時開始背景逾時檢查，關閉時取消（FR-012）。"""
+    container: AppContainer = app.state.container
+    task = asyncio.create_task(container.sweeper.run())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 async def _page_route(file_name: str) -> FileResponse | HTMLResponse:

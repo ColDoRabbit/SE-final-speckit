@@ -71,6 +71,7 @@ package "domain" {
     + name: str
     + online_count: int
     + member_nicknames: list[str]
+    + to_payload(): dict[str, object]
     + {static} from_activity(activity: Activity, online_participants: list[Participant]): list[GroupRosterEntry]
   }
   note bottom of GroupRosterEntry
