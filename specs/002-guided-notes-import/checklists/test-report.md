@@ -97,7 +97,7 @@ python -m pytest
 
 | SC | 測試 | 結果 |
 |----|------|------|
-| SC-001 | `test_002_sc_001_performance.py`：50 題（含 10 個題組）解析 < 50 毫秒、HTTP 匯入 < 1 秒 | 通過（假 gateway）；真實 Google 的 10 秒目標待手動驗證（見 quickstart-validation.md） |
+| SC-001 | `test_002_sc_001_performance.py`：50 題（含 10 個題組）解析 < 50 毫秒、HTTP 匯入 < 1 秒 | 通過（假 gateway）；真實 Google 的 10 秒目標經開發者手動驗證通過（quickstart-validation.md） |
 | SC-002 | `test_002_sc_002_variants.py::test_sc_002_count_kind_and_blanks`：範本＋4 份變形 | 通過（題數、題型、子填空數 100%） |
 | SC-003 | `test_002_sc_002_variants.py::test_sc_003_every_position_is_correct`、`test_002_us3_blank_positions.py` | 通過（每個作答位置 100%） |
 | SC-004 | `test_002_error_codes.py`（13 個錯誤碼與 contracts 逐字相同）、各 AC 測試的「題目不變」檢查、`test_002_no_secrets_in_logs.py` | 通過 |
@@ -105,8 +105,8 @@ python -m pytest
 
 ## 尚未完成或待決定的事項
 
-- **T050 真實 Google 手動驗證尚未執行**：需要開發者的服務帳戶與測試用試算表，見
-  [quickstart-validation.md](./quickstart-validation.md)。
+- **T050 真實 Google 手動驗證**：開發者於 2026-11-25 以自己的服務帳戶與測試用試算表執行，回報全部通過，
+  見 [quickstart-validation.md](./quickstart-validation.md)。
 - 分析與實作過程中提出的三項改進已於 Phase 7 Convergence（T052 ~ T054）修正：
   - 全形數字的題號與子填空標籤（「３」「（１）」）視同半形：`test_002_guided_notes_parser.py` 新增 8 個測試。
   - 3 個 Google 請求共用 10 秒總時限：`test_002_google_sheets_gateway.py` 新增 3 個測試。

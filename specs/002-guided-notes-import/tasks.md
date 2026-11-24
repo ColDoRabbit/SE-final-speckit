@@ -398,9 +398,9 @@ python -m pytest
   依差異修正程式或更新 `.puml`（並以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG，寬高 ≤ 4096 px），
   直到輸出「圖表與程式一致」。時序圖的呼叫順序由 T019、T031 的整合測試涵蓋。
   - **實作補充**：啟用後不需修改任何圖表；`test_class_diagrams_are_merged_by_class_name` 改為明確傳入 002 類別圖（002 不再是參考圖）。
-- [ ] T050 依 quickstart 執行手動驗證（需真實服務帳戶，不進版控），結果記錄於 specs/002-guided-notes-import/checklists/quickstart-validation.md（SC-001 ~ SC-005）：
+- [X] T050 依 quickstart 執行手動驗證（需真實服務帳戶，不進版控），結果記錄於 specs/002-guided-notes-import/checklists/quickstart-validation.md（SC-001 ~ SC-005）：
   情境 1 ~ 16 逐項記錄通過／失敗與說明；無法手動重現的 AC-006、AC-023、AC-031 註明由哪個自動化測試涵蓋。
-  - **目前狀態（未完成）**：紀錄檔已建立；以假 gateway 的預覽伺服器完成的情境已記錄，需要真實服務帳戶與測試用試算表的情境（1 ~ 4、6 ~ 9、16 與 SC-001 的 10 秒目標）待開發者執行後填入。
+  - **結果**：開發者於 2026-11-25 以真實服務帳戶執行，回報全部通過。原先狀態：紀錄檔已建立；以假 gateway 的預覽伺服器完成的情境已記錄，需要真實服務帳戶與測試用試算表的情境（1 ~ 4、6 ~ 9、16 與 SC-001 的 10 秒目標）待開發者執行後填入。
 - [X] T051 最終回報：執行 `python -m pytest`，在 specs/002-guided-notes-import/checklists/test-report.md 記錄指令、通過／失敗數量、AC 與測試函式的對應表
   （每條 AC 至少一個測試）（憲章原則 III、VI）。
 

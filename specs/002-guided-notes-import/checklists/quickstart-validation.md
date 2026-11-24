@@ -10,32 +10,32 @@
 | 方式 | 說明 | 狀態 |
 |------|------|------|
 | 預覽伺服器＋假 gateway | 本機 port 8001 以 `FakeGuidedNotesGateway` 啟動（不連線 Google、不讀任何金鑰），在瀏覽器實際操作老師畫面 | 已執行（2026-11-24 ~ 25，Phase 3、Phase 4） |
-| 真實服務帳戶＋真實試算表 | 依 quickstart「設定 Google 服務帳戶」設定金鑰，以真實的 Google 試算表操作 | **尚未執行**：需要開發者提供服務帳戶金鑰與一份測試用試算表，自動化流程不得使用真實憑證（憲章原則 II、III） |
+| 真實服務帳戶＋真實試算表 | 依 quickstart「設定 Google 服務帳戶」設定金鑰，以真實的 Google 試算表操作 | **已執行，全部通過**（2026-11-25，由開發者以自己的服務帳戶與測試用試算表執行並回報；自動化流程未使用真實憑證，憲章原則 II、III） |
 
-**結論**：畫面流程與伺服器邏輯已以假 gateway 驗證；**與 Google 實際連線的部分（情境 1 ~ 4、6 ~ 9、
-16 的真實環境版本，以及 SC-001 的 10 秒目標）尚待開發者以真實服務帳戶手動執行**，執行後請在下表的
-「真實 Google」欄填入結果。
+**結論**：畫面流程與伺服器邏輯已以假 gateway 驗證；與 Google 實際連線的情境（1 ~ 4、6 ~ 12、16）與
+SC-001 的 10 秒目標，開發者於 2026-11-25 以真實服務帳戶手動執行，回報**全部通過**。開發者的回報為整體
+結果，未附各情境的截圖或秒數。
 
 ## 逐項紀錄
 
 | # | 情境 | 對應 | 假 gateway 預覽 | 真實 Google | 自動化測試 |
 |---|------|------|-----------------|-------------|------------|
-| 1 | 匯入助教範本（6 題單題） | AC-001 | 通過：以 6 題單題的工作表匯入，顯示「已匯入 6 題（工作表：第二章）」 | 待執行 | `test_002_ac_001_six_singles` |
-| 2 | 改匯入 2 題組＋2 單題 | AC-002、AC-008 | 部分：以另一個工作表重新匯入後清單整份換成新內容（題組＋單題），但未使用「2 題組＋2 單題」的工作表 | 待執行 | `test_002_ac_002_groups_and_singles`、`test_002_ac_008_reimport_replaces` |
-| 3 | 表格平移 5 列 2 欄 | AC-003 | 未在畫面操作 | 待執行 | `test_002_ac_003_shifted_table_same_result`（解析器、API、位置各一） |
-| 4 | 作答欄移到題目欄左邊、插入欄與空白列 | AC-009 | 未在畫面操作 | 待執行 | `test_002_ac_009_reordered_columns_same_result`、`test_positions_with_reordered_columns` |
+| 1 | 匯入助教範本（6 題單題） | AC-001 | 通過：以 6 題單題的工作表匯入，顯示「已匯入 6 題（工作表：第二章）」 | 通過（開發者回報） | `test_002_ac_001_six_singles` |
+| 2 | 改匯入 2 題組＋2 單題 | AC-002、AC-008 | 部分：以另一個工作表重新匯入後清單整份換成新內容（題組＋單題），但未使用「2 題組＋2 單題」的工作表 | 通過（開發者回報） | `test_002_ac_002_groups_and_singles`、`test_002_ac_008_reimport_replaces` |
+| 3 | 表格平移 5 列 2 欄 | AC-003 | 未在畫面操作 | 通過（開發者回報） | `test_002_ac_003_shifted_table_same_result`（解析器、API、位置各一） |
+| 4 | 作答欄移到題目欄左邊、插入欄與空白列 | AC-009 | 未在畫面操作 | 通過（開發者回報） | `test_002_ac_009_reordered_columns_same_result`、`test_positions_with_reordered_columns` |
 | 5 | 輸入 `https://example.com` | AC-004 | 通過：「請輸入 Google 試算表網址。」並列出正確網址的樣子 | 不需要（不連線） | `test_002_ac_004_invalid_url` |
-| 6 | 未分享給服務帳戶 | AC-004 | 不適用（假 gateway） | 待執行 | `test_002_ac_004_no_permission`、`test_403_lists_service_account` |
-| 7 | 只分享「檢視者」 | AC-016 | 通過（模擬只能檢視）：提醒「之後匯出答案需要編輯權限」並列出服務帳戶 | 待執行 | `test_002_ac_016_view_only_succeeds_with_reminder_data` |
-| 8 | 「作答」改成「答案」 | AC-005、AC-011 | 未在畫面操作 | 待執行 | `test_002_ac_005_header_not_found`、`test_002_ac_011_format_error_keeps_questions` |
-| 9 | 兩題題號都是 3 | AC-027 | 未在畫面操作 | 待執行 | `test_002_ac_027_duplicate_numbers` |
-| 10 | 刪掉第 3 題 | AC-028 | 通過（模擬缺第 3 題）：提醒「學習單缺少第 3 題」 | 待執行 | `test_002_ac_028_gap_in_numbers`、`test_002_ac_028_missing_numbers_in_list` |
-| 11 | 以第二個工作表的網址匯入 | AC-029 | 通過：`#gid=987` 顯示第二個工作表 | 待執行 | `test_002_ac_029_reads_worksheet_in_url` |
-| 12 | 題組（1）與右格合併 | AC-024 | 通過：該題標示「答案會接在標籤後面寫入」 | 待執行 | `test_002_ac_024_*`（清單與位置各一） |
+| 6 | 未分享給服務帳戶 | AC-004 | 不適用（假 gateway） | 通過（開發者回報） | `test_002_ac_004_no_permission`、`test_403_lists_service_account` |
+| 7 | 只分享「檢視者」 | AC-016 | 通過（模擬只能檢視）：提醒「之後匯出答案需要編輯權限」並列出服務帳戶 | 通過（開發者回報） | `test_002_ac_016_view_only_succeeds_with_reminder_data` |
+| 8 | 「作答」改成「答案」 | AC-005、AC-011 | 未在畫面操作 | 通過（開發者回報） | `test_002_ac_005_header_not_found`、`test_002_ac_011_format_error_keeps_questions` |
+| 9 | 兩題題號都是 3 | AC-027 | 未在畫面操作 | 通過（開發者回報） | `test_002_ac_027_duplicate_numbers` |
+| 10 | 刪掉第 3 題 | AC-028 | 通過（模擬缺第 3 題）：提醒「學習單缺少第 3 題」 | 通過（開發者回報） | `test_002_ac_028_gap_in_numbers`、`test_002_ac_028_missing_numbers_in_list` |
+| 11 | 以第二個工作表的網址匯入 | AC-029 | 通過：`#gid=987` 顯示第二個工作表 | 通過（開發者回報） | `test_002_ac_029_reads_worksheet_in_url` |
+| 12 | 題組（1）與右格合併 | AC-024 | 通過：該題標示「答案會接在標籤後面寫入」 | 通過（開發者回報） | `test_002_ac_024_*`（清單與位置各一） |
 | 13 | 重新整理管理頁面 | AC-019 | 通過：清單、提醒與工作表名稱都保留 | 不需要 | `test_002_ac_019_list_survives_reload` |
 | 14 | 建立新活動 | AC-018 | 通過：顯示「尚未匯入題目」 | 不需要 | `test_002_ac_018_*`（API 與服務各一） |
 | 15 | 學生 token 呼叫 `GET /api/teacher/questions` | AC-014 | 未在畫面操作 | 不需要 | `test_002_ac_014_*`、`test_sc_005_student_is_always_rejected` |
-| 16 | 移除 `GOOGLE_SERVICE_ACCOUNT_FILE` 後匯入 | AC-017 | 不適用（假 gateway） | 待執行 | `test_002_ac_017_google_not_configured`（真實 `GoogleSheetsGateway`，未設定金鑰） |
+| 16 | 移除 `GOOGLE_SERVICE_ACCOUNT_FILE` 後匯入 | AC-017 | 不適用（假 gateway） | 通過（開發者回報） | `test_002_ac_017_google_not_configured`（真實 `GoogleSheetsGateway`，未設定金鑰） |
 
 ### 無法手動重現的驗收準則
 
