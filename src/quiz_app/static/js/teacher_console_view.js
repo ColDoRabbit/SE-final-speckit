@@ -74,10 +74,6 @@ async function loadRoster(activityId) {
 }
 
 function renderActivity(activity) {
-  if (!isCurrent(activity.activity_id)) {
-    // 新活動沒有題目（子功能 002 FR-016）
-    questionPanel.reset();
-  }
   currentActivity = activity;
   elements.activitySection.hidden = false;
   elements.joinCode.textContent = activity.join_code;
@@ -88,14 +84,15 @@ function renderActivity(activity) {
   );
   elements.createTitle.textContent = "建立新活動（目前活動將結束）";
   elements.createSection.hidden = false;
-  questionPanel.show();
+  // 換成另一個活動時，面板會重新載入該活動的題目清單（子功能 002 FR-016、FR-019）。
+  questionPanel.setActivity(activity);
   loadRoster(activity.activity_id);
 }
 
 function renderEmpty() {
   currentActivity = null;
   elements.activitySection.hidden = true;
-  questionPanel.hide();
+  questionPanel.setActivity(null);
   elements.createTitle.textContent = "建立活動";
   elements.createSection.hidden = false;
 }
@@ -125,6 +122,8 @@ function connectRealtime() {
         if (isCurrent(payload.activity_id)) {
           currentActivity = { ...currentActivity, status: payload.status, version: payload.version };
           renderStatus(payload.status);
+          // 活動開始後停用匯入、結束後隱藏面板（子功能 002 FR-002）。
+          questionPanel.setActivity(currentActivity);
         }
       },
       error: (payload) => showError(elements.error, { message: payload.message, details: [] }),

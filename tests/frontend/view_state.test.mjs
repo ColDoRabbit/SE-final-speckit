@@ -55,3 +55,87 @@ test("waitingViewReaction：同活動但版本沒有較新時忽略", () => {
 test("waitingViewReaction：所屬活動仍在準備中時忽略", () => {
   assert.equal(waitingViewReaction(state({ status: "PREPARING", version: 2 }), current), "ignore");
 });
+
+// ---------- questionPanelState（子功能 002；FR-002、FR-007、FR-011、FR-012、FR-018、FR-019） ----------
+
+import { questionPanelState } from "../../src/quiz_app/static/js/view_state.js";
+
+const EMAIL = "quiz-app@example-project.iam.gserviceaccount.com";
+
+function questionSet(overrides = {}) {
+  return {
+    activity_id: "a1",
+    source: { url: "https://docs.google.com/spreadsheets/d/x/edit", spreadsheet_title: "第三章", worksheet_title: "學習單" },
+    imported_at: "2026-11-24T08:30:00Z",
+    writable: true,
+    service_account_email: null,
+    total: 2,
+    missing_numbers: [],
+    questions: [
+      { number: 1, kind: "GROUP", blank_count: 2, uses_fallback: false },
+      { number: 2, kind: "SINGLE", blank_count: 1, uses_fallback: false },
+    ],
+    ...overrides,
+  };
+}
+
+test("questionPanelState：沒有活動時隱藏面板", () => {
+  const state = questionPanelState(null, null);
+  assert.equal(state.visible, false);
+  assert.equal(state.canImport, false);
+});
+
+test("questionPanelState：已結束的活動隱藏面板", () => {
+  assert.equal(questionPanelState({ ...activity, status: "ENDED" }, questionSet()).visible, false);
+});
+
+test("questionPanelState：準備中可匯入，尚未匯入時顯示「尚未匯入題目」（FR-019）", () => {
+  const state = questionPanelState(activity, null);
+  assert.equal(state.visible, true);
+  assert.equal(state.canImport, true);
+  assert.equal(state.emptyMessage, "尚未匯入題目");
+  assert.deepEqual(state.rows, []);
+  assert.equal(state.summary, null);
+});
+
+test("questionPanelState：進行中不可匯入但仍顯示清單（FR-002）", () => {
+  const state = questionPanelState({ ...activity, status: "IN_PROGRESS" }, questionSet());
+  assert.equal(state.visible, true);
+  assert.equal(state.canImport, false);
+  assert.equal(state.rows.length, 2);
+  assert.equal(state.emptyMessage, null);
+});
+
+test("questionPanelState：清單列出題號、題型與子填空數（FR-018）", () => {
+  const state = questionPanelState(activity, questionSet());
+  assert.deepEqual(state.rows, [
+    { number: 1, kindLabel: "題組", blankCount: 2, fallbackNote: "" },
+    { number: 2, kindLabel: "單題", blankCount: 1, fallbackNote: "" },
+  ]);
+  assert.equal(state.summary, "共 2 題（工作表：學習單）");
+  assert.deepEqual(state.reminders, []);
+});
+
+test("questionPanelState：替代位置的題目加上標示（FR-011、AC-024）", () => {
+  const qs = questionSet({
+    questions: [{ number: 1, kind: "GROUP", blank_count: 2, uses_fallback: true }],
+    total: 1,
+  });
+  assert.equal(questionPanelState(activity, qs).rows[0].fallbackNote, "答案會接在標籤後面寫入");
+});
+
+test("questionPanelState：只有檢視權限時提醒並帶出服務帳戶（FR-007、AC-016）", () => {
+  const state = questionPanelState(activity, questionSet({ writable: false, service_account_email: EMAIL }));
+  assert.equal(state.reminders.length, 1);
+  assert.match(state.reminders[0], /^之後匯出答案需要編輯權限/);
+  assert.ok(state.reminders[0].includes(EMAIL));
+});
+
+test("questionPanelState：題號不連續時提醒缺少的題號（FR-012、AC-028）", () => {
+  assert.deepEqual(questionPanelState(activity, questionSet({ missing_numbers: [3] })).reminders, [
+    "學習單缺少第 3 題，請確認題號是否正確。",
+  ]);
+  assert.deepEqual(questionPanelState(activity, questionSet({ missing_numbers: [3, 7] })).reminders, [
+    "學習單缺少第 3、7 題，請確認題號是否正確。",
+  ]);
+});

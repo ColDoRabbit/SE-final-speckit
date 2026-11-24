@@ -13,6 +13,14 @@ from quiz_app.api.schemas import ImportQuestionsRequest, QuestionSetResponse
 router = APIRouter(prefix="/api/teacher/questions", tags=["questions"])
 
 
+@router.get("", response_model=QuestionSetResponse)
+async def get_question_set(session: TeacherSession, request: Request) -> QuestionSetResponse:
+    """目前活動的題目清單；尚未匯入或沒有活動時為 null（FR-018、FR-019；AC-018、AC-019）。"""
+    question_set = get_container(request).question_import_service.get_question_set(session)
+    payload = question_set.to_summary_payload() if question_set is not None else None
+    return QuestionSetResponse.model_validate({"question_set": payload})
+
+
 @router.post("/import", response_model=QuestionSetResponse)
 async def import_questions(
     body: ImportQuestionsRequest, session: TeacherSession, request: Request

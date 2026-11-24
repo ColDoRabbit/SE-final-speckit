@@ -53,8 +53,21 @@
             只有活動「準備中」時可以匯入；重新匯入會取代目前的題目。試算表需先分享給系統的服務帳戶。
           </p>
         </form>
-        <div id="question-summary" class="question-summary"></div>
         <div id="import-error" class="error" role="alert" hidden></div>
+        <p id="question-summary" class="question-summary" hidden></p>
+        <ul id="question-reminders" class="reminders" hidden></ul>
+        <p id="question-empty" class="hint" hidden></p>
+        <table id="question-table" class="roster" hidden>
+          <thead>
+            <tr>
+              <th scope="col">題號</th>
+              <th scope="col">題型</th>
+              <th scope="col">子填空數</th>
+              <th scope="col">備註</th>
+            </tr>
+          </thead>
+          <tbody id="question-rows"></tbody>
+        </table>
       </section>
 
       <section id="create-section" hidden>

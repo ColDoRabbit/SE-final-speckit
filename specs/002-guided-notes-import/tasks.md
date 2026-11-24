@@ -306,16 +306,17 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T031 [P] [US2] 撰寫 US2 整合測試，檔案：tests/integration/test_002_us2_question_list.py（FR-001、FR-003、FR-018、FR-019；AC-014、AC-018、AC-019、AC-024、AC-028）：
+- [X] T031 [P] [US2] 撰寫 US2 整合測試，檔案：tests/integration/test_002_us2_question_list.py（FR-001、FR-003、FR-018、FR-019；AC-014、AC-018、AC-019、AC-024、AC-028）：
   - AC-014：學生 token GET → 403 且回應中沒有 `question_set`、題號或工作表名稱；沒有 token → 401。
   - AC-019：匯入 4 題後連續兩次 GET，內容與匯入回應相同。
   - 尚未匯入、沒有活動 → `{"question_set": null}`；活動改為 IN_PROGRESS 後仍可 GET。
   - 清單中使用替代位置的題目 `uses_fallback` 為 `true`（AC-024 的清單標示）；題號不連續時 `missing_numbers` 有值（AC-028）。
   - 回應不含任何填空位置與題目敘述（FR-018）。
   - FR-003：學生建立 WebSocket 連線後老師匯入，學生在 1 秒內收不到任何訊息，且學生端所有回應不含題目資訊。
-- [ ] T032 [P] [US2] 補充契約測試，檔案：tests/contract/test_002_question_contract.py（contracts）：GET 的兩種回應（`QuestionSetView`、`null`）
+  - **實作補充**：沿用 001 的做法，老師匯入後學生送出未知訊息，確認下一則收到的就是 `UNKNOWN_MESSAGE` 回覆（中間沒有推播），不以等待逾時判斷。
+- [X] T032 [P] [US2] 補充契約測試，檔案：tests/contract/test_002_question_contract.py（contracts）：GET 的兩種回應（`QuestionSetView`、`null`）
   欄位與型別；`service_account_email` 在 `writable` 為 `true` 時為 `null`。
-- [ ] T033 [P] [US2] 撰寫 `questionPanelState` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-002、FR-007、FR-011、FR-012、FR-018、FR-019；research R-19）：
+- [X] T033 [P] [US2] 撰寫 `questionPanelState` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-002、FR-007、FR-011、FR-012、FR-018、FR-019；research R-19）：
   - 沒有活動 → 隱藏面板；PREPARING → 可匯入；IN_PROGRESS → 不可匯入但顯示清單。
   - `question_set` 為 `null` → 顯示「尚未匯入題目」。
   - `writable: false` → 提醒「之後匯出答案需要編輯權限」並帶出 `service_account_email`。
@@ -325,15 +326,16 @@ python -m pytest
 
 ### 實作
 
-- [ ] T034 [US2] 實作 `get_question_set`，檔案：src/quiz_app/services/question_import_service.py（FR-019）：檢查老師角色；取目前活動（PREPARING 或
+- [X] T034 [US2] 實作 `get_question_set`，檔案：src/quiz_app/services/question_import_service.py（FR-019）：檢查老師角色；取目前活動（PREPARING 或
   IN_PROGRESS），沒有時回 `None`；回傳 `QuestionRepository.find_by_activity(activity_id)`。
-- [ ] T035 [US2] 實作 GET 端點，檔案：src/quiz_app/api/question_controller.py（FR-001、FR-018、FR-019）：`GET /api/teacher/questions` 以 `teacher_session` 檢查角色，
+- [X] T035 [US2] 實作 GET 端點，檔案：src/quiz_app/api/question_controller.py（FR-001、FR-018、FR-019）：`GET /api/teacher/questions` 以 `teacher_session` 檢查角色，
   回傳 `{"question_set": payload 或 None}`。
-- [ ] T036 [P] [US2] 實作 `questionPanelState(activity, questionSet)`，檔案：src/quiz_app/static/js/view_state.js（R-19）：回傳
+- [X] T036 [P] [US2] 實作 `questionPanelState(activity, questionSet)`，檔案：src/quiz_app/static/js/view_state.js（R-19）：回傳
   `{ visible, canImport, emptyMessage, reminders: string[], rows: [{ number, kindLabel, blankCount, fallbackNote }] }`，不碰 DOM。
-- [ ] T037 [US2] 題目清單呈現，檔案：src/quiz_app/static/js/question_import_panel.js、src/quiz_app/static/teacher.html、src/quiz_app/static/css/app.css（FR-018；AC-001、AC-002、AC-016、AC-024、AC-028）：
+  - **實作補充**：另回傳 `summary`（「共 N 題（工作表：X）」）；已結束的活動也隱藏面板。
+- [X] T037 [US2] 題目清單呈現，檔案：src/quiz_app/static/js/question_import_panel.js、src/quiz_app/static/teacher.html、src/quiz_app/static/css/app.css（FR-018；AC-001、AC-002、AC-016、AC-024、AC-028）：
   依 `questionPanelState` 顯示清單表格（題號、題型、子填空數、替代位置標示）、總題數、工作表名稱與提醒；匯入成功後以回應更新。
-- [ ] T038 [US2] 老師畫面載入與重新整理，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-019；AC-018、AC-019）：頁面載入與建立新活動後呼叫
+- [X] T038 [US2] 老師畫面載入與重新整理，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-019；AC-018、AC-019）：頁面載入與建立新活動後呼叫
   `GET /api/teacher/questions`；活動狀態改變（`activity.state_changed`）時重新計算 `questionPanelState`。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果；手動執行 quickstart 情境 13 ~ 15。

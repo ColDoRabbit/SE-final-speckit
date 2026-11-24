@@ -117,3 +117,54 @@ def test_gateway_errors_use_error_format(
     response = import_questions(teacher_token)
     assert response.status_code == status
     _assert_error_format(response, code.value)
+
+
+# ---------- GET /api/teacher/questions（US-02） ----------
+
+
+def test_get_list_null_when_not_imported(
+    seed_activity: Callable[..., Any],
+    teacher_token: str,
+    client: TestClient,
+    auth_header: Callable[[str], dict[str, str]],
+) -> None:
+    seed_activity(["第一組", "第二組"])
+    response = client.get("/api/teacher/questions", headers=auth_header(teacher_token))
+    assert response.status_code == 200
+    assert response.json() == {"question_set": None}
+
+
+@pytest.mark.parametrize("writable", [True, False])
+def test_get_list_matches_question_set_view(
+    seed_activity: Callable[..., Any],
+    teacher_token: str,
+    import_questions: Any,
+    fake_gateway: Any,
+    client: TestClient,
+    auth_header: Callable[[str], dict[str, str]],
+    writable: bool,
+) -> None:
+    seed_activity(["第一組", "第二組"])
+    fake_gateway.writable = writable
+    import_questions(teacher_token)
+    response = client.get("/api/teacher/questions", headers=auth_header(teacher_token))
+    assert response.status_code == 200
+    question_set = response.json()["question_set"]
+    assert set(question_set) == QUESTION_SET_KEYS
+    assert question_set["writable"] is writable
+    if writable:
+        assert question_set["service_account_email"] is None
+    else:
+        assert isinstance(question_set["service_account_email"], str)
+
+
+def test_get_list_forbidden_for_student(
+    seed_activity: Callable[..., Any],
+    student_token: str,
+    client: TestClient,
+    auth_header: Callable[[str], dict[str, str]],
+) -> None:
+    seed_activity(["第一組", "第二組"])
+    response = client.get("/api/teacher/questions", headers=auth_header(student_token))
+    assert response.status_code == 403
+    _assert_error_format(response, "FORBIDDEN")

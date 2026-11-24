@@ -60,6 +60,14 @@ class QuestionImportService:
         self._questions.save(question_set)
         return question_set
 
+    def get_question_set(self, session: Session) -> QuestionSet | None:
+        """目前活動（準備中或進行中）的題目清單；沒有活動或尚未匯入時回傳 None（FR-019）。"""
+        self._require_teacher(session)
+        activity = self._activities.find_current_activity()
+        if activity is None:
+            return None
+        return self._questions.find_by_activity(activity.activity_id)
+
     def _require_preparing_activity(self) -> Activity:
         """目前活動必須存在且為「準備中」（FR-002）。"""
         activity = self._activities.find_current_activity()

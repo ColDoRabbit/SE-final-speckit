@@ -176,3 +176,42 @@ def test_002_ac_016_view_only_records_service_account() -> None:
     question_set = fixture.run()
     assert question_set.writable is False
     assert question_set.service_account_email == DEFAULT_EMAIL
+
+
+# ---------- get_question_set（US-02；FR-019） ----------
+
+
+def test_get_question_set_without_activity_is_none() -> None:
+    assert _Fixture().service.get_question_set(TEACHER) is None
+
+
+def test_get_question_set_returns_current_activity_set() -> None:
+    fixture = _Fixture()
+    fixture.seed()
+    imported = fixture.run()
+    assert fixture.service.get_question_set(TEACHER) is imported
+
+
+def test_get_question_set_in_progress_activity() -> None:
+    fixture = _Fixture()
+    activity = fixture.seed()
+    imported = fixture.run()
+    activity.status = ActivityStatus.IN_PROGRESS
+    assert fixture.service.get_question_set(TEACHER) is imported
+
+
+def test_get_question_set_for_new_activity_is_none() -> None:
+    fixture = _Fixture()
+    activity = fixture.seed()
+    fixture.run()
+    activity.end()
+    fixture.seed()
+    assert fixture.service.get_question_set(TEACHER) is None
+
+
+def test_get_question_set_rejects_student() -> None:
+    fixture = _Fixture()
+    student = Session(token="s", role=Role.STUDENT, created_at=NOW)
+    with pytest.raises(DomainError) as caught:
+        fixture.service.get_question_set(student)
+    assert caught.value.code is ErrorCode.FORBIDDEN
