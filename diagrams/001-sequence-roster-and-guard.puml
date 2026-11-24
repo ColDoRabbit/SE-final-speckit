@@ -1,0 +1,73 @@
+@startuml 001-sequence-roster-and-guard
+' 子功能 001 — 時序圖：老師查看組別人數、學生被拒絕存取管理功能
+' 對應：US-03、US-02；FR-003、FR-010 ~ FR-014、FR-019；AC-003、AC-004、AC-011 ~ AC-014、AC-018、AC-022、AC-023、AC-026
+' 技術對應（plan.md）：初始資料走 HTTP，之後以 WebSocket 推播 roster.updated
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：老師查看組別人數與伺服器端存取控制（US-03、US-02）
+
+actor "老師" as Teacher
+actor "學生" as Student
+participant "TeacherConsoleView" as TeacherConsoleView
+participant "RealtimeClient" as RealtimeClient
+participant "ActivityController" as ActivityController
+participant "RoleGuard" as RoleGuard
+participant "SessionStore" as SessionStore
+participant "ActivityService" as ActivityService
+participant "MembershipService" as MembershipService
+participant "ParticipantRegistry" as ParticipantRegistry
+participant "PresenceSweeper" as PresenceSweeper
+participant "RealtimeGateway" as RealtimeGateway
+participant "ConnectionHub" as ConnectionHub
+
+== 老師查看組別列表（FR-010、FR-011） ==
+Teacher -> TeacherConsoleView : 管理頁面直接顯示目前活動（FR-003）
+TeacherConsoleView -> ActivityController : GET /api/teacher/activities/{activity_id}/roster（Bearer token）
+ActivityController -> RoleGuard : require_teacher(token)
+RoleGuard -> SessionStore : get(token)
+SessionStore --> RoleGuard : Session(role=TEACHER)
+RoleGuard --> ActivityController : Session
+ActivityController -> ActivityService : get_roster(session, activity_id)
+ActivityService -> MembershipService : list_online_members(activity_id)
+MembershipService -> ParticipantRegistry : list_by_activity(activity_id)
+note right of MembershipService
+  只計入 last_seen 在 30 秒內
+  且 left_at 為空的參與者（FR-012）
+end note
+MembershipService --> ActivityService : 各組在線成員
+ActivityService --> ActivityController : list[GroupRosterEntry]（含 0 人組別，AC-013）
+ActivityController --> TeacherConsoleView : 200 {groups}
+TeacherConsoleView --> Teacher : 顯示各組人數與暱稱（AC-003、AC-012、AC-018、AC-022）
+
+== 即時更新（FR-012、SC-004） ==
+TeacherConsoleView -> RealtimeClient : connect()
+RealtimeClient -> RealtimeGateway : WebSocket /ws，{type: "auth", payload: {token}}
+RealtimeGateway -> ConnectionHub : register(session, websocket)
+alt 學生加入、換組或按下離開（AC-014，5 秒內）
+  MembershipService -> ConnectionHub : publish(roster.updated, Audience(activity, TEACHER))
+else 學生關閉分頁逾 30 秒（AC-026，35 秒內）
+  loop 每 1 秒
+    PresenceSweeper -> MembershipService : expire_stale()
+  end
+  MembershipService -> ConnectionHub : publish(roster.updated, Audience(activity, TEACHER))
+end
+ConnectionHub -> RealtimeClient : {type: "roster.updated", payload: {activity_id, groups}}
+RealtimeClient -> TeacherConsoleView : 更新列表
+TeacherConsoleView --> Teacher : 顯示最新人數
+
+== 學生嘗試存取老師管理功能（FR-013、FR-014） ==
+Student -> ActivityController : 開啟 /teacher 後頁面呼叫 API，或直接送出管理請求（AC-004、AC-011）
+ActivityController -> RoleGuard : require_teacher(token)
+RoleGuard -> SessionStore : get(token)
+note right of SessionStore
+  以該分頁自己的 token 判定，即使同瀏覽器
+  另有老師分頁也不會取得老師權限（FR-019、AC-023）
+end note
+SessionStore --> RoleGuard : Session(role=STUDENT)（或 None）
+RoleGuard --> ActivityController : DomainError(FORBIDDEN)
+ActivityController --> Student : 403「權限不足」（不含任何管理資料）
+note right of Student
+  /teacher 頁面只是不含資料的外殼；
+  收到 403 時顯示「權限不足」（FR-013）
+end note
+
+@enduml

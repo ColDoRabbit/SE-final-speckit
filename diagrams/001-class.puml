@@ -1,0 +1,300 @@
+@startuml 001-class
+' 子功能 001：使用者角色與組別 — 類別圖
+' 對應需求：FR-001 ~ FR-017、FR-019、FR-021、FR-022（FR-018、FR-020 已移除）
+' 技術對應（plan.md）：Python 3.11+ / FastAPI；名稱與程式碼一致（snake_case），型別為 Python 型別標註
+' 版面引擎使用 ELK：smetana 會讓圖片寬度超過 PlantUML 預設上限 4096 px 而被裁切
+!pragma layout elk
+skinparam defaultFontName "Microsoft JhengHei"
+title 子功能 001：使用者角色與組別 — 類別圖
+
+package "domain" {
+  enum Role {
+    TEACHER
+    STUDENT
+  }
+
+  enum ActivityStatus {
+    PREPARING
+    IN_PROGRESS
+    ENDED
+  }
+
+  class Session {
+    + token: str
+    + role: Role
+    + created_at: datetime
+  }
+  note right of Session
+    每個瀏覽器分頁各自持有一個 token（sessionStorage），
+    同瀏覽器的分頁不共用身分（FR-019）
+  end note
+
+  class Activity {
+    + activity_id: str
+    + join_code: str
+    + status: ActivityStatus
+    + version: int
+    + created_at: datetime
+    + groups: list[Group]
+    + find_group_by_name(name: str): Group | None
+    + is_joinable(): bool
+    + is_group_locked(): bool
+    + end(): None
+    + to_state_payload(): dict[str, object]
+  }
+  note right of Activity
+    is_joinable：PREPARING / IN_PROGRESS 為 True（FR-015）
+    is_group_locked：IN_PROGRESS 時為 True（FR-017）
+    end：狀態改為 ENDED 並遞增 version（FR-003）
+    to_state_payload：activity.state_changed 事件內容，
+    後續子功能擴充欄位沿用（research R-03）
+  end note
+
+  class Group {
+    + group_id: str
+    + name: str
+  }
+
+  class Participant {
+    + session_token: str
+    + nickname: str
+    + activity_id: str
+    + group_id: str
+    + joined_at: datetime
+    + last_seen: float
+    + left_at: datetime | None
+    + is_online(now_monotonic: float, timeout_seconds: float): bool
+  }
+
+  class GroupRosterEntry {
+    + group_id: str
+    + name: str
+    + online_count: int
+    + member_nicknames: list[str]
+    + to_payload(): dict[str, object]
+    + {static} from_activity(activity: Activity, online_participants: list[Participant]): list[GroupRosterEntry]
+  }
+  note bottom of GroupRosterEntry
+    from_activity：依組別建立順序列出（含 0 人組），
+    暱稱依 joined_at 排序、允許重複（FR-010、AC-013、AC-028）
+  end note
+
+  enum ErrorCode {
+    UNAUTHENTICATED
+    FORBIDDEN
+    WRONG_PASSCODE
+    PASSCODE_NOT_CONFIGURED
+    INVALID_REQUEST
+    INVALID_GROUPS
+    CONFIRM_END_REQUIRED
+    INVALID_JOIN_CODE
+    ACTIVITY_NOT_FOUND
+    ACTIVITY_ENDED
+    GROUP_REQUIRED
+    GROUP_NOT_FOUND
+    INVALID_NICKNAME
+    GROUP_LOCKED
+    INTERNAL_ERROR
+    UNKNOWN_MESSAGE
+  }
+
+  class ValidationError {
+    + field: str
+    + message: str
+  }
+
+  class DomainError {
+    + code: ErrorCode
+    + message: str
+    + http_status: int
+    + details: list[ValidationError]
+    + {static} of(code: ErrorCode, details: list[ValidationError] | None = None): DomainError
+  }
+  note bottom of DomainError
+    of：依 code 查表取得 http_status 與固定的繁體中文 message
+    （contracts 錯誤碼表），個別欄位說明放在 details
+  end note
+}
+
+package "services" {
+  class InputValidator {
+    + {static} MIN_GROUPS: int = 2
+    + {static} MAX_GROUPS: int = 20
+    + {static} MAX_NAME_LENGTH: int = 20
+    + validate_group_names(names: list[str]): list[ValidationError]
+    + validate_join_code(code: str): list[ValidationError]
+    + validate_nickname(nickname: str): list[ValidationError]
+    + normalize_name(name: str): str
+  }
+
+  class AuthService {
+    + enter_as_teacher(passcode: str): Session
+    + enter_as_student(): Session
+  }
+
+  class RoleGuard {
+    + require_session(token: str | None): Session
+    + require_teacher(token: str | None): Session
+  }
+
+  class ActivityService {
+    + create_activity(session: Session, group_names: list[str], confirm_end_current: bool): Activity
+    + get_current_activity(session: Session): Activity | None
+    + get_roster(session: Session, activity_id: str): list[GroupRosterEntry]
+    - generate_unique_join_code(): str
+  }
+
+  class MembershipService {
+    + {static} PRESENCE_TIMEOUT_SECONDS: float = 30
+    + get_joinable_activity(join_code: str): Activity
+    + get_participant(session: Session): Participant | None
+    + join_group(session: Session, join_code: str, group_name: str, nickname: str): Participant
+    + heartbeat(session: Session): ActivityStatus | None
+    + leave(session: Session): None
+    + list_online_members(activity_id: str): dict[str, list[Participant]]
+    + expire_stale(): set[str]
+  }
+}
+
+package "repositories（僅記憶體）" {
+  class SessionStore {
+    + create(role: Role): Session
+    + get(token: str): Session | None
+  }
+
+  class ParticipantRegistry {
+    + find_by_session(token: str): Participant | None
+    + save(participant: Participant): None
+    + list_by_activity(activity_id: str): list[Participant]
+  }
+
+  class ActivityRepository {
+    + save_activity(activity: Activity): None
+    + find_activity_by_join_code(code: str): Activity | None
+    + find_activity_by_id(activity_id: str): Activity | None
+    + find_current_activity(): Activity | None
+    + used_join_codes(): set[str]
+  }
+  note bottom of ActivityRepository
+    所有資料僅存在記憶體，
+    伺服器重新啟動後清空
+  end note
+}
+
+package "realtime" {
+  enum EventType {
+    ROSTER_UPDATED = "roster.updated"
+    ACTIVITY_STATE_CHANGED = "activity.state_changed"
+    ERROR = "error"
+  }
+
+  class ServerEvent {
+    + type: EventType
+    + payload: dict[str, object]
+    + to_message(): dict[str, object]
+  }
+
+  class Audience {
+    + activity_id: str | None
+    + role: Role | None
+    + group_id: str | None
+    + session_token: str | None
+  }
+
+  interface EventPublisher {
+    + publish(event: ServerEvent, audience: Audience): None
+  }
+
+  class ConnectionHub {
+    + register(session: Session, websocket: WebSocket): None
+    + unregister(session: Session, websocket: WebSocket): None
+    + publish(event: ServerEvent, audience: Audience): None
+  }
+
+  class MessageRouter {
+    + register(message_type: str, handler: MessageHandler): None
+    + dispatch(session: Session, message: dict[str, object]): None
+  }
+  note bottom of MessageRouter
+    本子功能只註冊 "heartbeat"；
+    後續子功能以 register 加入新訊息（如 buzz.submit）
+  end note
+
+  class RealtimeGateway {
+    + auth_timeout_seconds: float = 5
+    + add_snapshot_provider(provider: SnapshotProvider): None
+    + handle(websocket: WebSocket): None
+  }
+  note bottom of RealtimeGateway
+    /ws 端點：auth 驗證（逾時或無效 token 以 4401 關閉）、
+    註冊連線、送出初始快照、把訊息交給 MessageRouter
+  end note
+
+  class PresenceSweeper {
+    + {static} INTERVAL_SECONDS: float = 1
+    + run(): None
+    + sweep_once(): None
+  }
+}
+
+package "infra" {
+  interface Clock {
+    + now(): datetime
+    + monotonic(): float
+  }
+
+  class SystemClock {
+    + now(): datetime
+    + monotonic(): float
+  }
+
+  class Settings {
+    + teacher_passcode: str | None
+    + app_host: str = "127.0.0.1"
+    + app_port: int = 8000
+    + {static} validate_app_host(value: str): str
+  }
+  note bottom of Settings
+    validate_app_host：只接受 127.0.0.1、localhost、::1（research R-06）
+  end note
+}
+
+Session --> Role
+Activity --> ActivityStatus
+Activity "1" *-- "2..20" Group : 包含
+Group "1" o-- "0..*" Participant : 在線成員
+Participant --> Session : 對應 token
+DomainError o-- ValidationError
+DomainError --> ErrorCode
+GroupRosterEntry ..> Activity : 由活動與在線成員產生
+Clock <|.. SystemClock
+RealtimeGateway --> SessionStore : 驗證 token
+RealtimeGateway --> ConnectionHub : 註冊連線
+RealtimeGateway --> MessageRouter : 分派訊息
+
+AuthService --> SessionStore
+AuthService --> Settings : 讀取通行碼
+RoleGuard --> SessionStore
+ActivityService --> InputValidator
+ActivityService --> ActivityRepository
+ActivityService --> MembershipService : 取得在線成員
+ActivityService --> EventPublisher : activity.state_changed
+ActivityService ..> GroupRosterEntry : get_roster
+MembershipService ..> GroupRosterEntry : roster.updated payload
+MembershipService --> InputValidator
+MembershipService --> ActivityRepository
+MembershipService --> ParticipantRegistry
+MembershipService --> EventPublisher : roster.updated
+MembershipService --> Clock
+ActivityService --> Clock
+InputValidator ..> ValidationError : 產生
+ServerEvent --> EventType
+EventPublisher <|.. ConnectionHub
+ConnectionHub --> ParticipantRegistry : 解析 Audience
+ConnectionHub ..> ServerEvent
+ConnectionHub ..> Audience
+MessageRouter --> MembershipService : heartbeat
+MessageRouter --> EventPublisher : 回覆 error
+SessionStore --> Clock : created_at
+PresenceSweeper --> MembershipService : expire_stale
+@enduml

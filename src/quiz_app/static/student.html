@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>學生加入｜課堂搶答系統</title>
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body>
+    <main>
+      <h1>學生加入</h1>
+
+      <p id="loading">載入中…</p>
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <!-- StudentJoinView -->
+      <section id="join-section" hidden>
+        <form id="code-form" method="post" action="#">
+          <label>
+            活動代碼（6 位數字，請向老師詢問）
+            <input id="join-code" name="join_code" inputmode="numeric" autocomplete="off" maxlength="6" />
+          </label>
+          <button type="submit" class="secondary">查詢組別</button>
+        </form>
+
+        <form id="join-form" method="post" action="#" hidden>
+          <p>活動代碼：<strong id="selected-code"></strong></p>
+          <label>
+            選擇組別
+            <select id="group-select" name="group_select">
+              <option value="">請選擇組別</option>
+            </select>
+          </label>
+          <label>
+            或自行輸入組別名稱（選填，填寫時以此為準）
+            <input id="group-custom" name="group_custom" autocomplete="off" maxlength="40" />
+          </label>
+          <label>
+            暱稱（1～20 字）
+            <input id="nickname" name="nickname" autocomplete="nickname" maxlength="40" />
+          </label>
+          <button type="submit">加入</button>
+        </form>
+      </section>
+
+      <!-- GroupWaitingView -->
+      <section id="waiting-section" hidden>
+        <h2>等待老師開始</h2>
+        <p>活動代碼：<strong id="waiting-code"></strong></p>
+        <p>組別：<strong id="waiting-group"></strong></p>
+        <p>暱稱：<strong id="waiting-nickname"></strong></p>
+        <button type="button" id="leave-button" class="secondary">離開活動</button>
+      </section>
+
+      <div id="error" class="error" role="alert" hidden></div>
+    </main>
+    <script type="module" src="/static/js/student_join_view.js"></script>
+  </body>
+</html>

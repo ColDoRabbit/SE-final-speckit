@@ -1,0 +1,30 @@
+"""本機設定（FR-002；憲章原則 II；research R-06）。
+
+機敏資料（老師通行碼）只從環境變數或 `.env` 讀取，且不會出現在 repr 或 log 中。
+"""
+
+from __future__ import annotations
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ALLOWED_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+class Settings(BaseSettings):
+    """伺服器設定。"""
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    teacher_passcode: str | None = Field(default=None, repr=False)
+    app_host: str = "127.0.0.1"
+    app_port: int = 8000
+
+    @field_validator("app_host")
+    @classmethod
+    def validate_app_host(cls, value: str) -> str:
+        """只允許本機位址，確保系統不對外公開。"""
+        if value not in ALLOWED_HOSTS:
+            allowed = "、".join(sorted(ALLOWED_HOSTS))
+            raise ValueError(f"APP_HOST 只能設定為本機位址（{allowed}），目前為「{value}」。")
+        return value

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>課堂搶答系統</title>
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body>
+    <main>
+      <h1>課堂搶答系統</h1>
+      <p>請選擇你的角色。每個瀏覽器分頁都是獨立的身分。</p>
+
+      <section id="role-choice" class="role-choice">
+        <button type="button" id="choose-teacher">我是老師</button>
+        <button type="button" id="choose-student" class="secondary">我是學生</button>
+      </section>
+
+      <form id="teacher-form" method="post" action="#" hidden>
+        <label>
+          老師通行碼
+          <input type="password" id="passcode" name="passcode" autocomplete="current-password" />
+        </label>
+        <button type="submit">進入管理頁面</button>
+      </form>
+
+      <div id="error" class="error" role="alert" hidden></div>
+    </main>
+    <script type="module" src="/static/js/role_entry_view.js"></script>
+  </body>
+</html>

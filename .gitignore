@@ -1,2 +1,22 @@
 plantuml.jar
 .env
+.venv
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / 編輯器
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/

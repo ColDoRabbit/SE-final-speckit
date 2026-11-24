@@ -1,0 +1,84 @@
+// 組別等待畫面（GroupWaitingView；FR-009、FR-012、FR-021、FR-022；AC-014、AC-030）。
+// 以 WebSocket 每 10 秒送 heartbeat；活動結束或按下「離開活動」時回到加入畫面。
+
+import { request, showError } from "./api_client.js";
+import { createRealtimeClient } from "./realtime_client.js";
+import { clearToken, getToken } from "./tab_identity.js";
+import { waitingViewReaction } from "./view_state.js";
+
+const ENDED_MESSAGE = "活動已結束。請向老師取得新的活動代碼後重新加入。";
+const DISCONNECTED_MESSAGE = "與伺服器的連線中斷，請重新整理頁面。";
+
+const elements = {
+  section: document.getElementById("waiting-section"),
+  code: document.getElementById("waiting-code"),
+  group: document.getElementById("waiting-group"),
+  nickname: document.getElementById("waiting-nickname"),
+  leaveButton: document.getElementById("leave-button"),
+  error: document.getElementById("error"),
+};
+
+function websocketUrl() {
+  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+  return `${scheme}://${window.location.host}/ws`;
+}
+
+/**
+ * 顯示等待畫面並連線。membership 為 { activity, group, nickname }（/api/join 或 /api/sessions/me 的內容）。
+ * onReturn(message) 在需要回到加入畫面時呼叫；message 為要顯示的提示（可為 null）。
+ */
+export function showWaiting(membership, onReturn) {
+  const current = {
+    activity_id: membership.activity.activity_id,
+    version: membership.activity.version,
+  };
+  elements.code.textContent = membership.activity.join_code;
+  elements.group.textContent = membership.group.name;
+  elements.nickname.textContent = membership.nickname;
+  elements.section.hidden = false;
+  showError(elements.error, null);
+
+  let finished = false;
+  const client = createRealtimeClient({
+    url: websocketUrl(),
+    token: getToken(),
+    heartbeat: true,
+    handlers: {
+      "activity.state_changed": (payload) => {
+        if (waitingViewReaction(payload, current) === "show_ended_and_return") {
+          finish(ENDED_MESSAGE);
+        }
+      },
+      error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
+    },
+    onAuthFailed: () => {
+      clearToken();
+      window.location.assign("/");
+    },
+    onDisconnected: () => showError(elements.error, { message: DISCONNECTED_MESSAGE, details: [] }),
+  });
+
+  function finish(message) {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    client.close();
+    elements.leaveButton.removeEventListener("click", leave);
+    elements.section.hidden = true;
+    onReturn(message);
+  }
+
+  async function leave() {
+    elements.leaveButton.disabled = true;
+    const result = await request("POST", "/api/leave");
+    elements.leaveButton.disabled = false;
+    if (!result.ok) {
+      showError(elements.error, result.error);
+      return;
+    }
+    finish(null);
+  }
+
+  elements.leaveButton.addEventListener("click", leave);
+}

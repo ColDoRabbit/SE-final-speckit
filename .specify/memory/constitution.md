@@ -1,31 +1,23 @@
 <!--
 Sync Impact Report
 ==================
-- 版本變更：(未設定，模板佔位) → 1.0.0
-- 變更類型：初次制定（MAJOR 起始版本 1.0.0）
-- 修改的原則：無（模板佔位符全部替換為具體原則）
-- 新增原則：
-  - I. 品質與錯誤處理
-  - II. 機敏資料保護
-  - III. 測試標準與 Phase 關卡（不可協商）
-  - IV. 伺服器為唯一權威
-  - V. 資料格式不得硬編碼位置
-  - VI. 可追溯性
-  - VII. 程式碼與文件風格
-  - VIII. PlantUML 設計優先（Design-First with PlantUML）
-- 新增章節：
-  - 執行環境與限制
-  - 開發流程與品質關卡
-  - 治理
+- 版本變更：1.0.0 → 1.0.1
+- 變更類型：PATCH。只細化原則 VIII 既有「產物生成」規則的執行方式，不新增或移除原則；
+  4096 px 上限是讓「所有 .puml 完整轉為 PNG」得以成立的補充說明（被裁切的 PNG 本就不完整）。
+- 修改的原則：
+  - VIII. PlantUML 設計優先（名稱不變）
+    - CLI 指令加入 `-charset UTF-8`
+    - 未安裝 Graphviz 時允許 `!pragma layout smetana` 或 `!pragma layout elk`
+    - PNG 寬高不得超過 4096 px，超過需調整版面
+- 新增章節：無
 - 移除章節：無
 - 延後處理 / 後續待辦：
-  - 專案正式名稱尚未定案，暫用「NCU 軟體工程期末專題」；定案後以 PATCH 版本更新。
-  - repo 根目錄目前尚無 .gitignore 與 .env.example，需於第一個功能的實作階段建立。
-  - plantuml.jar 的取得方式與存放路徑尚未決定，需於 plan 階段記錄（且需本機安裝 Java）。
+  - 專案正式名稱尚未定案，暫用「NCU 軟體工程期末專題」；定案後以 PATCH 版本更新（沿用 1.0.0 待辦）。
+- 受影響的既有產出（不屬本指令範圍，另行同步）：
+  - specs/001-user-roles-groups/plan.md 的 Complexity Tracking 兩列（-charset、ELK）已不再是例外，應移除
+  - specs/001-user-roles-groups/quickstart.md、tasks.md 的圖表指令已使用 -charset UTF-8，與本版一致
 - 相依模板（本指令不修改，於執行期讀取本憲章）：
-  - .specify/templates/plan-template.md — Constitution Check 需對照原則 I–VIII
-  - .specify/templates/spec-template.md — 需求與驗收準則編號（原則 VI）、圖表（原則 VIII）
-  - .specify/templates/tasks-template.md — 任務需標註需求編號（原則 VI）、測試任務（原則 III）
+  - .specify/templates/plan-template.md、spec-template.md、tasks-template.md：無需調整
 -->
 
 # NCU 軟體工程期末專題 Constitution
@@ -128,9 +120,14 @@ Sync Impact Report
   - 類別圖（Class diagram）
   - 時序圖（Sequence diagram）
 - **產物生成**：`.puml` 檔案建立或修改後，MUST 執行
-  `java -jar plantuml.jar "./diagrams/*.puml"` 將所有 `.puml` 轉為 PNG，
+  `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 將所有 `.puml` 轉為 PNG，
   輸出的 PNG MUST 存放於同一目錄（`./diagrams/`）。轉換失敗時 MUST 依原則 I
   回報錯誤，不得略過。
+  - 必須指定 `-charset UTF-8`：`.puml` 含繁體中文，Windows 預設編碼會產生亂碼。
+  - 本機未安裝 Graphviz 時，圖表 MAY 使用 `!pragma layout smetana` 或
+    `!pragma layout elk` 作為版面引擎（兩者皆內建於 `plantuml.jar`）。
+  - 產生的 PNG 寬與高 MUST NOT 超過 PlantUML 預設上限 4096 px；超過時圖片會被裁切，
+    視同轉換不完整，MUST 調整版面（例如改用 ELK）直到完整輸出。
 - **規劃階段（speckit.plan）**：MUST 以上述圖表作為主要藍圖，plan 中的架構、
   模組與組件劃分 MUST 對應到圖表中的元素；若規劃需偏離圖表，MUST 先更新圖表並
   重新產生 PNG。
@@ -181,4 +178,4 @@ Sync Impact Report
   需確認測試關卡（原則 III）、機敏資料（原則 II）與圖表一致性（原則 VIII）皆已符合。
   任何例外 MUST 於 plan 的複雜度追蹤段落中記錄理由。
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-23
+**Version**: 1.0.1 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-24
