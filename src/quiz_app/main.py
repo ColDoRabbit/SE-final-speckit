@@ -5,12 +5,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -215,5 +215,17 @@ def create_app(
 
         app.add_api_route(path, page, methods=["GET"], include_in_schema=False, response_model=None)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.middleware("http")
+    async def revalidate_frontend(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """前端檔案每次都先向伺服器確認版本（沒變時回 304），避免更新後沿用舊版 JS（002 R-21）。"""
+        response = await call_next(request)
+        path = request.url.path
+        if path.startswith("/static/") or path in _PAGES:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     app.add_api_websocket_route("/ws", container.gateway.handle)
     return app

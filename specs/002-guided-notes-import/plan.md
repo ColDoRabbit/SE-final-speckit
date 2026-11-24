@@ -49,7 +49,7 @@
 **Project Type**: Web 應用（沿用 001 的單一 Python 套件）
 
 **Performance Goals**: 50 題以內的學習單從按下匯入到顯示清單 ≤ 10 秒（SC-001）：每次匯入 3 個 Google
-請求，每個請求逾時 10 秒；解析 50 題 < 50 毫秒（以假 gateway 測試）
+請求共用 10 秒總時限（research R-12）；解析 50 題 < 50 毫秒（以假 gateway 測試）
 
 **Constraints**:
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -48,7 +49,9 @@ META_FIELDS = (
     "properties.title,"
     "sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),merges)"
 )
-TIMEOUT_SECONDS = (5, 10)  # (連線, 讀取)
+# 一次讀取的 3 個請求共用 10 秒總時限（SC-001）；每個請求的連線逾時最多 5 秒，讀取逾時為剩餘時間。
+TOTAL_TIMEOUT_SECONDS = 10.0
+CONNECT_TIMEOUT_SECONDS = 5.0
 
 
 class _ServiceAccountCredentials(Protocol):
@@ -79,12 +82,14 @@ class GoogleSheetsGateway:
         *,
         credentials_loader: Callable[[Path], _ServiceAccountCredentials] | None = None,
         session_factory: Callable[[_ServiceAccountCredentials], _HttpSession] | None = None,
+        monotonic: Callable[[], float] | None = None,
     ) -> None:
         self._key_file = settings.google_service_account_file
         self._load_credentials = credentials_loader or GoogleSheetsGateway._load_service_account
         self._make_session = session_factory or GoogleSheetsGateway._authorized_session
         self._credentials: _ServiceAccountCredentials | None = None
         self._session: _HttpSession | None = None
+        self._monotonic = monotonic or time.monotonic
 
     def service_account_email(self) -> str:
         """應分享試算表的服務帳戶 email（憑證檔的 client_email）。"""
@@ -118,7 +123,10 @@ class GoogleSheetsGateway:
 
     @staticmethod
     def _authorized_session(credentials: _ServiceAccountCredentials) -> _HttpSession:
-        session: _HttpSession = AuthorizedSession(credentials)  # type: ignore[no-untyped-call]
+        # 取得存取權杖的請求也要有時限，否則網路異常時會無限等待（預設 refresh_timeout=None）。
+        session: _HttpSession = AuthorizedSession(  # type: ignore[no-untyped-call]
+            credentials, refresh_timeout=CONNECT_TIMEOUT_SECONDS
+        )
         return session
 
     def _ensure_credentials(self) -> _ServiceAccountCredentials:
@@ -143,8 +151,9 @@ class GoogleSheetsGateway:
 
     def _fetch(self, session: _HttpSession, sheet_url: SheetUrl, email: str) -> WorksheetSnapshot:
         spreadsheet_id = sheet_url.spreadsheet_id
+        deadline = self._monotonic() + TOTAL_TIMEOUT_SECONDS
         meta = self._get_json(
-            session, f"{SHEETS_API}/{spreadsheet_id}", {"fields": META_FIELDS}, email
+            session, f"{SHEETS_API}/{spreadsheet_id}", {"fields": META_FIELDS}, email, deadline
         )
         sheet = self._choose_sheet(meta.get("sheets", []), sheet_url.worksheet_id)
         properties = sheet.get("properties", {})
@@ -152,7 +161,9 @@ class GoogleSheetsGateway:
         row_count = int(grid_properties.get("rowCount", 0))
         column_count = int(grid_properties.get("columnCount", 0))
         title = str(properties.get("title", ""))
-        rows = self._read_values(session, spreadsheet_id, title, row_count, column_count, email)
+        rows = self._read_values(
+            session, spreadsheet_id, title, row_count, column_count, email, deadline
+        )
         merges = [
             self._to_cell_range(merge, row_count, column_count) for merge in sheet.get("merges", [])
         ]
@@ -164,7 +175,7 @@ class GoogleSheetsGateway:
             worksheet_title=title,
         )
         grid = SheetGrid(rows=rows, merges=merges, sheet_column_count=column_count)
-        writable = self._can_modify(session, spreadsheet_id)
+        writable = self._can_modify(session, spreadsheet_id, deadline)
         return WorksheetSnapshot(source=source, grid=grid, writable=writable)
 
     @staticmethod
@@ -185,6 +196,7 @@ class GoogleSheetsGateway:
         row_count: int,
         column_count: int,
         email: str,
+        deadline: float,
     ) -> list[list[str]]:
         if row_count <= 0 or column_count <= 0:
             return []
@@ -195,6 +207,7 @@ class GoogleSheetsGateway:
             f"{SHEETS_API}/{spreadsheet_id}/values/{cell_range}",
             {"valueRenderOption": "FORMATTED_VALUE", "majorDimension": "ROWS"},
             email,
+            deadline,
         )
         return [[str(value) for value in row] for row in payload.get("values", [])]
 
@@ -208,13 +221,16 @@ class GoogleSheetsGateway:
             end_column=int(merge.get("endColumnIndex", column_count)),
         )
 
-    def _can_modify(self, session: _HttpSession, spreadsheet_id: str) -> bool:
-        """查詢失敗時視為沒有編輯權限，不阻擋匯入（FR-007）。"""
+    def _can_modify(self, session: _HttpSession, spreadsheet_id: str, deadline: float) -> bool:
+        """查詢失敗或沒有剩餘時間時視為沒有編輯權限，不阻擋匯入（FR-007）。"""
         params = {"fields": "capabilities(canModifyContent)", "supportsAllDrives": "true"}
         try:
-            response = session.get(
-                f"{DRIVE_API}/{spreadsheet_id}", params=params, timeout=TIMEOUT_SECONDS
-            )
+            timeout = self._timeout(deadline)
+        except DomainError:
+            logger.info("已用完讀取時限，未確認試算表編輯權限")
+            return False
+        try:
+            response = session.get(f"{DRIVE_API}/{spreadsheet_id}", params=params, timeout=timeout)
             if response.status_code != 200:
                 logger.info("無法確認試算表編輯權限（HTTP %s）", response.status_code)
                 return False
@@ -235,9 +251,8 @@ class GoogleSheetsGateway:
             ],
         }
         url = f"{SHEETS_API}/{source.spreadsheet_id}/values:batchUpdate"
-        self._send(
-            lambda: session.post(url, json=body, timeout=TIMEOUT_SECONDS), email, writing=True
-        )
+        timeout = self._timeout(self._monotonic() + TOTAL_TIMEOUT_SECONDS)
+        self._send(lambda: session.post(url, json=body, timeout=timeout), email, writing=True)
 
     @staticmethod
     def _sheet_prefix(title: str) -> str:
@@ -260,12 +275,24 @@ class GoogleSheetsGateway:
             raise self._status_error(response.status_code, email, writing)
         return response
 
+    def _timeout(self, deadline: float) -> tuple[float, float]:
+        """依總時限計算這次請求的 (連線, 讀取) 逾時；沒有剩餘時間時拋出 SHEET_UNAVAILABLE。"""
+        remaining = deadline - self._monotonic()
+        if remaining <= 0:
+            logger.warning("讀取 Google 試算表超過 %s 秒總時限", TOTAL_TIMEOUT_SECONDS)
+            raise DomainError.of(ErrorCode.SHEET_UNAVAILABLE)
+        return (min(CONNECT_TIMEOUT_SECONDS, remaining), remaining)
+
     def _get_json(
-        self, session: _HttpSession, url: str, params: dict[str, str], email: str
+        self,
+        session: _HttpSession,
+        url: str,
+        params: dict[str, str],
+        email: str,
+        deadline: float,
     ) -> dict[str, Any]:
-        response = self._send(
-            lambda: session.get(url, params=params, timeout=TIMEOUT_SECONDS), email
-        )
+        timeout = self._timeout(deadline)
+        response = self._send(lambda: session.get(url, params=params, timeout=timeout), email)
         try:
             payload = response.json()
         except ValueError:

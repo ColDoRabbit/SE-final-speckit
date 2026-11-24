@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from quiz_app.domain.errors import DomainError, ErrorCode, ValidationError
 from quiz_app.domain.questions import (
@@ -122,8 +123,8 @@ class GuidedNotesParser:
 
     @staticmethod
     def _parse_blank_label(text: str) -> int | None:
-        """儲存格開頭的（n）或 (n)，全形與半形括號可混用（FR-010）。"""
-        match = _BLANK_LABEL.match(text.strip())
+        """儲存格開頭的（n）或 (n)；括號與數字的全形、半形可混用（FR-010）。"""
+        match = _BLANK_LABEL.match(GuidedNotesParser._normalize(text))
         return int(match.group(1)) if match else None
 
     @staticmethod
@@ -147,8 +148,14 @@ class GuidedNotesParser:
 
     @staticmethod
     def _parse_number(text: str) -> int | None:
-        match = _NUMBER.match(text.strip())
+        """正整數題號；全形數字視同半形，「3.0」這類小數部分為 0 的數字視為整數（FR-009）。"""
+        match = _NUMBER.match(GuidedNotesParser._normalize(text))
         return int(match.group(1)) if match else None
+
+    @staticmethod
+    def _normalize(text: str) -> str:
+        """NFKC 正規化：全形數字、括號與句點轉為半形（中文字不受影響），並去除前後空白。"""
+        return unicodedata.normalize("NFKC", text).strip()
 
     @staticmethod
     def _format_labels(labels: list[int]) -> str:

@@ -230,3 +230,33 @@ def test_question_text_is_not_kept() -> None:
     text = repr(_parse(sheet))
     for question_text in sheet.question_texts:
         assert question_text not in text
+
+
+# ---------- 全形數字（FR-009、FR-010；2026-11-25 補充） ----------
+
+
+@pytest.mark.parametrize("text", ["３", "３．０", " ３ "])
+def test_full_width_question_numbers(text: str) -> None:
+    sheet = build_guided_notes([single(1), single(2), single(text)])
+    assert [q.number for q in _parse(sheet)] == [1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "labels", [["（１）", "（２）"], ["(１)", "（2）"], ["（１）光合作用", "（２）呼吸作用"]]
+)
+def test_full_width_label_digits(labels: list[str]) -> None:
+    questions = _parse(build_guided_notes([group_with_labels(1, labels), single(2)]))
+    assert (questions[0].kind, [blank.label for blank in questions[0].blanks]) == (
+        QuestionKind.GROUP,
+        [1, 2],
+    )
+
+
+def test_full_width_and_half_width_number_are_duplicates() -> None:
+    error = _error(build_guided_notes([single(3), single("３")]))
+    assert error.code is ErrorCode.DUPLICATE_QUESTION_NUMBER
+
+
+def test_full_width_labels_still_checked_for_order() -> None:
+    error = _error(build_guided_notes([group_with_labels(1, ["（１）", "（３）"])]))
+    assert error.code is ErrorCode.INVALID_BLANK_LABELS

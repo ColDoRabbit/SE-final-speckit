@@ -525,3 +525,11 @@ Task: "T040 撰寫 write_cells 單元測試，檔案：tests/unit/test_002_googl
 - commit 前確認 `.env` 與任何金鑰檔都未被加入。
 - 若實作時發現圖表需要調整，必須同步更新 `.puml`，並以
   `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG（憲章原則 VIII，1.0.1）。
+
+---
+
+## Phase 7: Convergence（實作與分析時發現的問題，2026-11-25 經開發者同意修正）
+
+- [X] T052 全形數字視同半形：題號「３」「３．０」與子填空標籤「（１）」在比對前做 NFKC 正規化，檔案：src/quiz_app/services/guided_notes_parser.py、tests/unit/test_002_guided_notes_parser.py（FR-009、FR-010；spec Clarifications 2026-11-25；research R-15）
+- [X] T053 Google 讀取的 3 個請求共用 10 秒總時限，取得存取權杖的請求另設 5 秒逾時；時限用完時讀取內容回 `SHEET_UNAVAILABLE`、Drive 權限視為不可編輯，檔案：src/quiz_app/integrations/google_sheets_gateway.py、tests/unit/test_002_google_sheets_gateway.py（SC-001；research R-12）
+- [X] T054 前端檔案加上 `Cache-Control: no-cache`（靜態檔與頁面；API 不變），避免更新後沿用舊版 JavaScript，檔案：src/quiz_app/main.py、tests/integration/test_002_static_cache.py（research R-21）

@@ -20,10 +20,11 @@ python -m pytest
 ```
 
 ```text
-======================= 436 passed, 1 warning in 9.48s ========================
+======================= 454 passed, 1 warning in 10.12s =======================
 ```
 
-- **通過 436、失敗 0、略過 0**；連續執行 3 次結果相同（9.5 ~ 11.8 秒）。
+- **通過 454、失敗 0、略過 0**（含 Phase 7 Convergence 新增的 18 個測試）。Phase 6 結束時為 436 個，連續執行
+  3 次結果相同。
 - **警告 1 則**：Starlette 的棄用提示（`starlette.testclient` 建議改裝 `httpx2`），來自第三方套件，與 001
   相同，不影響結果。
 - **不連線 Google、不使用真實憑證**：所有 002 測試以 `FakeGuidedNotesGateway` 或模擬的 HTTP session
@@ -34,13 +35,13 @@ python -m pytest
 
 | 類別 | 目錄 | pytest 測試數 |
 |------|------|--------------:|
-| 單元測試 | `tests/unit/` | 285 |
-| 整合測試 | `tests/integration/` | 112 |
+| 單元測試 | `tests/unit/` | 296 |
+| 整合測試 | `tests/integration/` | 119 |
 | 契約測試 | `tests/contract/` | 38 |
 | 前端測試 | `tests/frontend/` | 1（內含 32 個 `node --test` 測試，全部通過；002 新增 8 個） |
-| **合計** | | **436** |
+| **合計** | | **454** |
 
-001 結束時為 180 個；002 新增 256 個（含參數化展開；其中 7 個在 001 既有的 `tests/unit/test_verify_diagrams.py`）。
+001 結束時為 180 個；002 新增 274 個（含參數化展開；其中 7 個在 001 既有的 `tests/unit/test_verify_diagrams.py`）。
 
 ### 其他品質檢查
 
@@ -106,7 +107,7 @@ python -m pytest
 
 - **T050 真實 Google 手動驗證尚未執行**：需要開發者的服務帳戶與測試用試算表，見
   [quickstart-validation.md](./quickstart-validation.md)。
-- 分析與實作過程中提出、未列入任務的改進（待開發者決定）：
-  - 子填空標籤或題號使用全形數字（「（１）」「１」）時目前不會被辨識，題組可能被當成單題匯入。
-  - 3 個 Google 請求各自逾時 10 秒，最慢 30 秒才回報錯誤，超過 SC-001 的 10 秒。
-  - 靜態檔沒有快取設定，更新程式後瀏覽器可能沿用舊版 JavaScript。
+- 分析與實作過程中提出的三項改進已於 Phase 7 Convergence（T052 ~ T054）修正：
+  - 全形數字的題號與子填空標籤（「３」「（１）」）視同半形：`test_002_guided_notes_parser.py` 新增 8 個測試。
+  - 3 個 Google 請求共用 10 秒總時限：`test_002_google_sheets_gateway.py` 新增 3 個測試。
+  - 前端檔案加上 `Cache-Control: no-cache`：`test_002_static_cache.py` 7 個測試。

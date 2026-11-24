@@ -20,7 +20,12 @@
 
 - Scopes：`https://www.googleapis.com/auth/spreadsheets`（讀取；之後匯出需要寫入）與
   `https://www.googleapis.com/auth/drive.metadata.readonly`（只讀檔案權限資訊，不讀內容）。
-- 同步的 HTTP 呼叫以 `asyncio.to_thread` 包裝，不阻塞事件迴圈；每個請求逾時 10 秒（連線 5 秒）。
+- 同步的 HTTP 呼叫以 `asyncio.to_thread` 包裝，不阻塞事件迴圈。
+- **總時限**（2026-11-25 修正）：一次讀取的 3 個請求共用 **10 秒**總時限（SC-001）。每個請求的連線逾時為
+  `min(5 秒, 剩餘時間)`、讀取逾時為剩餘時間；讀取中繼資料或內容前已沒有剩餘時間時回 `SHEET_UNAVAILABLE`，
+  查詢 Drive 權限前沒有剩餘時間時視為沒有編輯權限（不阻擋匯入）。取得存取權杖的請求另設 5 秒逾時
+  （`AuthorizedSession` 的 `refresh_timeout`，預設沒有逾時）。原本每個請求各自 10 秒，最壞要 30 秒才回報錯誤。
+  `requests` 的讀取逾時是「兩次收到資料的間隔」而非整個回應的時間，因此這是盡力而為的上限。
 
 **已確認可取得 FR-011 需要的資訊**（2026-11-24 查閱官方 API reference）：
 
@@ -111,6 +116,9 @@
 
 1. `_locate_header`：由上而下找第一個同時有「題號」「題目」「作答」（去除前後空白、完全相等）的列；
    找不到時 `HEADER_NOT_FOUND`，`details` 列出缺少的標題（以「同一列中出現最多標題的列」為準）。
+題號與標籤在比對前先做 Unicode NFKC 正規化：全形數字、括號、句點轉為半形，中文字不受影響
+（2026-11-25 補充，spec Clarifications）。
+
 2. `_find_question_rows`：標題列下方「題號」欄去除空白後符合 `^([1-9][0-9]*)(\.0+)?$` 的列為起點列，
    題號為第一個群組的整數（「1.0」「3.00」視為 1、3；儲存格套用數字格式時 `FORMATTED_VALUE` 可能顯示小數）；
    「3.5」「0」「-1」不符合。每題範圍到下一個起點列的前一列，最後一題到 `grid.row_count()`。沒有起點列時
@@ -215,3 +223,18 @@
     `tests/unit/test_verify_diagrams.py` 不需修改即可通過。
 - `python -m pytest` 仍是單一測試指令；T049 之後
   `tests/unit/test_verify_diagrams.py::test_current_code_matches_diagrams` 同時驗證 001 與 002 的圖表。
+
+## R-21 前端檔案的快取（2026-11-25 補充）
+
+**問題**：Phase 4 預覽時，瀏覽器沿用快取中的舊版 `view_state.js`，新的 `question_import_panel.js` 匯入其中
+不存在的函式，整個老師頁面的 JavaScript 無法載入（建立活動表單變成瀏覽器原生送出，HTTP 405）。原因是
+`StaticFiles` 只送 `ETag`／`Last-Modified`，沒有 `Cache-Control`，瀏覽器可依經驗法則直接使用快取。
+
+**決定**：`create_app` 加上 HTTP middleware，對 `/static/*` 與頁面（`/`、`/teacher`、`/student`）回應加上
+`Cache-Control: no-cache`：瀏覽器每次使用前都先向伺服器確認，檔案沒變時回 304、不重新下載。API 回應不受影響。
+
+**理由**：本機只有一位老師與數十名學生，每次多一個條件式請求的成本可忽略；比在檔名加版本號（需要建置
+步驟）簡單，且與 001 R-09「不使用前端建置工具」一致。
+
+**考慮過的替代方案**：檔名加雜湊或 `?v=` 版本參數——ES module 之間的 `import` 路徑也要一起改，需要建置工具。
+

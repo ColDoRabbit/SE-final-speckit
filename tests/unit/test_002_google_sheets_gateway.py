@@ -29,6 +29,14 @@ META_FIELDS = (
 )
 
 
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
 class _Credentials:
     service_account_email = EMAIL
 
@@ -62,6 +70,9 @@ class _Session:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.timeouts: list[Any] = []
+        self.clock: _Clock | None = None
+        self.seconds_per_call = 0.0
         self.posts: list[tuple[str, Any]] = []
         self.post_result: _Response | Exception = _Response(200, {"totalUpdatedCells": 1})
         self.meta: _Response | Exception = _Response(
@@ -80,6 +91,9 @@ class _Session:
 
     def get(self, url: str, params: dict[str, Any] | None = None, timeout: Any = None) -> Any:
         self.calls.append((url, dict(params or {})))
+        self.timeouts.append(timeout)
+        if self.clock is not None:
+            self.clock.now += self.seconds_per_call
         if "drive/v3" in url:
             result = self.drive
         elif "/values/" in url:
@@ -97,12 +111,15 @@ class _Harness:
         self.key_file.parent.mkdir()
         self.key_file.write_text("{}", encoding="utf-8")
         self.session = _Session()
+        self.clock = _Clock()
+        self.session.clock = self.clock
         self.loads = 0
         settings = Settings(_env_file=None, google_service_account_file=self.key_file)  # type: ignore[call-arg]
         self.gateway = GoogleSheetsGateway(
             settings,
             credentials_loader=self._load,
             session_factory=lambda credentials: self.session,
+            monotonic=self.clock,
         )
 
     def _load(self, path: Path) -> Any:
@@ -420,3 +437,25 @@ def test_write_cells_not_configured(tmp_path: Path) -> None:
     with pytest.raises(DomainError) as caught:
         asyncio.run(gateway.write_cells(SOURCE, [CellWrite(CellPosition(1, 1), "x")]))
     assert caught.value.code is ErrorCode.GOOGLE_NOT_CONFIGURED
+
+
+# ---------- 總逾時：3 個請求共用 10 秒（SC-001；research R-12） ----------
+
+
+def test_requests_share_ten_second_budget(harness: _Harness) -> None:
+    harness.session.seconds_per_call = 3.0
+    harness.fetch()
+    assert harness.session.timeouts == [(5.0, 10.0), (5.0, 7.0), (4.0, 4.0)]
+
+
+def test_budget_exhausted_before_values_is_unavailable(harness: _Harness) -> None:
+    harness.session.seconds_per_call = 10.5
+    assert harness.error().code is ErrorCode.SHEET_UNAVAILABLE
+    assert len(harness.session.calls) == 1  # 不再送出讀取內容的請求
+
+
+def test_budget_exhausted_before_drive_means_not_writable(harness: _Harness) -> None:
+    harness.session.seconds_per_call = 5.0
+    snapshot = harness.fetch()
+    assert snapshot.writable is False
+    assert len(harness.session.calls) == 2  # 沒有時間查詢 Drive 權限，不阻擋匯入
