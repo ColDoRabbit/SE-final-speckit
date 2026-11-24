@@ -242,7 +242,15 @@ def test_class_diagrams_are_merged_by_class_name(
         "@enduml\n",
         encoding="utf-8",
     )
-    code, out = _run(capsys, "--class-diagram", base, "--class-diagram", extension)
+    code, out = _run(
+        capsys,
+        "--class-diagram",
+        base,
+        "--class-diagram",
+        extension,
+        "--class-diagram",
+        ROOT / "diagrams" / "002-class.puml",
+    )
     assert code == 0, out
 
 
@@ -305,9 +313,9 @@ def test_integrations_package_is_checked(
     assert "程式 → 類別圖：類別圖缺少類別 UndocumentedGateway（integrations/__init__.py）" in out
 
 
-def test_default_features_only_include_001_until_002_is_enabled() -> None:
-    # 002 的程式尚未完成前只驗證 001（tasks T005）；T049 再加入 "002"。
-    assert verify_diagrams.ACTIVE_FEATURES == ("001",)
+def test_default_features_include_001_and_002() -> None:
+    # 002 tasks T049：002 的程式完成後，預設同時雙向驗證 001 與 002 的圖表。
+    assert verify_diagrams.ACTIVE_FEATURES == ("001", "002")
 
 
 def test_inactive_feature_diagram_documents_code_without_requiring_it(

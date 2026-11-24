@@ -2,7 +2,9 @@
 
 國立中央大學軟體工程期末專題。只在本機執行的課堂搶答系統，以 GitHub Spec Kit 的規格驅動流程開發。
 
-目前完成**子功能 001：使用者角色與組別**：
+目前完成兩個子功能。
+
+**子功能 001：使用者角色與組別**
 
 - 老師以通行碼進入，建立活動（2 ~ 20 個組別），取得 6 位數活動代碼。同一時間只有一個活動，
   建立新活動前必須確認結束目前的活動。
@@ -11,10 +13,18 @@
 - 活動結束時，伺服器立即通知所有學生。
 - 每個瀏覽器分頁是獨立的身分，可以在同一台電腦開多個分頁模擬老師與學生。
 
+**子功能 002：匯入 Guided Notes**
+
+- 老師在「準備中」的活動貼上 Google 試算表網址，系統直接讀取線上的學習單（不需下載檔案），
+  依「題號」「題目」「作答」標題列與題號找出每一題，匯入題號、單題／題組與子填空數。
+- 讀取網址所指的工作表；網址沒有指定工作表時讀第一個工作表。重新匯入會整份取代先前的題目。
+- 老師畫面顯示題目清單；只有檢視權限、題號不連續、答案需接在標籤後面寫入時會提醒。
+- 系統記錄每個填空在試算表中的位置，供之後的匯出子功能把答案寫回。學生看不到任何題目資訊。
+
 所有資料只存在伺服器記憶體中，伺服器重新啟動後清空。
 
-規格、設計與驗證文件位於 [specs/001-user-roles-groups/](specs/001-user-roles-groups/)，
-設計圖位於 [diagrams/](diagrams/)。
+規格、設計與驗證文件位於 [specs/001-user-roles-groups/](specs/001-user-roles-groups/)、
+[specs/002-guided-notes-import/](specs/002-guided-notes-import/)，設計圖位於 [diagrams/](diagrams/)。
 
 ## 先決條件
 
@@ -27,6 +37,14 @@
 | 瀏覽器 | 支援 `sessionStorage`、`BroadcastChannel`、WebSocket 的新版瀏覽器 | 前端 |
 
 圖表使用 PlantUML 內建的 smetana／ELK 版面引擎，不需要安裝 Graphviz。
+
+主要 Python 套件（版本見 `pyproject.toml`，由 `pip install -e ".[dev]"` 安裝）：
+
+| 套件 | 用途 |
+|------|------|
+| `fastapi`、`uvicorn[standard]`、`pydantic-settings` | 網頁伺服器、WebSocket、讀取 `.env` |
+| `google-auth`（>= 2.30）、`requests`（>= 2.32） | 子功能 002：以服務帳戶讀寫 Google 試算表 |
+| `pytest`、`httpx`、`ruff`、`mypy`、`types-requests` | 開發與測試 |
 
 ## 安裝
 
@@ -51,6 +69,19 @@ Copy-Item .env.example .env
 接著編輯 `.env`，把 `TEACHER_PASSCODE` 改成自己的老師通行碼。
 
 `.env` 已列入 `.gitignore`，不得提交；repo 只提供 `.env.example` 範本（憲章原則 II）。
+
+### Google 服務帳戶（匯入題目才需要）
+
+匯入題目時，系統以專用的 Google 服務帳戶讀取老師的試算表。沒有設定時其他功能照常使用，
+只有匯入會顯示「系統尚未設定 Google 存取憑證」，伺服器啟動時也會在 log 提示。
+
+1. 在 Google Cloud Console 建立專案，啟用 **Google Sheets API** 與 **Google Drive API**。
+2. 建立服務帳戶並下載 JSON 金鑰。**金鑰檔必須放在專案資料夾以外，不得進版控、不得貼到任何文件或
+   commit 中**（憲章原則 II）。`.gitignore` 另有 `*service-account*.json`、`credentials*.json` 防呆。
+3. 在 `.env` 設定金鑰檔路徑：`GOOGLE_SERVICE_ACCOUNT_FILE=C:/path/outside/repo/你的金鑰.json`。
+4. 老師把學習單「共用」給金鑰檔中的 `client_email`：只匯入時給「檢視者」，之後匯出答案時給「編輯者」。
+
+詳細步驟與驗證情境見 [specs/002-guided-notes-import/quickstart.md](specs/002-guided-notes-import/quickstart.md)。
 
 ## 啟動
 
@@ -113,20 +144,24 @@ python scripts/verify_diagrams.py
 
 以多個瀏覽器分頁模擬老師與學生的操作情境，請見
 [specs/001-user-roles-groups/quickstart.md](specs/001-user-roles-groups/quickstart.md)。
+匯入 Guided Notes 的情境（需要服務帳戶與一份測試用試算表）請見
+[specs/002-guided-notes-import/quickstart.md](specs/002-guided-notes-import/quickstart.md)。
+
+自動化測試不需要 Google 帳戶：所有測試都以假的 `GuidedNotesGateway` 提供模擬試算表，不連線 Google。
 
 ## 專案結構
 
 ```text
 src/quiz_app/
 ├── domain/          # 實體、列舉、錯誤
-├── services/        # 業務邏輯（驗證、角色、活動、成員）
+├── services/        # 業務邏輯（驗證、角色、活動、成員、學習單解析與匯入）
 ├── repositories/    # 記憶體儲存
 ├── realtime/        # WebSocket 端點、推播、在線檢查
 ├── api/             # HTTP 端點（FastAPI routers）
 ├── infra/           # 時鐘、設定（讀取 .env）
-├── integrations/    # 預留給後續子功能（Google Sheets）
+├── integrations/    # GuidedNotesGateway 介面與 Google Sheets 實作
 └── static/          # 前端 HTML、CSS、原生 JavaScript
-tests/               # unit、integration、contract、frontend
+tests/               # unit、integration、contract、frontend；support/ 為假 gateway 與學習單產生器
 scripts/             # verify_diagrams.py
 diagrams/            # PlantUML 設計圖
 specs/               # Spec Kit 規格文件

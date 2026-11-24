@@ -381,25 +381,27 @@ python -m pytest
 
 **Purpose**: 成功標準、機敏資料、圖表一致性與文件
 
-- [ ] T043 [P] 撰寫 SC-002 變形學習單測試，檔案：tests/unit/test_002_sc_002_variants.py（SC-002、SC-003；憲章原則 V）：範本＋4 份變形（平移、欄位順序調換並插入其他欄、
+- [X] T043 [P] 撰寫 SC-002 變形學習單測試，檔案：tests/unit/test_002_sc_002_variants.py（SC-002、SC-003；憲章原則 V）：範本＋4 份變形（平移、欄位順序調換並插入其他欄、
   題目間插入空白列、題數不同）的題數、題型、子填空數與每個位置 100% 正確。
-- [ ] T044 [P] 撰寫 SC-001 效能測試，檔案：tests/integration/test_002_sc_001_performance.py（SC-001）：以假 gateway 匯入 50 題（含 10 個題組）的學習單，
+- [X] T044 [P] 撰寫 SC-001 效能測試，檔案：tests/integration/test_002_sc_001_performance.py（SC-001）：以假 gateway 匯入 50 題（含 10 個題組）的學習單，
   HTTP 往返 < 1 秒、`parse` < 50 毫秒（真實 Google 的 10 秒目標於 quickstart 手動驗證）。
-- [ ] T045 [P] 撰寫機敏資料測試，檔案：tests/integration/test_002_no_secrets_in_logs.py（憲章原則 II；SC-004）：在 `tmp_path` 建立含標記字串
+- [X] T045 [P] 撰寫機敏資料測試，檔案：tests/integration/test_002_no_secrets_in_logs.py（憲章原則 II；SC-004）：在 `tmp_path` 建立含標記字串
   `"FAKE-PRIVATE-KEY-MARKER"` 的假金鑰檔並設為 `google_service_account_file`；執行匯入（會得到 `GOOGLE_NOT_CONFIGURED`），
   以 `caplog` 確認 log 與 HTTP 回應都不含標記字串與檔案路徑。
-- [ ] T046 [P] 撰寫 SC-005 學生存取測試，檔案：tests/integration/test_002_sc_005_student_access.py（SC-005；FR-001、FR-003）：以學生 token
+- [X] T046 [P] 撰寫 SC-005 學生存取測試，檔案：tests/integration/test_002_sc_005_student_access.py（SC-005；FR-001、FR-003）：以學生 token
   參數化呼叫兩個端點（含帶有合法 body 的 POST）全部 403，回應不含題目資訊。
-- [ ] T047 執行 `ruff check .`、`ruff format --check .`、`mypy` 並修正所有問題（憲章原則 VII）。
-- [ ] T048 更新 README，檔案：README.md（憲章「執行環境與限制」）：新增 `google-auth`、`requests` 相依；`GOOGLE_SERVICE_ACCOUNT_FILE` 說明；
+- [X] T047 執行 `ruff check .`、`ruff format --check .`、`mypy` 並修正所有問題（憲章原則 VII）。
+- [X] T048 更新 README，檔案：README.md（憲章「執行環境與限制」）：新增 `google-auth`、`requests` 相依；`GOOGLE_SERVICE_ACCOUNT_FILE` 說明；
   服務帳戶建立與分享步驟（連結到 002 quickstart）；強調金鑰檔放在專案外、不得進版控。
-- [ ] T049 啟用 002 的圖表驗證，檔案：scripts/verify_diagrams.py（憲章原則 VIII；research R-20）：`ACTIVE_FEATURES` 改為 `("001", "002")`
+- [X] T049 啟用 002 的圖表驗證，檔案：scripts/verify_diagrams.py（憲章原則 VIII；research R-20）：`ACTIVE_FEATURES` 改為 `("001", "002")`
   （或改為自動讀取全部 `diagrams/*-class.puml`、`*-component.puml` 與 `specs/*/plan.md`）；執行 `python scripts/verify_diagrams.py`，
   依差異修正程式或更新 `.puml`（並以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG，寬高 ≤ 4096 px），
   直到輸出「圖表與程式一致」。時序圖的呼叫順序由 T019、T031 的整合測試涵蓋。
+  - **實作補充**：啟用後不需修改任何圖表；`test_class_diagrams_are_merged_by_class_name` 改為明確傳入 002 類別圖（002 不再是參考圖）。
 - [ ] T050 依 quickstart 執行手動驗證（需真實服務帳戶，不進版控），結果記錄於 specs/002-guided-notes-import/checklists/quickstart-validation.md（SC-001 ~ SC-005）：
   情境 1 ~ 16 逐項記錄通過／失敗與說明；無法手動重現的 AC-006、AC-023、AC-031 註明由哪個自動化測試涵蓋。
-- [ ] T051 最終回報：執行 `python -m pytest`，在 specs/002-guided-notes-import/checklists/test-report.md 記錄指令、通過／失敗數量、AC 與測試函式的對應表
+  - **目前狀態（未完成）**：紀錄檔已建立；以假 gateway 的預覽伺服器完成的情境已記錄，需要真實服務帳戶與測試用試算表的情境（1 ~ 4、6 ~ 9、16 與 SC-001 的 10 秒目標）待開發者執行後填入。
+- [X] T051 最終回報：執行 `python -m pytest`，在 specs/002-guided-notes-import/checklists/test-report.md 記錄指令、通過／失敗數量、AC 與測試函式的對應表
   （每條 AC 至少一個測試）（憲章原則 III、VI）。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。
