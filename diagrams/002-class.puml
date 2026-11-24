@@ -1,0 +1,248 @@
+@startuml 002-class
+' 子功能 002：匯入 Guided Notes — 類別圖
+' 對應需求：FR-001 ~ FR-019（含 2026-11-24 clarify：FR-005 服務帳戶、FR-006 工作表、FR-011 作答位置、
+'           FR-012 題號檢查）
+' 與 001 一致：命名沿用 snake_case 與 Python 型別標註；標示 <<001>> 者為 001 既有類別（成員見 001-class.puml），
+' <<001 擴充>> 只列出本子功能新增的成員
+!pragma layout elk
+skinparam defaultFontName "Microsoft JhengHei"
+title 子功能 002：匯入 Guided Notes — 類別圖
+
+package "domain" {
+  class Activity <<001>>
+  class Session <<001>>
+  class ValidationError <<001>>
+  class DomainError <<001>>
+
+  enum ErrorCode <<001 擴充>> {
+    INVALID_SHEET_URL
+    GOOGLE_NOT_CONFIGURED
+    SHEET_NOT_FOUND
+    WORKSHEET_NOT_FOUND
+    SHEET_ACCESS_DENIED
+    SHEET_UNAVAILABLE
+    HEADER_NOT_FOUND
+    NO_QUESTIONS
+    INVALID_BLANK_LABELS
+    DUPLICATE_QUESTION_NUMBER
+    NO_CURRENT_ACTIVITY
+    ACTIVITY_NOT_PREPARING
+  }
+  note right of ErrorCode
+    只列出新增成員；001 既有成員不變。
+    題號不連續不是錯誤，只產生提醒（FR-012）
+  end note
+
+  enum QuestionKind {
+    SINGLE
+    GROUP
+  }
+
+  class SheetUrl {
+    + spreadsheet_id: str
+    + worksheet_id: int | None
+    + {static} parse(url: str): SheetUrl
+  }
+  note right of SheetUrl
+    parse：只接受 Google 試算表網址，
+    否則 DomainError(INVALID_SHEET_URL)（FR-004）；
+    worksheet_id 取自網址的 gid；沒有 gid 時為 None，
+    代表讀取第一個工作表（FR-006）
+  end note
+
+  class SheetSource {
+    + url: str
+    + spreadsheet_id: str
+    + worksheet_id: int
+    + worksheet_title: str
+  }
+
+  class SheetGrid {
+    + rows: list[list[str]]
+    + merges: list[CellRange]
+    + sheet_column_count: int
+    + cell(row: int, column: int): str
+    + merged_range_at(row: int, column: int): CellRange | None
+    + row_count(): int
+    + column_count(): int
+  }
+  note right of SheetGrid
+    工作表有內容範圍的顯示文字與合併儲存格；
+    row、column 皆為從 1 起算的試算表列號與欄號，
+    超出範圍的儲存格視為空字串；
+    sheet_column_count 為工作表總欄數（FR-011）
+  end note
+
+  class CellRange {
+    + start_row: int
+    + start_column: int
+    + end_row: int
+    + end_column: int
+    + contains(row: int, column: int): bool
+  }
+
+  class WorksheetSnapshot {
+    + source: SheetSource
+    + grid: SheetGrid
+    + writable: bool
+  }
+
+  class HeaderLocation {
+    + row: int
+    + number_column: int
+    + question_column: int
+    + answer_column: int
+  }
+
+  class CellPosition {
+    + row: int
+    + column: int
+    + to_a1(): str
+  }
+
+  class Blank {
+    + label: int | None
+    + cell: CellPosition
+    + uses_fallback: bool
+  }
+  note bottom of Blank
+    cell 為作答位置（FR-011）。單題：label 為 None，
+    cell 為起點列「作答」格（合併時取左上角）；
+    題組：label 為 1..n，cell 為標籤右邊那格；
+    與右格合併或右格超出工作表時，cell 為標籤格、
+    uses_fallback 為 True
+  end note
+
+  class Question {
+    + number: int
+    + kind: QuestionKind
+    + blanks: list[Blank]
+    + blank_count(): int
+    + uses_fallback(): bool
+    + to_summary(): dict[str, object]
+  }
+  note bottom of Question
+    to_summary：只含題號、題型、子填空數與是否使用
+    替代位置（FR-018），不含位置；題組在搶答時是一個作答單位
+  end note
+
+  class QuestionSet {
+    + activity_id: str
+    + source: SheetSource
+    + questions: list[Question]
+    + imported_at: datetime
+    + writable: bool
+    + missing_numbers(): list[int]
+    + to_summary_payload(): dict[str, object]
+  }
+  note bottom of QuestionSet
+    一個活動最多一份；重新匯入整份取代（FR-014）。
+    不保存題目敘述（FR-015）。
+    missing_numbers：1 到最大題號之間缺少的題號（FR-012 提醒）
+  end note
+}
+
+package "services" {
+  class GuidedNotesParser {
+    + {static} HEADER_TITLES: tuple[str, str, str] = ("題號", "題目", "作答")
+    + parse(grid: SheetGrid): list[Question]
+    - locate_header(grid: SheetGrid): HeaderLocation
+    - find_question_rows(grid: SheetGrid, header: HeaderLocation): list[tuple[int, int]]
+    - check_duplicate_numbers(grid: SheetGrid, header: HeaderLocation, starts: list[tuple[int, int]]): None
+    - build_question(grid: SheetGrid, header: HeaderLocation, start_row: int, end_row: int): Question
+    - parse_blank_label(text: str): int | None
+    - resolve_answer_cell(grid: SheetGrid, row: int, column: int, is_group: bool): tuple[CellPosition, bool]
+  }
+  note right of GuidedNotesParser
+    純函式、不連線、不寫死任何位置（憲章原則 V）：
+    locate_header：第一個同時含三個標題的列（FR-008）
+    find_question_rows：題號為正整數的起點列，
+    範圍到下一個起點列的前一列（FR-009）
+    check_duplicate_numbers：題號重複時
+    DUPLICATE_QUESTION_NUMBER（FR-012）
+    parse_blank_label：開頭的（n）或 (n)（FR-010）
+    resolve_answer_cell：作答位置與是否為替代位置（FR-011）
+  end note
+
+  class QuestionImportService {
+    + import_questions(session: Session, sheet_url: str): QuestionSet
+    + get_question_set(session: Session): QuestionSet | None
+    - require_preparing_activity(): Activity
+  }
+  note right of QuestionImportService
+    import_questions 為 async（等待讀取試算表）；
+    讀取後再次確認活動仍是目前且準備中才保存（FR-002）
+  end note
+}
+
+package "repositories（僅記憶體）" {
+  class ActivityRepository <<001>>
+
+  class QuestionRepository {
+    + save(question_set: QuestionSet): None
+    + find_by_activity(activity_id: str): QuestionSet | None
+  }
+}
+
+package "integrations" {
+  interface SpreadsheetGateway {
+    + fetch_worksheet(sheet_url: SheetUrl): WorksheetSnapshot
+  }
+  note right of SpreadsheetGateway
+    async；以服務帳戶讀取網址 gid 所指的工作表，
+    沒有 gid 時讀第一個工作表（FR-005、FR-006）；
+    回傳顯示文字、合併儲存格與工作表總欄數。
+    失敗時拋出 DomainError：GOOGLE_NOT_CONFIGURED、
+    SHEET_NOT_FOUND、WORKSHEET_NOT_FOUND、
+    SHEET_ACCESS_DENIED、SHEET_UNAVAILABLE
+  end note
+
+  class GoogleSheetsGateway {
+    + service_account_email(): str
+    + fetch_worksheet(sheet_url: SheetUrl): WorksheetSnapshot
+  }
+}
+
+package "infra" {
+  interface Clock <<001>>
+
+  class Settings <<001 擴充>> {
+    + google_credentials_file: Path | None
+  }
+  note bottom of Settings
+    金鑰檔路徑來自 .env；金鑰檔與 .env 皆不進版控，
+    log 與錯誤訊息不得包含金鑰內容（憲章原則 II）
+  end note
+}
+
+Question --> QuestionKind
+Question "1" *-- "1..*" Blank : 填空
+Blank --> CellPosition
+QuestionSet "1" *-- "1..*" Question : 依學習單順序
+QuestionSet --> SheetSource
+QuestionSet ..> Activity : activity_id
+WorksheetSnapshot --> SheetSource
+WorksheetSnapshot --> SheetGrid
+SheetGrid "1" *-- "0..*" CellRange : 合併儲存格
+DomainError --> ErrorCode
+DomainError o-- ValidationError
+
+GuidedNotesParser ..> SheetGrid : 讀取
+GuidedNotesParser ..> HeaderLocation : 產生
+GuidedNotesParser ..> Question : 產生
+GuidedNotesParser ..> DomainError : HEADER_NOT_FOUND、NO_QUESTIONS、\nINVALID_BLANK_LABELS、DUPLICATE_QUESTION_NUMBER
+
+QuestionImportService --> ActivityRepository : 目前活動
+QuestionImportService --> SpreadsheetGateway
+QuestionImportService --> GuidedNotesParser
+QuestionImportService --> QuestionRepository
+QuestionImportService --> Clock : imported_at
+QuestionImportService ..> SheetUrl : parse
+QuestionImportService ..> QuestionSet : 建立
+QuestionImportService ..> Session : 檢查老師角色
+
+SpreadsheetGateway <|.. GoogleSheetsGateway
+SpreadsheetGateway ..> WorksheetSnapshot : 回傳
+GoogleSheetsGateway --> Settings : 憑證路徑
+QuestionRepository o-- QuestionSet
+@enduml

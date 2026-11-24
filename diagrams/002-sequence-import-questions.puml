@@ -1,0 +1,117 @@
+@startuml 002-sequence-import-questions
+' 子功能 002 — 時序圖：老師匯入題目與查看題目清單
+' 對應：US-01、US-02；FR-001 ~ FR-007、FR-012 ~ FR-014、FR-018、FR-019；
+'       AC-001 ~ AC-008、AC-010、AC-011、AC-014 ~ AC-017、AC-019、AC-023、AC-024、AC-027 ~ AC-031
+' 與 001 一致：HTTP API 以 Authorization: Bearer <token> 識別分頁，RoleGuard 每次請求檢查角色
+' HTTP 狀態碼為暫定，於 plan 的 contracts 定案
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：老師匯入題目與查看題目清單（US-01、US-02）
+
+actor "老師" as Teacher
+participant "QuestionImportPanel" as Panel
+participant "QuestionController" as QuestionController
+participant "RoleGuard" as RoleGuard
+participant "QuestionImportService" as Service
+database "ActivityRepository" as ActivityRepository
+participant "SheetUrl" as SheetUrl
+participant "SpreadsheetGateway\n（GoogleSheetsGateway）" as Gateway
+participant "GuidedNotesParser" as Parser
+database "QuestionRepository" as QuestionRepository
+participant "Google Sheets" as Google
+
+== 匯入題目（FR-001 ~ FR-006、FR-012 ~ FR-014） ==
+Teacher -> Panel : 貼上學習單網址並按「匯入」
+Panel -> QuestionController : POST /api/teacher/questions/import {sheet_url}（Bearer token）
+QuestionController -> RoleGuard : require_teacher(token)
+alt 非老師（AC-007）
+  RoleGuard --> QuestionController : DomainError(FORBIDDEN)
+  QuestionController --> Panel : 403「權限不足」，不含任何題目資訊
+else 老師
+  RoleGuard --> QuestionController : Session
+  QuestionController -> Service : await import_questions(session, sheet_url)
+  Service -> Service : _require_preparing_activity()
+  Service -> ActivityRepository : find_current_activity()
+  alt 沒有未結束的活動（AC-015）
+    Service --> QuestionController : DomainError(NO_CURRENT_ACTIVITY)
+    QuestionController --> Panel : 409「請先建立活動」
+  else 活動為進行中（AC-006）
+    Service --> QuestionController : DomainError(ACTIVITY_NOT_PREPARING)
+    QuestionController --> Panel : 409「活動已開始，無法匯入題目」
+  else 活動為準備中
+    Service -> SheetUrl : parse(sheet_url)
+    alt 不是 Google 試算表網址（AC-004）
+      SheetUrl --> Service : DomainError(INVALID_SHEET_URL)
+      Service --> QuestionController : DomainError(INVALID_SHEET_URL)
+      QuestionController --> Panel : 422「請輸入 Google 試算表網址」，題目不變
+    else 網址正確
+      SheetUrl --> Service : SheetUrl
+      Service -> Gateway : await fetch_worksheet(sheet_url)
+      note right of Gateway
+        以服務帳戶存取（FR-005）；讀網址 gid 所指的
+        工作表，沒有 gid 時讀第一個工作表（FR-006）
+      end note
+      Gateway -> Google : 讀取工作表的值、合併儲存格、總欄數與編輯權限
+      alt 未設定憑證（AC-017）／找不到試算表或工作表（AC-031）／沒有權限（AC-004）／無法連線
+        Gateway --> Service : DomainError(GOOGLE_NOT_CONFIGURED／SHEET_NOT_FOUND／\nWORKSHEET_NOT_FOUND／SHEET_ACCESS_DENIED／SHEET_UNAVAILABLE)
+        Service --> QuestionController : DomainError
+        QuestionController --> Panel : 503／422／403／502，說明原因與修正方式\n（沒有權限時列出應分享的系統帳戶），題目不變
+      else 讀取成功
+        Google --> Gateway : 工作表內容、權限
+        Gateway --> Service : WorksheetSnapshot(source, grid, writable)
+        Service -> Parser : parse(grid)
+        note right of Parser
+          解析細節見
+          002-sequence-parse-guided-notes
+        end note
+        alt 找不到標題列（AC-005、AC-011）／沒有題目（AC-010）／子填空標籤不連續（AC-020）／\n題號重複（AC-027）
+          Parser --> Service : DomainError(HEADER_NOT_FOUND／NO_QUESTIONS／\nINVALID_BLANK_LABELS／DUPLICATE_QUESTION_NUMBER)
+          Service --> QuestionController : DomainError
+          QuestionController --> Panel : 422，說明格式問題，題目不變
+        else 解析成功
+          Parser --> Service : list[Question]
+          Service -> ActivityRepository : find_current_activity()
+          alt 活動已改變或不在準備中（AC-023）
+            Service -> Service : 丟棄這次結果
+            Service --> QuestionController : DomainError(ACTIVITY_NOT_PREPARING)
+            QuestionController --> Panel : 409，題目不變
+          else 仍為同一個準備中的活動
+            Service -> QuestionRepository : save(QuestionSet)（整份取代，AC-008）
+            Service --> QuestionController : QuestionSet
+            QuestionController --> Panel : 200 {題目清單摘要, writable, missing_numbers}
+            Panel --> Teacher : 顯示總題數、工作表名稱與每題的題號、題型、子填空數（AC-001、AC-002）
+            opt 有題目使用替代位置（AC-024）
+              Panel --> Teacher : 在該題標示「答案會接在標籤後面寫入」
+            end
+            opt missing_numbers 不為空（AC-028）
+              Panel --> Teacher : 提醒缺少的題號
+            end
+            opt writable 為 False（AC-016）
+              Panel --> Teacher : 提醒「之後匯出答案需要編輯權限」
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+== 重新整理後載入題目清單（FR-019） ==
+Teacher -> Panel : 重新整理管理頁面
+Panel -> QuestionController : GET /api/teacher/questions（Bearer token）
+QuestionController -> RoleGuard : require_teacher(token)
+alt 非老師（AC-014）
+  QuestionController --> Panel : 403「權限不足」，不含任何題目資訊
+else 老師
+  QuestionController -> Service : get_question_set(session)
+  Service -> ActivityRepository : find_current_activity()
+  Service -> QuestionRepository : find_by_activity(activity_id)
+  alt 尚未匯入（或新活動，AC-018）
+    QuestionController --> Panel : 200 {question_set: null}
+    Panel --> Teacher : 顯示「尚未匯入題目」
+  else 已匯入（AC-019）
+    QuestionController --> Panel : 200 {題目清單摘要}
+    Panel --> Teacher : 顯示題目清單
+  end
+end
+
+@enduml

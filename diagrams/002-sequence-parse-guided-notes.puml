@@ -1,0 +1,89 @@
+@startuml 002-sequence-parse-guided-notes
+' 子功能 002 — 時序圖：解析學習單（GuidedNotesParser.parse）
+' 對應：US-01、US-03；FR-008 ~ FR-013、FR-015；AC-001 ~ AC-003、AC-005、AC-009、AC-010、AC-012、AC-013、
+'       AC-020、AC-021、AC-024 ~ AC-028
+' 憲章原則 V：所有位置都由標題列與題號動態取得，不寫死任何儲存格、列號或欄號
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：解析學習單（GuidedNotesParser）
+
+participant "QuestionImportService" as Service
+participant "GuidedNotesParser" as Parser
+participant "SheetGrid" as Grid
+
+Service -> Parser : parse(grid)
+
+== 定位標題列（FR-008） ==
+Parser -> Parser : _locate_header(grid)
+loop 由上而下的每一列 row
+  Parser -> Grid : cell(row, column)（該列每一欄，去除前後空白）
+  opt 同一列同時有「題號」「題目」「作答」
+    Parser -> Parser : HeaderLocation(row, number_column,\nquestion_column, answer_column)
+    note right of Parser
+      取第一個符合的列即停止；
+      欄位順序不限、可夾其他欄（AC-003、AC-009）
+    end note
+  end
+end
+alt 找不到標題列（AC-005）
+  Parser --> Service : DomainError(HEADER_NOT_FOUND, details=找不到的標題)
+end
+
+== 找出題目起點列與範圍（FR-009、FR-013） ==
+Parser -> Parser : _find_question_rows(grid, header)
+loop 標題列下方的每一列 row
+  Parser -> Grid : cell(row, number_column)
+  opt 內容去除空白後為正整數
+    Parser -> Parser : 記錄起點列 (row, 題號)
+  end
+end
+note right of Parser
+  每題範圍：起點列 ~ 下一個起點列的前一列；
+  最後一題到有內容的最後一列。
+  空白分隔列與非數字題號（如重複的標題列、「例」）
+  不成為題目（AC-009）
+end note
+alt 沒有任何起點列（AC-010）
+  Parser --> Service : DomainError(NO_QUESTIONS)
+end
+Parser -> Parser : _check_duplicate_numbers(grid, header, starts)
+alt 同一題號出現在兩個以上起點列（AC-027）
+  Parser --> Service : DomainError(DUPLICATE_QUESTION_NUMBER, details=題號與所在列)
+end
+note right of Parser
+  題號不連續（如 1、2、4）不是錯誤：照常解析，
+  由 QuestionSet.missing_numbers() 產生提醒（AC-028）
+end note
+
+== 判定題型與作答位置（FR-010、FR-011、FR-015） ==
+loop 每一題 (start_row, end_row)
+  Parser -> Parser : _build_question(grid, header, start_row, end_row)
+  loop start_row ~ end_row 的每一列
+    Parser -> Grid : cell(row, answer_column)
+    Parser -> Parser : _parse_blank_label(text)（開頭的（n）或 (n)，AC-021）
+  end
+  alt 沒有任何標籤：單題（AC-001、AC-012、AC-026）
+    Parser -> Parser : _resolve_answer_cell(grid, start_row, answer_column, is_group=False)
+    Parser -> Grid : merged_range_at(start_row, answer_column)
+    note right of Parser
+      屬於合併範圍時取左上角，否則為該格
+    end note
+    Parser -> Parser : Question(SINGLE, [Blank(None, cell, uses_fallback=False)])
+  else 標籤從 1 開始連續遞增：題組（AC-002、AC-013）
+    loop 每個標籤所在列 label_row
+      Parser -> Parser : _resolve_answer_cell(grid, label_row, answer_column, is_group=True)
+      Parser -> Grid : merged_range_at(label_row, answer_column)、sheet_column_count
+      alt 標籤格與右格同屬一個合併範圍（AC-024），或右格超出工作表欄數（AC-025）
+        Parser -> Parser : 替代位置：CellPosition(label_row, answer_column)，uses_fallback=True
+      else 其他（右格有內容也照常，之後匯出覆寫）
+        Parser -> Parser : CellPosition(label_row, answer_column + 1)，uses_fallback=False
+      end
+    end
+    Parser -> Parser : Question(GROUP, [Blank(n, cell, uses_fallback)...])
+  else 標籤不從 1 開始、跳號或重複（AC-020）
+    Parser --> Service : DomainError(INVALID_BLANK_LABELS, details=題號與問題)
+  end
+end
+
+Parser --> Service : list[Question]（依學習單由上而下的順序，不含題目敘述）
+
+@enduml

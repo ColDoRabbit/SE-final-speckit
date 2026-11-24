@@ -1,0 +1,83 @@
+@startuml 002-component
+' 子功能 002：匯入 Guided Notes — 組件圖
+' 對應需求：FR-001 ~ FR-019（含 2026-11-24 clarify：FR-005 服務帳戶、FR-006 工作表、FR-011 作答位置、
+'           FR-012 題號檢查）
+' 與 001 一致：沿用 001 的組件名稱；標示 <<001>> 者為 001 既有組件，<<001 擴充>> 為 001 組件新增職責
+' 部署範圍：單一電腦，伺服器只監聽 127.0.0.1；只有讀寫試算表時連線到 Google
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam componentStyle rectangle
+title 子功能 002：匯入 Guided Notes — 組件圖
+
+actor "老師" as Teacher
+actor "學生" as Student
+
+package "瀏覽器分頁（static/，原生 JavaScript，僅負責呈現）" as Frontend {
+  component "TeacherConsoleView <<001 擴充>>\n老師管理畫面" as TeacherConsoleView
+  component "QuestionImportPanel\n試算表網址輸入、題目清單" as QuestionImportPanel
+  component "TabIdentity <<001>>\n分頁身分（sessionStorage token）" as TabIdentity
+  component "GroupWaitingView <<001>>\n組別等待畫面" as GroupWaitingView
+}
+
+package "伺服器（FastAPI，127.0.0.1，唯一權威）" as Server {
+  package "api（HTTP）" {
+    component "QuestionController\n/api/teacher/questions" as QuestionController
+    component "RoleGuard <<001>>\n角色授權檢查" as RoleGuard
+  }
+  package "services" {
+    component "QuestionImportService\n匯入流程：檢查狀態、讀取、\n解析、整份取代" as QuestionImportService
+    component "GuidedNotesParser\n依標題列與題號動態定位\n（純函式，不連線）" as GuidedNotesParser
+  }
+  package "repositories（僅記憶體）" {
+    component "SessionStore <<001>>\n分頁 token 與角色" as SessionStore
+    database "ActivityRepository <<001>>\n活動／組別" as ActivityRepository
+    database "QuestionRepository\n各活動的題目清單" as QuestionRepository
+  }
+  package "integrations" {
+    component "SpreadsheetGateway\n試算表讀取介面" as SpreadsheetGateway
+    component "GoogleSheetsGateway\n以服務帳戶讀取網址所指工作表的\n內容、合併儲存格與權限" as GoogleSheetsGateway
+  }
+  package "infra" {
+    component "Clock <<001>>\n伺服器時間" as Clock
+    component "Settings <<001 擴充>>\n讀取 .env（新增 Google 憑證路徑）" as Settings
+  }
+}
+
+component "LocalConfig\n本機 .env 與 Google 服務帳戶\n金鑰檔（皆不進版控）" as LocalConfig
+cloud "Google Sheets\n老師的線上學習單" as GoogleSheets
+
+Teacher --> TeacherConsoleView
+Student --> GroupWaitingView
+
+TeacherConsoleView --> QuestionImportPanel : 目前活動為準備中時顯示匯入
+QuestionImportPanel --> TabIdentity : 取得 token
+QuestionImportPanel --> QuestionController : Bearer token：POST import {sheet_url}、\nGET 題目清單
+
+QuestionController --> RoleGuard : 每次請求檢查老師角色（FR-001）
+RoleGuard --> SessionStore
+QuestionController --> QuestionImportService
+
+QuestionImportService --> ActivityRepository : 目前活動與狀態（FR-002）
+QuestionImportService --> SpreadsheetGateway : fetch_worksheet
+QuestionImportService --> GuidedNotesParser : parse(grid)
+QuestionImportService --> QuestionRepository : 整份取代（FR-014）
+QuestionImportService --> Clock : imported_at
+
+SpreadsheetGateway <|.. GoogleSheetsGateway
+GoogleSheetsGateway --> Settings : 憑證路徑
+Settings --> LocalConfig
+GoogleSheetsGateway --> GoogleSheets : HTTPS：讀取工作表值、\n合併儲存格、檢查編輯權限
+
+note bottom of GroupWaitingView
+  學生端不接收任何題目資訊（FR-003）：
+  本子功能不新增推播給學生的事件，
+  題目 API 只允許老師
+end note
+
+note right of SpreadsheetGateway
+  測試以假的 Gateway 提供模擬試算表內容，
+  不連線 Google、不使用真實憑證（憲章原則 III）；
+  後續匯出子功能在此介面加入寫回方法
+end note
+
+@enduml
