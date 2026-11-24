@@ -44,7 +44,8 @@ async def get_me(session: CurrentSession, request: Request) -> MeResponse:
     group = next((g for g in activity.groups if g.group_id == participant.group_id), None)
     if group is None:
         return MeResponse(role=session.role, participant=None)
-    online = participant.is_online(
+    # 已結束活動的學生不再計入任何組別（FR-022）。
+    online = activity.is_joinable() and participant.is_online(
         container.clock.monotonic(), container.membership_service.PRESENCE_TIMEOUT_SECONDS
     )
     return MeResponse(

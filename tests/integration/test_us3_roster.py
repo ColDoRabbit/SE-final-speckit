@@ -182,6 +182,30 @@ def test_ac_026_closed_tab_expires_after_timeout(
         ws.__exit__(None, None, None)
 
 
+def test_fr_022_ended_activity_counts_no_students(
+    client: TestClient,
+    auth_header: Header,
+    teacher_token: str,
+    activity: Any,
+    join: Callable[..., str],
+) -> None:
+    student = join("第一組", "小明")
+    created = client.post(
+        "/api/teacher/activities",
+        json={"group_names": ["甲", "乙"], "confirm_end_current": True},
+        headers=auth_header(teacher_token),
+    )
+    assert created.status_code == 201
+
+    roster = _roster(client, auth_header(teacher_token), activity.activity_id)
+    assert _counts(roster) == {"第一組": 0, "第二組": 0, "第三組": 0}
+    assert all(group["member_nicknames"] == [] for group in roster["groups"])
+
+    me = client.get("/api/sessions/me", headers=auth_header(student)).json()
+    assert me["participant"]["activity"]["status"] == "ENDED"
+    assert me["participant"]["online"] is False
+
+
 def test_ac_011_student_cannot_read_roster(
     client: TestClient, auth_header: Header, student_token: str, activity: Any
 ) -> None:

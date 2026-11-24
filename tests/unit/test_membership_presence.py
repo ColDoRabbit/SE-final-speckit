@@ -136,6 +136,18 @@ def test_expire_stale_publishes_once_per_changed_activity(env: Env) -> None:
     assert len(env.publisher.rosters()) == before + 1
 
 
+def test_fr_022_ended_activity_members_are_not_online(env: Env) -> None:
+    env.join("s1")
+    env.join("s2", group="第二組")
+    env.activity.end()
+    env.service.heartbeat(student("s1"))  # 學生分頁的 heartbeat 仍會持續送達
+    assert env.service.list_online_members("act") == {}
+
+    assert env.service.expire_stale() == {"act"}  # 人數由 1/1 變為 0/0，推播一次
+    assert _counts(env.publisher.rosters()[-1][0]) == {"第一組": 0, "第二組": 0}
+    assert env.service.expire_stale() == set()
+
+
 def test_rejoin_after_timeout_counts_again(env: Env) -> None:
     env.join("s1")
     env.clock.advance(31)

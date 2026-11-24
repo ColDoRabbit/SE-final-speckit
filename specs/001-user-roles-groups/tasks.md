@@ -763,3 +763,11 @@ Task: "T071 撰寫 US3 契約測試，檔案：tests/contract/test_us3_contract.
 - 每完成一個任務或一組相關任務就 commit；commit 前確認 `.env` 未被加入。
 - 若實作時發現圖表需要調整，必須同步更新 `.puml`，並以
   `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG（憲章原則 VIII，1.0.1）。
+
+---
+
+## Phase 7: Convergence
+
+- [X] T086 讓已結束活動的學生不再計入任何組別：`MembershipService.list_online_members` 對狀態為 ENDED 的活動回傳空結果，`/api/sessions/me` 對已結束活動的參與者回傳 `online: false`，並補上單元與整合測試（結束活動後 GET 該活動 roster 各組 0 人），檔案：src/quiz_app/services/membership_service.py、src/quiz_app/api/auth_controller.py、tests/unit/test_membership_presence.py、tests/integration/test_us3_roster.py per FR-022 (partial)
+- [X] T087 補上「進行中時離開後重新加入只能回原組別」的自動化測試：離開後改選其他組別回傳 409 `GROUP_LOCKED`，改回原組別成功，檔案：tests/integration/test_us2_student_join.py per FR-017、Constitution III (partial)
+- [X] T088 修正 `ActivityService.create_activity` 的 docstring，使處理順序與實作及 T044 一致（先產生活動代碼，再結束舊活動並推播），檔案：src/quiz_app/services/activity_service.py per plan: T044 處理順序、Constitution VII (contradicts)

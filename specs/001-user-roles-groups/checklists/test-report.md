@@ -19,10 +19,11 @@ python -m pytest
 ```
 
 ```text
-======================= 177 passed, 1 warning in 3.38s ========================
+======================= 180 passed, 1 warning in 4.38s ========================
 ```
 
-- **通過 177、失敗 0、略過 0。**
+- **通過 180、失敗 0、略過 0。** 含 Phase 7 Convergence（T086～T088）新增的 3 個測試；連續執行 3 次
+  結果相同。
 - **警告 1 則**：Starlette 的棄用提示（`starlette.testclient` 建議改裝 `httpx2`）。來自第三方套件，
   不影響測試結果。
 
@@ -30,11 +31,11 @@ python -m pytest
 
 | 類別 | 目錄 | pytest 測試數 |
 |------|------|--------------:|
-| 單元測試 | `tests/unit/` | 94 |
-| 整合測試 | `tests/integration/` | 57 |
+| 單元測試 | `tests/unit/` | 95 |
+| 整合測試 | `tests/integration/` | 59 |
 | 契約測試 | `tests/contract/` | 25 |
 | 前端測試 | `tests/frontend/` | 1（內含 24 個 `node --test` 測試，24 個全部通過） |
-| **合計** | | **177** |
+| **合計** | | **180** |
 
 前端測試由 `tests/frontend/test_node_suite.py` 呼叫 `node --test`，因此 `python -m pytest` 這一個指令
 即涵蓋後端與前端。
@@ -90,6 +91,8 @@ spec.md 目前有 27 條驗收準則（AC-021、AC-024、AC-025 已在範圍調�
 | 項目 | 測試 |
 |------|------|
 | SC-003（40 名學生分 6 組，人數正確） | `tests/integration/test_sc_003_scale.py` |
+| FR-017：進行中離開後只能回原組別（T087） | `tests/integration/test_us2_student_join.py::test_fr_017_rejoin_after_leave_while_in_progress_only_original_group` |
+| FR-022：已結束活動不計入任何學生（T086） | `tests/unit/test_membership_presence.py::test_fr_022_ended_activity_members_are_not_online`<br>`tests/integration/test_us3_roster.py::test_fr_022_ended_activity_counts_no_students` |
 | 憲章原則 II：log 不含通行碼與 token | `tests/integration/test_no_secrets_in_logs.py`（2 個測試） |
 | 憲章原則 VIII：圖表與程式雙向一致 | `tests/unit/test_verify_diagrams.py`（12 個測試）與 `scripts/verify_diagrams.py` |
 | HTTP／WebSocket 契約 | `tests/contract/`（25 個測試） |

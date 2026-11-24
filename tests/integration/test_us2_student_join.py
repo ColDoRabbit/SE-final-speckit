@@ -131,6 +131,26 @@ def test_ac_020_switch_group_while_in_progress_rejected(
     assert me["participant"]["group"]["name"] == "第一組"
 
 
+def test_fr_017_rejoin_after_leave_while_in_progress_only_original_group(
+    client: TestClient, auth_header: Header, student_token: str, activity: Any
+) -> None:
+    header = auth_header(student_token)
+    assert _join(client, header, activity.join_code, group="第一組").status_code == 200
+    activity.status = "IN_PROGRESS"
+    assert client.post("/api/leave", headers=header).status_code == 204
+
+    other = _join(client, header, activity.join_code, group="第二組")
+    assert other.status_code == 409
+    assert _error(other)["code"] == "GROUP_LOCKED"
+    assert _error(other)["message"] == "活動已開始，無法更換組別。"
+
+    original = _join(client, header, activity.join_code, group="第一組")
+    assert original.status_code == 200
+    me = client.get("/api/sessions/me", headers=header).json()
+    assert me["participant"]["group"]["name"] == "第一組"
+    assert me["participant"]["online"] is True
+
+
 def test_ac_028_duplicate_nickname_allowed(
     client: TestClient,
     auth_header: Header,

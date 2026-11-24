@@ -121,7 +121,14 @@ class MembershipService:
         return activity.status if activity is not None else None
 
     def list_online_members(self, activity_id: str) -> dict[str, list[Participant]]:
-        """以 group_id 分組的在線參與者（未按離開且 30 秒內有連繫，FR-012）。"""
+        """以 group_id 分組的在線參與者（未按離開且 30 秒內有連繫，FR-012）。
+
+        已結束的活動不計入任何學生（FR-022）：學生回到加入畫面後 heartbeat 仍會更新 last_seen，
+        因此不能只看 last_seen。
+        """
+        activity = self._activity_repository.find_activity_by_id(activity_id)
+        if activity is None or not activity.is_joinable():
+            return {}
         now = self._clock.monotonic()
         members: dict[str, list[Participant]] = {}
         for participant in self._participant_registry.list_by_activity(activity_id):

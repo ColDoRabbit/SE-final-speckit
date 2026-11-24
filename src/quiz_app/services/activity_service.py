@@ -44,7 +44,10 @@ class ActivityService:
     def create_activity(
         self, session: Session, group_names: list[str], confirm_end_current: bool
     ) -> Activity:
-        """依 tasks T044 的順序：確認 → 驗證 → 結束舊活動並推播 → 產生代碼 → 儲存。"""
+        """依 tasks T044 的順序：確認 → 驗證 → 產生代碼 → 結束舊活動並推播 → 儲存。
+
+        代碼在結束舊活動之前產生，產生失敗時舊活動不受影響。
+        """
         self._require_teacher(session)
         current = self._activity_repository.find_current_activity()
         if current is not None and not confirm_end_current:
