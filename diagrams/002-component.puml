@@ -16,6 +16,7 @@ package "瀏覽器分頁（static/，原生 JavaScript，僅負責呈現）" as 
   component "TeacherConsoleView <<001 擴充>>\n老師管理畫面" as TeacherConsoleView
   component "QuestionImportPanel\n試算表網址輸入、題目清單" as QuestionImportPanel
   component "TabIdentity <<001>>\n分頁身分（sessionStorage token）" as TabIdentity
+  component "ViewState <<001 擴充>>\n畫面狀態純函式（新增 questionPanelState）" as ViewState
   component "GroupWaitingView <<001>>\n組別等待畫面" as GroupWaitingView
 }
 
@@ -34,16 +35,16 @@ package "伺服器（FastAPI，127.0.0.1，唯一權威）" as Server {
     database "QuestionRepository\n各活動的題目清單" as QuestionRepository
   }
   package "integrations" {
-    component "SpreadsheetGateway\n試算表讀取介面" as SpreadsheetGateway
-    component "GoogleSheetsGateway\n以服務帳戶讀取網址所指工作表的\n內容、合併儲存格與權限" as GoogleSheetsGateway
+    component "GuidedNotesGateway\n試算表讀寫介面（寫入為預留）" as GuidedNotesGateway
+    component "GoogleSheetsGateway\ngoogle-auth 服務帳戶＋Sheets／Drive REST：\n工作表內容、合併儲存格、權限" as GoogleSheetsGateway
   }
   package "infra" {
     component "Clock <<001>>\n伺服器時間" as Clock
-    component "Settings <<001 擴充>>\n讀取 .env（新增 Google 憑證路徑）" as Settings
+    component "Settings <<001 擴充>>\n讀取 .env（新增 GOOGLE_SERVICE_ACCOUNT_FILE）" as Settings
   }
 }
 
-component "LocalConfig\n本機 .env 與 Google 服務帳戶\n金鑰檔（皆不進版控）" as LocalConfig
+component "LocalConfig <<001 擴充>>\n本機 .env 與專案外的服務帳戶\n金鑰檔（皆不進版控）" as LocalConfig
 cloud "Google Sheets\n老師的線上學習單" as GoogleSheets
 
 Teacher --> TeacherConsoleView
@@ -51,6 +52,7 @@ Student --> GroupWaitingView
 
 TeacherConsoleView --> QuestionImportPanel : 目前活動為準備中時顯示匯入
 QuestionImportPanel --> TabIdentity : 取得 token
+QuestionImportPanel --> ViewState : 可否匯入、要顯示的提醒
 QuestionImportPanel --> QuestionController : Bearer token：POST import {sheet_url}、\nGET 題目清單
 
 QuestionController --> RoleGuard : 每次請求檢查老師角色（FR-001）
@@ -58,12 +60,12 @@ RoleGuard --> SessionStore
 QuestionController --> QuestionImportService
 
 QuestionImportService --> ActivityRepository : 目前活動與狀態（FR-002）
-QuestionImportService --> SpreadsheetGateway : fetch_worksheet
+QuestionImportService --> GuidedNotesGateway : fetch_worksheet、\nservice_account_email
 QuestionImportService --> GuidedNotesParser : parse(grid)
 QuestionImportService --> QuestionRepository : 整份取代（FR-014）
 QuestionImportService --> Clock : imported_at
 
-SpreadsheetGateway <|.. GoogleSheetsGateway
+GuidedNotesGateway <|.. GoogleSheetsGateway
 GoogleSheetsGateway --> Settings : 憑證路徑
 Settings --> LocalConfig
 GoogleSheetsGateway --> GoogleSheets : HTTPS：讀取工作表值、\n合併儲存格、檢查編輯權限
@@ -74,10 +76,11 @@ note bottom of GroupWaitingView
   題目 API 只允許老師
 end note
 
-note right of SpreadsheetGateway
-  測試以假的 Gateway 提供模擬試算表內容，
-  不連線 Google、不使用真實憑證（憲章原則 III）；
-  後續匯出子功能在此介面加入寫回方法
+note right of GuidedNotesGateway
+  測試以 FakeGuidedNotesGateway 提供模擬試算表
+  （含合併儲存格與欄數），不連線 Google、
+  不使用真實憑證（憲章原則 III）；
+  write_cells 預留給後續匯出子功能
 end note
 
 @enduml

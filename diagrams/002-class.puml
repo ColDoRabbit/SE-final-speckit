@@ -27,6 +27,7 @@ package "domain" {
     DUPLICATE_QUESTION_NUMBER
     NO_CURRENT_ACTIVITY
     ACTIVITY_NOT_PREPARING
+    ACTIVITY_CHANGED
   }
   note right of ErrorCode
     只列出新增成員；001 既有成員不變。
@@ -53,6 +54,7 @@ package "domain" {
   class SheetSource {
     + url: str
     + spreadsheet_id: str
+    + spreadsheet_title: str
     + worksheet_id: int
     + worksheet_title: str
   }
@@ -132,13 +134,24 @@ package "domain" {
     + questions: list[Question]
     + imported_at: datetime
     + writable: bool
+    + service_account_email: str | None
     + missing_numbers(): list[int]
     + to_summary_payload(): dict[str, object]
   }
   note bottom of QuestionSet
     一個活動最多一份；重新匯入整份取代（FR-014）。
     不保存題目敘述（FR-015）。
-    missing_numbers：1 到最大題號之間缺少的題號（FR-012 提醒）
+    missing_numbers：1 到最大題號之間缺少的題號（FR-012 提醒）；
+    service_account_email：writable 為 False 時應分享的帳戶
+  end note
+
+  class CellWrite {
+    + cell: CellPosition
+    + text: str
+  }
+  note bottom of CellWrite
+    預留給後續匯出子功能：
+    寫入一個儲存格的完整文字
   end note
 }
 
@@ -185,33 +198,44 @@ package "repositories（僅記憶體）" {
 }
 
 package "integrations" {
-  interface SpreadsheetGateway {
+  interface GuidedNotesGateway {
     + fetch_worksheet(sheet_url: SheetUrl): WorksheetSnapshot
+    + service_account_email(): str
+    + write_cells(source: SheetSource, writes: list[CellWrite]): None
   }
-  note right of SpreadsheetGateway
-    async；以服務帳戶讀取網址 gid 所指的工作表，
-    沒有 gid 時讀第一個工作表（FR-005、FR-006）；
-    回傳顯示文字、合併儲存格與工作表總欄數。
-    失敗時拋出 DomainError：GOOGLE_NOT_CONFIGURED、
-    SHEET_NOT_FOUND、WORKSHEET_NOT_FOUND、
-    SHEET_ACCESS_DENIED、SHEET_UNAVAILABLE
+  note right of GuidedNotesGateway
+    fetch_worksheet、write_cells 為 async。
+    fetch_worksheet：讀取網址 gid 所指的工作表，沒有 gid 時
+    讀第一個工作表（FR-006）；回傳顯示文字、合併儲存格、
+    工作表總欄數與編輯權限。失敗時拋出 DomainError：
+    GOOGLE_NOT_CONFIGURED、SHEET_NOT_FOUND、WORKSHEET_NOT_FOUND、
+    SHEET_ACCESS_DENIED、SHEET_UNAVAILABLE（FR-005）。
+    write_cells：預留給後續匯出子功能。
+    測試以 FakeGuidedNotesGateway（tests/support）取代
   end note
 
   class GoogleSheetsGateway {
     + service_account_email(): str
     + fetch_worksheet(sheet_url: SheetUrl): WorksheetSnapshot
+    + write_cells(source: SheetSource, writes: list[CellWrite]): None
   }
+  note bottom of GoogleSheetsGateway
+    google-auth 服務帳戶憑證（第一次使用時載入）＋
+    AuthorizedSession 呼叫 Sheets／Drive REST API；
+    同步請求以 asyncio.to_thread 執行（research R-12）
+  end note
 }
 
 package "infra" {
   interface Clock <<001>>
 
   class Settings <<001 擴充>> {
-    + google_credentials_file: Path | None
+    + google_service_account_file: Path | None
   }
   note bottom of Settings
-    金鑰檔路徑來自 .env；金鑰檔與 .env 皆不進版控，
-    log 與錯誤訊息不得包含金鑰內容（憲章原則 II）
+    來自 .env 的 GOOGLE_SERVICE_ACCOUNT_FILE；金鑰檔放在
+    專案外、.env 不進版控；log 與錯誤訊息不得包含
+    金鑰內容（憲章原則 II）
   end note
 }
 
@@ -233,7 +257,7 @@ GuidedNotesParser ..> Question : 產生
 GuidedNotesParser ..> DomainError : HEADER_NOT_FOUND、NO_QUESTIONS、\nINVALID_BLANK_LABELS、DUPLICATE_QUESTION_NUMBER
 
 QuestionImportService --> ActivityRepository : 目前活動
-QuestionImportService --> SpreadsheetGateway
+QuestionImportService --> GuidedNotesGateway : fetch_worksheet、\nservice_account_email
 QuestionImportService --> GuidedNotesParser
 QuestionImportService --> QuestionRepository
 QuestionImportService --> Clock : imported_at
@@ -241,8 +265,10 @@ QuestionImportService ..> SheetUrl : parse
 QuestionImportService ..> QuestionSet : 建立
 QuestionImportService ..> Session : 檢查老師角色
 
-SpreadsheetGateway <|.. GoogleSheetsGateway
-SpreadsheetGateway ..> WorksheetSnapshot : 回傳
+GuidedNotesGateway <|.. GoogleSheetsGateway
+GuidedNotesGateway ..> WorksheetSnapshot : 回傳
+GuidedNotesGateway ..> CellWrite : 寫入（預留）
+CellWrite --> CellPosition
 GoogleSheetsGateway --> Settings : 憑證路徑
 QuestionRepository o-- QuestionSet
 @enduml

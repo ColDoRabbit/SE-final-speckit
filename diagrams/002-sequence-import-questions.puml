@@ -3,7 +3,7 @@
 ' 對應：US-01、US-02；FR-001 ~ FR-007、FR-012 ~ FR-014、FR-018、FR-019；
 '       AC-001 ~ AC-008、AC-010、AC-011、AC-014 ~ AC-017、AC-019、AC-023、AC-024、AC-027 ~ AC-031
 ' 與 001 一致：HTTP API 以 Authorization: Bearer <token> 識別分頁，RoleGuard 每次請求檢查角色
-' HTTP 狀態碼為暫定，於 plan 的 contracts 定案
+' HTTP 狀態碼與錯誤碼見 specs/002-guided-notes-import/contracts/http-api.md
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：老師匯入題目與查看題目清單（US-01、US-02）
 
@@ -14,7 +14,7 @@ participant "RoleGuard" as RoleGuard
 participant "QuestionImportService" as Service
 database "ActivityRepository" as ActivityRepository
 participant "SheetUrl" as SheetUrl
-participant "SpreadsheetGateway\n（GoogleSheetsGateway）" as Gateway
+participant "GuidedNotesGateway\n（GoogleSheetsGateway）" as Gateway
 participant "GuidedNotesParser" as Parser
 database "QuestionRepository" as QuestionRepository
 participant "Google Sheets" as Google
@@ -50,11 +50,11 @@ else 老師
         以服務帳戶存取（FR-005）；讀網址 gid 所指的
         工作表，沒有 gid 時讀第一個工作表（FR-006）
       end note
-      Gateway -> Google : 讀取工作表的值、合併儲存格、總欄數與編輯權限
+      Gateway -> Google : Sheets：工作表清單、合併儲存格、總欄數；\nSheets：儲存格顯示文字；Drive：canModifyContent
       alt 未設定憑證（AC-017）／找不到試算表或工作表（AC-031）／沒有權限（AC-004）／無法連線
         Gateway --> Service : DomainError(GOOGLE_NOT_CONFIGURED／SHEET_NOT_FOUND／\nWORKSHEET_NOT_FOUND／SHEET_ACCESS_DENIED／SHEET_UNAVAILABLE)
         Service --> QuestionController : DomainError
-        QuestionController --> Panel : 503／422／403／502，說明原因與修正方式\n（沒有權限時列出應分享的系統帳戶），題目不變
+        QuestionController --> Panel : 503（未設定憑證）／422（找不到、沒有權限）／502（無法連線），\n說明原因與修正方式（沒有權限時列出應分享的服務帳戶），題目不變
       else 讀取成功
         Google --> Gateway : 工作表內容、權限
         Gateway --> Service : WorksheetSnapshot(source, grid, writable)
@@ -72,12 +72,15 @@ else 老師
           Service -> ActivityRepository : find_current_activity()
           alt 活動已改變或不在準備中（AC-023）
             Service -> Service : 丟棄這次結果
-            Service --> QuestionController : DomainError(ACTIVITY_NOT_PREPARING)
-            QuestionController --> Panel : 409，題目不變
+            Service --> QuestionController : DomainError(ACTIVITY_CHANGED)
+            QuestionController --> Panel : 409「匯入期間活動已改變…」，題目不變
           else 仍為同一個準備中的活動
+            opt writable 為 False
+              Service -> Gateway : service_account_email()
+            end
             Service -> QuestionRepository : save(QuestionSet)（整份取代，AC-008）
             Service --> QuestionController : QuestionSet
-            QuestionController --> Panel : 200 {題目清單摘要, writable, missing_numbers}
+            QuestionController --> Panel : 200 {question_set: QuestionSetView}\n（含 writable、service_account_email、missing_numbers）
             Panel --> Teacher : 顯示總題數、工作表名稱與每題的題號、題型、子填空數（AC-001、AC-002）
             opt 有題目使用替代位置（AC-024）
               Panel --> Teacher : 在該題標示「答案會接在標籤後面寫入」
