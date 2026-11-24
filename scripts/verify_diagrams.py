@@ -5,7 +5,8 @@
 
 多份圖表時，同名類別的方法與列舉成員取聯集（例如 002 圖中的 `<<001 擴充>>` 只列新增成員，
 `<<001>>` 只是引用）；組件名稱比對前去除 `<<…>>` 標記；多份 plan 的對應表合併。
-預設檢查的子功能由 `ACTIVE_FEATURES` 決定。
+預設檢查的子功能由 `ACTIVE_FEATURES` 決定；尚未啟用的子功能的類別圖只作為「參考圖」：
+程式中的類別可以記載在參考圖中，但參考圖的元素尚未要求存在於程式（002 research R-20）。
 
 用法：`python scripts/verify_diagrams.py`
 全部一致時印出「圖表與程式一致」並以 0 結束；否則逐項列出差異（標明方向）並以 1 結束。
@@ -57,6 +58,7 @@ class DiagramVerifier:
     """執行三項比對並收集差異訊息。
 
     `class_diagram`、`component_diagram`、`plan` 可為單一路徑或多個路徑。
+    `reference_diagrams` 只用於「程式 → 類別圖」方向（尚未啟用的子功能）。
     """
 
     class_diagram: Path | list[Path]
@@ -65,13 +67,17 @@ class DiagramVerifier:
     plan: Path | list[Path]
     repo_root: Path
     issues: list[str] = field(default_factory=list)
+    reference_diagrams: list[Path] = field(default_factory=list)
 
     # ---------- 類別圖解析 ----------
 
-    def parse_class_diagram(self) -> dict[str, ClassSpec]:
-        """讀取所有類別圖；同名類別的成員合併。"""
+    def parse_class_diagram(self, include_reference: bool = False) -> dict[str, ClassSpec]:
+        """讀取所有類別圖；同名類別的成員合併。`include_reference` 時一併讀取參考圖。"""
         specs: dict[str, ClassSpec] = {}
-        for diagram in _as_list(self.class_diagram):
+        diagrams = _as_list(self.class_diagram)
+        if include_reference:
+            diagrams += self.reference_diagrams
+        for diagram in diagrams:
             self._parse_one_class_diagram(diagram, specs)
         return specs
 
@@ -149,6 +155,7 @@ class DiagramVerifier:
 
     def check_class_diagram(self) -> None:
         diagram = self.parse_class_diagram()
+        documentation = self.parse_class_diagram(include_reference=True)
         all_code = self.index_code(packages=None)
         checked_code = self.index_code(packages=CHECKED_PACKAGES)
 
@@ -165,7 +172,7 @@ class DiagramVerifier:
         for name, code in checked_code.items():
             if name.startswith("_"):
                 continue
-            documented = diagram.get(name)
+            documented = documentation.get(name)
             if documented is None:
                 self.issues.append(f"程式 → 類別圖：類別圖缺少類別 {name}（{code.location}）")
                 continue
@@ -318,6 +325,11 @@ def main(argv: list[str] | None = None) -> int:
         src_root=args.src or root / "src" / "quiz_app",
         plan=args.plan or default_plans,
         repo_root=root,
+        reference_diagrams=[
+            diagram
+            for diagram in sorted(diagrams.glob("*-class.puml"))
+            if diagram.name.split("-", 1)[0] not in ACTIVE_FEATURES
+        ],
     )
     return verifier.run()
 

@@ -205,6 +205,10 @@
   - **分兩階段啟用**：預設要檢查的子功能以 `ACTIVE_FEATURES` 指定。Setup 階段（tasks T005）只有
     `("001",)`，因為 002 的程式要到各 Phase 完成後才存在，若一開始就檢查 002，`test_current_code_matches_diagrams`
     會讓每個 Phase 關卡都失敗；Polish 階段（tasks T049）改為 `("001", "002")`。
+  - **參考圖**（實作 Phase 2 時補充）：尚未啟用的子功能的類別圖（例如 T049 前的 `002-class.puml`）只用於
+    「程式 → 類別圖」方向。002 的類別在各 Phase 逐步出現時，必須已記載在 002 的類別圖中，否則仍會回報；
+    但 002 圖中尚未實作的元素在 T049 之前不要求存在。若沒有這條規則，Phase 2 新增的 domain 類別會因為
+    不在 001 圖中而讓關卡失敗。
   - 組件名稱去除 `<<…>>` 標記後再比對。
   - `CHECKED_PACKAGES` 加入 `integrations`。
   - 命令列參數 `--class-diagram`、`--component-diagram`、`--plan` 改為可重複，001 既有的

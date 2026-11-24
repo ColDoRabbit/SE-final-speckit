@@ -1,8 +1,9 @@
 // 老師管理畫面（TeacherConsoleView；FR-003、FR-010 ~ FR-013；AC-003 ~ AC-005、AC-012 ~ AC-014、
-// AC-018、AC-022、AC-026、AC-027、AC-029）。
+// AC-018、AC-022、AC-026、AC-027、AC-029；子功能 002 的題目匯入面板）。
 // 畫面只負責呈現；權限、活動狀態與人數一律以伺服器回應為準（憲章原則 IV）。
 
 import { request, showError } from "./api_client.js";
+import { mountQuestionImportPanel } from "./question_import_panel.js";
 import { createRealtimeClient } from "./realtime_client.js";
 import { clearToken, getToken, init } from "./tab_identity.js";
 import { teacherPageState } from "./view_state.js";
@@ -23,7 +24,11 @@ const elements = {
   createForm: document.getElementById("create-form"),
   groupNames: document.getElementById("group-names"),
   error: document.getElementById("error"),
+  questionsSection: document.getElementById("questions-section"),
 };
+
+// 模組載入時就綁定匯入表單（與建立活動表單相同理由）。
+const questionPanel = mountQuestionImportPanel(elements.questionsSection, { request, showError });
 
 let currentActivity = null;
 
@@ -69,6 +74,10 @@ async function loadRoster(activityId) {
 }
 
 function renderActivity(activity) {
+  if (!isCurrent(activity.activity_id)) {
+    // 新活動沒有題目（子功能 002 FR-016）
+    questionPanel.reset();
+  }
   currentActivity = activity;
   elements.activitySection.hidden = false;
   elements.joinCode.textContent = activity.join_code;
@@ -79,12 +88,14 @@ function renderActivity(activity) {
   );
   elements.createTitle.textContent = "建立新活動（目前活動將結束）";
   elements.createSection.hidden = false;
+  questionPanel.show();
   loadRoster(activity.activity_id);
 }
 
 function renderEmpty() {
   currentActivity = null;
   elements.activitySection.hidden = true;
+  questionPanel.hide();
   elements.createTitle.textContent = "建立活動";
   elements.createSection.hidden = false;
 }
@@ -92,6 +103,7 @@ function renderEmpty() {
 function renderForbidden() {
   // 只顯示「權限不足」，不渲染任何活動元素（FR-013）。
   elements.activitySection.remove();
+  elements.questionsSection.remove();
   elements.createSection.remove();
   elements.forbidden.hidden = false;
 }

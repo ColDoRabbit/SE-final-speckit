@@ -163,3 +163,27 @@ button.secondary {
   letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
 }
+
+/* 題目匯入（子功能 002） */
+#questions-section {
+  margin-top: 24px;
+}
+
+#questions-section form .hint {
+  margin: 0;
+}
+
+.question-summary p {
+  margin: 12px 0;
+  font-weight: 600;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* 錯誤細節可能含長網址，窄螢幕時換行，不產生水平捲軸 */
+.error li {
+  overflow-wrap: anywhere;
+}

@@ -10,6 +10,7 @@
 
 | 欄位 | 型別 | 規則 |
 |------|------|------|
+| `url` | `str` | 老師輸入的網址（去除前後空白），之後存入 `SheetSource.url` |
 | `spreadsheet_id` | `str` | `[A-Za-z0-9_-]{20,}`，取自 `/spreadsheets/d/{id}/` |
 | `worksheet_id` | `int \| None` | 網址中的 `gid`；沒有時為 `None`，代表讀第一個工作表 |
 

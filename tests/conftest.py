@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from fastapi.testclient import TestClient
 
 TEST_PASSCODE = "test-pass"
+# 假的 Google 試算表網址（id 為 44 字元的假值，不對應任何真實試算表）。
+SHEET_ID = "1FakeSpreadsheetId0123456789abcdefghijklmnop"
+SHEET_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit"
 WS_AUTH_TIMEOUT_SECONDS = 0.2
 SWEEP_INTERVAL_SECONDS = 0.05
 
@@ -49,14 +52,27 @@ def settings() -> Any:
     from quiz_app.infra.settings import Settings
 
     # _env_file=None：不讀取開發者本機的 .env，測試只用假通行碼。
-    return Settings(_env_file=None, teacher_passcode=TEST_PASSCODE)  # type: ignore[call-arg]
+    # google_service_account_file=None：明確停用，避免讀到系統環境變數中的真實金鑰（002 T015）。
+    return Settings(  # type: ignore[call-arg]
+        _env_file=None, teacher_passcode=TEST_PASSCODE, google_service_account_file=None
+    )
 
 
 @pytest.fixture
-def app(settings: Any, clock: FakeClock) -> FastAPI:
+def fake_gateway() -> Any:
+    """預設為一個工作表、6 題單題的學習單（002 research R-14）。"""
+    from support.fake_guided_notes_gateway import FakeGuidedNotesGateway
+    from support.guided_notes_builder import build_guided_notes, single
+
+    sheet = build_guided_notes([single(number) for number in range(1, 7)])
+    return FakeGuidedNotesGateway.with_grid(sheet.grid)
+
+
+@pytest.fixture
+def app(settings: Any, clock: FakeClock, fake_gateway: Any) -> FastAPI:
     from quiz_app.main import create_app
 
-    application = create_app(settings, clock)
+    application = create_app(settings, clock, fake_gateway)
     application.state.container.gateway.auth_timeout_seconds = WS_AUTH_TIMEOUT_SECONDS
     # 背景逾時檢查改為每 0.05 秒一次，讓 AC-026 測試不必真的等一秒。
     application.state.container.sweeper.INTERVAL_SECONDS = SWEEP_INTERVAL_SECONDS
@@ -127,3 +143,17 @@ def seed_activity(container: Any, clock: FakeClock) -> Callable[..., Any]:
         return activity
 
     return _seed
+
+
+@pytest.fixture
+def import_questions(
+    client: TestClient, auth_header: Callable[[str], dict[str, str]]
+) -> Callable[..., Any]:
+    """以老師 token 呼叫匯入 API，回傳 httpx 回應（002 contracts）。"""
+
+    def _import(token: str, url: str = SHEET_URL) -> Any:
+        return client.post(
+            "/api/teacher/questions/import", json={"sheet_url": url}, headers=auth_header(token)
+        )
+
+    return _import

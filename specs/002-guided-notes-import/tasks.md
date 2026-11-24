@@ -80,6 +80,7 @@ python -m pytest
   - **預設值暫時維持只有 001**（`ACTIVE_FEATURES = ("001",)`：`diagrams/001-class.puml`、
     `diagrams/001-component.puml`、`specs/001-*/plan.md`），因為 002 的程式在 Phase 6 前尚未完成；
     T049 再把 `"002"` 加入。
+  - **實作補充**：未啟用子功能的類別圖作為參考圖，只用於「程式 → 類別圖」方向（research R-20）。
   - 執行 `python scripts/verify_diagrams.py` 仍輸出「圖表與程式一致」。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。
@@ -92,7 +93,7 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T006 [P] 撰寫 domain 模型單元測試，檔案：tests/unit/test_002_question_models.py（FR-011、FR-012、FR-015、FR-018；data-model）。案例：
+- [X] T006 [P] 撰寫 domain 模型單元測試，檔案：tests/unit/test_002_question_models.py（FR-011、FR-012、FR-015、FR-018；data-model）。案例：
   - `CellPosition.to_a1()`：`(1, 1)`→`"A1"`、`(3, 26)`→`"Z3"`、`(3, 28)`→`"AB3"`、`(10, 703)`→`"AAA10"`。
   - `CellRange.contains`：邊界（四個角）為 `True`，範圍外一格為 `False`。
   - `SheetGrid.cell`：超出 `rows` 範圍或列長不足時回傳 `""`；`row_count()`＝`len(rows)`；
@@ -103,19 +104,19 @@ python -m pytest
   - `QuestionSet.to_summary_payload()` 符合 [contracts](./contracts/http-api.md) 的 `QuestionSetView`
     （`imported_at` 為 ISO 8601 UTC、`total`、`missing_numbers`、`service_account_email`），且序列化結果中
     沒有任何 `row`、`column`、`cell` 欄位。
-- [ ] T007 [P] 撰寫錯誤碼單元測試，檔案：tests/unit/test_002_error_codes.py（FR-002、FR-004、FR-005、FR-006、FR-008、FR-010、FR-012、FR-013；憲章原則 I）
+- [X] T007 [P] 撰寫錯誤碼單元測試，檔案：tests/unit/test_002_error_codes.py（FR-002、FR-004、FR-005、FR-006、FR-008、FR-010、FR-012、FR-013；憲章原則 I）
   - 以參數化測試逐一驗證 13 個新錯誤碼的 HTTP 狀態與 `message` 與 contracts 錯誤碼表**逐字相同**：
     `INVALID_SHEET_URL` 422、`GOOGLE_NOT_CONFIGURED` 503、`SHEET_NOT_FOUND` 422、`WORKSHEET_NOT_FOUND` 422、
     `SHEET_ACCESS_DENIED` 422、`SHEET_UNAVAILABLE` 502、`HEADER_NOT_FOUND` 422、`NO_QUESTIONS` 422、
     `DUPLICATE_QUESTION_NUMBER` 422、`INVALID_BLANK_LABELS` 422、`NO_CURRENT_ACTIVITY` 409、
     `ACTIVITY_NOT_PREPARING` 409、`ACTIVITY_CHANGED` 409。
   - 001 既有的 16 個錯誤碼不變。
-- [ ] T008 [P] 撰寫 `QuestionRepository` 單元測試，檔案：tests/unit/test_002_question_repository.py（FR-014、FR-016）：
+- [X] T008 [P] 撰寫 `QuestionRepository` 單元測試，檔案：tests/unit/test_002_question_repository.py（FR-014、FR-016）：
   `save` 後 `find_by_activity` 取回同一份；同一活動再次 `save` 整份取代；不同活動互不影響；未匯入的活動回 `None`。
 
 ### 實作
 
-- [ ] T009 [P] 實作 domain 模型，檔案：src/quiz_app/domain/questions.py（FR-009 ~ FR-016、FR-018；data-model）。內容如下：
+- [X] T009 [P] 實作 domain 模型，檔案：src/quiz_app/domain/questions.py（FR-009 ~ FR-016、FR-018；data-model）。內容如下：
   - 全部為 `@dataclass(frozen=True)`；`QuestionKind(StrEnum)` 成員 `SINGLE`、`GROUP`。
   - `SheetSource(url, spreadsheet_id, spreadsheet_title, worksheet_id: int, worksheet_title)`。
   - `CellRange(start_row, start_column, end_row, end_column)`：1 起算、含頭含尾，`contains(row, column)`。
@@ -129,17 +130,17 @@ python -m pytest
   - `CellWrite(cell: CellPosition, text: str)`（預留給匯出子功能）。
   - `SheetUrl` 先建立欄位 `spreadsheet_id: str`、`worksheet_id: int | None`，`parse` 於 T021 實作。
   - 模組內不得 import 任何 Google 或網路套件。
-- [ ] T010 [P] 擴充錯誤碼，檔案：src/quiz_app/domain/errors.py（憲章原則 I；contracts 錯誤碼表）：`ErrorCode` 新增 13 個成員，
+- [X] T010 [P] 擴充錯誤碼，檔案：src/quiz_app/domain/errors.py（憲章原則 I；contracts 錯誤碼表）：`ErrorCode` 新增 13 個成員，
   `_ERROR_SPECS` 加入與 contracts 逐字相同的 HTTP 狀態與 `message`；更新 docstring 的錯誤碼數量。
-- [ ] T011 [P] 實作 `QuestionRepository`，檔案：src/quiz_app/repositories/question_repository.py（FR-014、FR-016）：
+- [X] T011 [P] 實作 `QuestionRepository`，檔案：src/quiz_app/repositories/question_repository.py（FR-014、FR-016）：
   `save(question_set) -> None`（`self._sets[activity_id] = question_set`，單一指派、整份取代）、
   `find_by_activity(activity_id) -> QuestionSet | None`。
-- [ ] T012 [P] 定義 gateway 介面，檔案：src/quiz_app/integrations/guided_notes_gateway.py、src/quiz_app/integrations/__init__.py（FR-005、FR-006；research R-14）
+- [X] T012 [P] 定義 gateway 介面，檔案：src/quiz_app/integrations/guided_notes_gateway.py、src/quiz_app/integrations/__init__.py（FR-005、FR-006；research R-14）
   - `class GuidedNotesGateway(Protocol)`：`async def fetch_worksheet(self, sheet_url: SheetUrl) -> WorksheetSnapshot`、
     `def service_account_email(self) -> str`、`async def write_cells(self, source: SheetSource, writes: list[CellWrite]) -> None`。
   - docstring 寫明各方法可能拋出的 `DomainError` 錯誤碼，以及 `write_cells` 預留給匯出子功能。
   - 更新 `integrations/__init__.py` 的說明：已實作 `GuidedNotesGateway` 與 `GoogleSheetsGateway`。
-- [ ] T013 [P] 建立測試用假 gateway，檔案：tests/support/__init__.py、tests/support/fake_guided_notes_gateway.py（憲章原則 III；research R-14）。`FakeGuidedNotesGateway` 內容如下：
+- [X] T013 [P] 建立測試用假 gateway，檔案：tests/support/__init__.py、tests/support/fake_guided_notes_gateway.py（憲章原則 III；research R-14）。`FakeGuidedNotesGateway` 內容如下：
   - 建構參數：`worksheets: list[tuple[int, str, SheetGrid]]`（依順序為 `sheetId`、名稱、內容；第一個即「第一個工作表」）、
     `spreadsheet_title="測試學習單"`、`writable=True`、`email="quiz-app@example-project.iam.gserviceaccount.com"`。
   - `fetch_worksheet`：依 `SheetUrl.worksheet_id` 選擇工作表，`None` 時取第一個；找不到時拋出
@@ -147,7 +148,7 @@ python -m pytest
   - `fail_with: ErrorCode | None`：設定後 `fetch_worksheet` 直接拋出該錯誤（`SHEET_ACCESS_DENIED` 時 `details` 含 email）。
   - `on_fetch: Callable[[], None] | None`：在回傳前呼叫，用來模擬「讀取期間」活動被改變（AC-023）。
   - `fetch_count` 計數；`writes: list[tuple[SheetSource, list[CellWrite]]]` 記錄 `write_cells` 的呼叫。
-- [ ] T014 [P] 建立學習單產生器，檔案：tests/support/guided_notes_builder.py（FR-008 ~ FR-011；SC-002；research R-14）。內容如下：
+- [X] T014 [P] 建立學習單產生器，檔案：tests/support/guided_notes_builder.py（FR-008 ~ FR-011；SC-002；research R-14）。內容如下：
   - 輸入題目定義：`single(number)`、`group(number, blank_count)`，可指定題號儲存格是否合併、
     子填空標籤用全形或半形、標籤格是否與右格合併。
   - 輸出 `SheetGrid`，預設版面與助教範本一致：上方 2 列標題文字、標題列「題號｜題目｜作答｜（答案欄）」、
@@ -156,7 +157,7 @@ python -m pytest
     `extra_columns`（插入「備註」欄）、`extra_blank_rows`（AC-009）、`sheet_column_count`（預設為有內容欄數＋5，
     設為「作答」欄號時模擬作答欄是最後一欄，AC-025）。
   - 提供 `expected_answer_cell(number, label)` 回傳該填空依 FR-011 應有的 `CellPosition`，供 US3 測試比對。
-- [ ] T015 組裝與注入 gateway，檔案：src/quiz_app/main.py、tests/conftest.py（Setup；research R-14）
+- [X] T015 組裝與注入 gateway，檔案：src/quiz_app/main.py、tests/conftest.py（Setup；research R-14）
   - `AppContainer` 新增 `question_repository: QuestionRepository`、`guided_notes_gateway: GuidedNotesGateway | None`。
   - `create_app(settings=None, clock=None, guided_notes_gateway: GuidedNotesGateway | None = None)`：注入時使用注入的
     gateway（預設 `GoogleSheetsGateway` 於 T029 加入）。
@@ -177,13 +178,13 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T016 [P] [US1] 撰寫 `SheetUrl.parse` 單元測試，檔案：tests/unit/test_002_sheet_url.py（FR-004、FR-006；AC-004）。案例：
+- [X] T016 [P] [US1] 撰寫 `SheetUrl.parse` 單元測試，檔案：tests/unit/test_002_sheet_url.py（FR-004、FR-006；AC-004）。案例：
   - 接受：`…/d/{id}/edit`、`…/d/{id}/edit#gid=0`、`…/d/{id}/edit?gid=123#gid=123`、`…/d/{id}/htmlview?gid=5`、前後有空白；
     `#gid` 與 `?gid` 不同時以 `#` 後的為準；沒有 gid 時 `worksheet_id is None`。
   - 拒絕（`INVALID_SHEET_URL`，`details` 含正確網址的樣子）：空字串、只有空白、`https://example.com`、
     `http://docs.google.com/spreadsheets/d/{id}`（非 https）、Google 文件 `…/document/d/{id}`、
     發佈連結 `…/spreadsheets/d/e/2PACX-…/pubhtml`、id 少於 20 字元、`gid=abc`。
-- [ ] T017 [P] [US1] 撰寫 `GuidedNotesParser` 單元測試，檔案：tests/unit/test_002_guided_notes_parser.py（FR-008 ~ FR-013；AC-001 ~ AC-003、AC-005、AC-009、AC-010、AC-020、AC-021、AC-027、AC-028；憲章原則 V）。以 T014 產生器建立資料：
+- [X] T017 [P] [US1] 撰寫 `GuidedNotesParser` 單元測試，檔案：tests/unit/test_002_guided_notes_parser.py（FR-008 ~ FR-013；AC-001 ~ AC-003、AC-005、AC-009、AC-010、AC-020、AC-021、AC-027、AC-028；憲章原則 V）。以 T014 產生器建立資料：
   - 標題列：標題前後有空白仍可定位；三個標題分散在不同列時 `HEADER_NOT_FOUND`，`details` 列出缺少的標題；
     「作答」改成「答案」時 `details` 為「找不到「作答」。」；標題列上方有說明文字不影響；表格中重複的標題列被略過。
   - 起點列：「題號」欄為 `"3"`、`" 3 "`、`"3.0"`、`"3.00"` 都視為題號 3，`"1.0"` 視為題號 1；`"例"`、`"3.5"`、`"3.01"`、
@@ -199,7 +200,7 @@ python -m pytest
   - 標籤（1）（3）→ `INVALID_BLANK_LABELS`，`details` 指出題號（AC-020）；（2）（3）、（1）（1）同樣失敗。
   - 半形 `(1)`、`(2)`，以及全半形混用、標籤後接文字「（1）光合作用」都可辨識（AC-021）。
   - 回傳的 `Question` 物件中不含題目敘述文字（FR-015）。
-- [ ] T018 [P] [US1] 撰寫 `QuestionImportService` 單元測試，檔案：tests/unit/test_002_question_import_service.py（FR-001、FR-002、FR-014、FR-016；AC-006、AC-008、AC-011、AC-015、AC-016、AC-023）。使用 FakeClock、假 gateway 與真實 repository：
+- [X] T018 [P] [US1] 撰寫 `QuestionImportService` 單元測試，檔案：tests/unit/test_002_question_import_service.py（FR-001、FR-002、FR-014、FR-016；AC-006、AC-008、AC-011、AC-015、AC-016、AC-023）。使用 FakeClock、假 gateway 與真實 repository：
   - 沒有活動 → `NO_CURRENT_ACTIVITY`；IN_PROGRESS → `ACTIVITY_NOT_PREPARING`；兩者都**不呼叫** gateway（`fetch_count == 0`）。
   - 網址錯誤 → `INVALID_SHEET_URL`，不呼叫 gateway。
   - gateway 拋出的錯誤原樣傳出，repository 內原題目不變（AC-011）。
@@ -207,7 +208,7 @@ python -m pytest
   - 成功：`imported_at == clock.now()`；再次匯入整份取代（AC-008）；`writable=False` 時 `service_account_email` 為 gateway
     的 email，`writable=True` 時為 `None`（AC-016）。
   - 學生 session 呼叫 → `FORBIDDEN`（防禦性檢查，FR-001）。
-- [ ] T019 [P] [US1] 撰寫 US1 整合測試，檔案：tests/integration/test_002_us1_import.py（FR-001 ~ FR-014、FR-016；AC-001 ~ AC-011、AC-015 ~ AC-018、AC-020、AC-021、AC-023、AC-027 ~ AC-031）。以 `TestClient`、`seed_activity`、`fake_gateway`，每條 AC 一個 `test_002_ac_###_…`：
+- [X] T019 [P] [US1] 撰寫 US1 整合測試，檔案：tests/integration/test_002_us1_import.py（FR-001 ~ FR-014、FR-016；AC-001 ~ AC-011、AC-015 ~ AC-018、AC-020、AC-021、AC-023、AC-027 ~ AC-031）。以 `TestClient`、`seed_activity`、`fake_gateway`，每條 AC 一個 `test_002_ac_###_…`：
   - AC-001、AC-002、AC-003、AC-009：回應的 `question_set.questions` 題號、題型、子填空數正確。
   - AC-004：網址錯誤（422 `INVALID_SHEET_URL`）與 `fail_with=SHEET_ACCESS_DENIED`（422，`details` 含服務帳戶 email），之後 GET 仍為原題目。
   - AC-005、AC-010、AC-011、AC-020、AC-027：對應錯誤碼，且先匯入的 6 題保持不變。
@@ -223,18 +224,19 @@ python -m pytest
   - AC-028：題號 1、2、4、5 → 200，`missing_numbers == [3]`。
   - AC-029、AC-030、AC-031：兩個工作表（6 題、4 題）；第二個工作表的 gid → 4 題且 `worksheet_title` 為第二個名稱；
     沒有 gid → 6 題；不存在的 gid → 422 `WORKSHEET_NOT_FOUND`。
-- [ ] T020 [P] [US1] 撰寫 US1 契約測試，檔案：tests/contract/test_002_question_contract.py（contracts/http-api.md）：
+  - **實作補充**：「題目不變」與 AC-018 以 `container.question_repository` 驗證，因為查看清單的 GET 端點屬於 US2（T035）。
+- [X] T020 [P] [US1] 撰寫 US1 契約測試，檔案：tests/contract/test_002_question_contract.py（contracts/http-api.md）：
   POST 成功回應的欄位與型別符合 `QuestionSetView`；缺少 `sheet_url` → 422 `INVALID_REQUEST`（001 的錯誤格式）；
   檢查順序：活動 IN_PROGRESS 且網址錯誤時回 `ACTIVITY_NOT_PREPARING`（先檢查活動）、學生 token 且網址錯誤時回 403；
   每個 002 錯誤回應都符合 `{error: {code, message, details}}`。
 
 ### 實作
 
-- [ ] T021 [US1] 實作 `SheetUrl.parse`（靜態方法），檔案：src/quiz_app/domain/questions.py（FR-004、FR-006；research R-16）：
+- [X] T021 [US1] 實作 `SheetUrl.parse`（靜態方法），檔案：src/quiz_app/domain/questions.py（FR-004、FR-006；research R-16）：
   只接受 `https://docs.google.com/spreadsheets/d/{id}`，`{id}` 符合 `[A-Za-z0-9_-]{20,}` 且不是 `e`；`gid` 取自 `#gid=`、`?gid=`、`&gid=`，
   有多個時以 `#` 後的為準，必須為非負整數；不符時拋出 `DomainError.of(INVALID_SHEET_URL, [ValidationError("sheet_url",
   "網址應類似 https://docs.google.com/spreadsheets/d/…/edit#gid=…")])`。
-- [ ] T022 [US1] 實作 `GuidedNotesParser`，檔案：src/quiz_app/services/guided_notes_parser.py（FR-008 ~ FR-013；research R-15；憲章原則 V）。方法與類別圖相同：
+- [X] T022 [US1] 實作 `GuidedNotesParser`，檔案：src/quiz_app/services/guided_notes_parser.py（FR-008 ~ FR-013；research R-15；憲章原則 V）。方法與類別圖相同：
   - `HEADER_TITLES = ("題號", "題目", "作答")`；`parse(grid) -> list[Question]` 依序呼叫下列私有方法。
   - `_locate_header`：第一個同時含三個標題（`strip()` 後完全相等）的列；找不到時以「出現最多標題的列」決定缺少哪些標題放入 `details`。
   - `_find_question_rows`：標題列下方「題號」欄 `strip()` 後符合 `^([1-9][0-9]*)(\.0+)?$` 的列，題號取第一個群組的整數
@@ -248,17 +250,17 @@ python -m pytest
     `CellRange` 或 `column + 1 > grid.sheet_column_count` 時改用標籤格並回傳 `uses_fallback=True`（FR-011）。
   - 錯誤回報順序：`HEADER_NOT_FOUND` → `NO_QUESTIONS` → `DUPLICATE_QUESTION_NUMBER` → `INVALID_BLANK_LABELS`。
   - 不得 import Google 或網路相關模組；不得寫死任何列號、欄號或儲存格位址。
-- [ ] T023 [US1] 實作 `QuestionImportService`，檔案：src/quiz_app/services/question_import_service.py（FR-001、FR-002、FR-014、FR-016；research R-18）：
+- [X] T023 [US1] 實作 `QuestionImportService`，檔案：src/quiz_app/services/question_import_service.py（FR-001、FR-002、FR-014、FR-016；research R-18）：
   - 建構參數：`ActivityRepository`、`GuidedNotesGateway`、`GuidedNotesParser`、`QuestionRepository`、`Clock`。
   - `async import_questions(session, sheet_url) -> QuestionSet`：檢查老師角色 → `_require_preparing_activity()` →
     `SheetUrl.parse` → `await fetch_worksheet` → `parse` → 重新確認目前活動的 `activity_id` 相同且為 PREPARING，否則
     `ACTIVITY_CHANGED` → `writable` 為 `False` 時取 `service_account_email()` → 建立 `QuestionSet` → `save`。
   - 任何一步失敗都不呼叫 `save`；不吞例外。
-- [ ] T024 [P] [US1] 新增請求模型，檔案：src/quiz_app/api/schemas.py：`ImportQuestionsRequest(sheet_url: str)`（缺少或非字串由 001 的處理器轉為 `INVALID_REQUEST`）。（FR-004）
-- [ ] T025 [US1] 實作 POST 端點，檔案：src/quiz_app/api/question_controller.py（FR-001、FR-002、FR-014；contracts）：
+- [X] T024 [P] [US1] 新增請求模型，檔案：src/quiz_app/api/schemas.py：`ImportQuestionsRequest(sheet_url: str)`（缺少或非字串由 001 的處理器轉為 `INVALID_REQUEST`）。（FR-004）
+- [X] T025 [US1] 實作 POST 端點，檔案：src/quiz_app/api/question_controller.py（FR-001、FR-002、FR-014；contracts）：
   `APIRouter(prefix="/api/teacher/questions")`；`POST /import` 以 001 的 `teacher_session` 相依檢查角色，呼叫
   `await question_import_service.import_questions(...)`，回傳 `{"question_set": question_set.to_summary_payload()}`。
-- [ ] T026 [P] [US1] 撰寫 `GoogleSheetsGateway` 讀取的單元測試，檔案：tests/unit/test_002_google_sheets_gateway.py（FR-005 ~ FR-007、FR-011；research R-12、R-13、R-17）。以注入的假 `credentials_loader` 與假 session（記錄請求、回傳預設 JSON 或狀態碼）測試：
+- [X] T026 [P] [US1] 撰寫 `GoogleSheetsGateway` 讀取的單元測試，檔案：tests/unit/test_002_google_sheets_gateway.py（FR-005 ~ FR-007、FR-011；research R-12、R-13、R-17）。以注入的假 `credentials_loader` 與假 session（記錄請求、回傳預設 JSON 或狀態碼）測試：
   - `google_service_account_file` 為 `None`、檔案不存在、內容不是有效的服務帳戶 JSON → `GOOGLE_NOT_CONFIGURED`，`details` 為空、
     訊息不含路徑；憑證只在第一次 `fetch_worksheet` 或 `service_account_email` 時載入一次。
   - 請求 1 的網址含 `fields=properties.title,sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),merges)`。
@@ -271,23 +273,24 @@ python -m pytest
   - 狀態對應：Sheets 404 → `SHEET_NOT_FOUND`；400 → `SHEET_NOT_FOUND`（`details` 提到儲存為 Google 試算表）；403 →
     `SHEET_ACCESS_DENIED`（`details` 含 email 與「檢視者」）；429、500、逾時、連線錯誤 → `SHEET_UNAVAILABLE`。
   - 所有錯誤訊息與 `details` 都不含假金鑰中的 `private_key` 內容。
-- [ ] T027 [US1] 實作 `GoogleSheetsGateway` 的讀取，檔案：src/quiz_app/integrations/google_sheets_gateway.py（FR-005 ~ FR-007；research R-12、R-13、R-17）：
+- [X] T027 [US1] 實作 `GoogleSheetsGateway` 的讀取，檔案：src/quiz_app/integrations/google_sheets_gateway.py（FR-005 ~ FR-007；research R-12、R-13、R-17）：
   - 建構參數：`settings: Settings`，以及測試用的 `credentials_loader`、`session_factory`（預設使用
     `service_account.Credentials.from_service_account_file(path, scopes=[spreadsheets, drive.metadata.readonly])` 與 `AuthorizedSession`）。
   - `service_account_email()`：回傳憑證的 `service_account_email`。
   - `async fetch_worksheet(sheet_url)`：以 `asyncio.to_thread` 依序執行 R-12 的 3 個請求（逾時 `(5, 10)` 秒），選擇工作表、
     轉換 GridRange、補齊 `values` 為 `SheetGrid`，組成 `SheetSource` 與 `WorksheetSnapshot`。
   - 錯誤依 R-17 對應；以 `logging` 記錄錯誤時只記錄狀態碼與錯誤碼，不記錄憑證、權杖或回應全文。
-  - `write_cells` 先拋出 `NotImplementedError`（T046 實作）。
-- [ ] T028 [P] [US1] 匯入面板（前端），檔案：src/quiz_app/static/js/question_import_panel.js、src/quiz_app/static/teacher.html、src/quiz_app/static/css/app.css（FR-004、FR-018；research R-19）：
+  - `write_cells` 先拋出 `NotImplementedError`（T042 實作）。
+- [X] T028 [P] [US1] 匯入面板（前端），檔案：src/quiz_app/static/js/question_import_panel.js、src/quiz_app/static/teacher.html、src/quiz_app/static/css/app.css（FR-004、FR-018；research R-19）：
   - `teacher.html` 新增 `<section id="questions-section">`：網址輸入框、「匯入」按鈕、結果區、錯誤區。
   - `question_import_panel.js` 匯出 `mountQuestionImportPanel(root, api)`：送出時停用按鈕並顯示「匯入中…」，成功時顯示總題數與工作表名稱，
     失敗時以 001 的 `showError` 顯示 `message` 與 `details`；網址輸入框保留老師輸入的內容。
-- [ ] T029 [US1] 組裝 US1，檔案：src/quiz_app/main.py（FR-001、FR-005）：`AppContainer` 新增 `guided_notes_parser`、`question_import_service`；
+  - **實作補充**：`SheetUrl` 新增 `url` 欄位保存老師輸入的網址（data-model、類別圖已同步）；錯誤細節的長網址在窄螢幕換行。
+- [X] T029 [US1] 組裝 US1，檔案：src/quiz_app/main.py（FR-001、FR-005）：`AppContainer` 新增 `guided_notes_parser`、`question_import_service`；
   未注入 gateway 時建立 `GoogleSheetsGateway(settings)`（不在啟動時解析憑證）；`google_service_account_file` 未設定或檔案不存在時，
   以 `logging.warning` 記錄「未設定 Google 服務帳戶金鑰（GOOGLE_SERVICE_ACCOUNT_FILE），匯入題目功能停用」，不輸出路徑或檔案內容
   （憲章原則 II；research R-13）；掛載 `question_controller.router`。
-- [ ] T030 [US1] 在老師畫面掛上匯入面板，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-002）：目前活動存在時顯示
+- [X] T030 [US1] 在老師畫面掛上匯入面板，檔案：src/quiz_app/static/js/teacher_console_view.js（FR-002）：目前活動存在時顯示
   `questions-section`；匯入失敗時保留原本顯示的結果。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果；手動執行 quickstart 情境 1、5。

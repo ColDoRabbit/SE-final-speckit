@@ -308,3 +308,18 @@ def test_integrations_package_is_checked(
 def test_default_features_only_include_001_until_002_is_enabled() -> None:
     # 002 的程式尚未完成前只驗證 001（tasks T005）；T049 再加入 "002"。
     assert verify_diagrams.ACTIVE_FEATURES == ("001",)
+
+
+def test_inactive_feature_diagram_documents_code_without_requiring_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 參考圖中的 GhostService 不存在於程式也不回報；但程式中未記載於任何圖的類別仍會回報。
+    reference = tmp_path / "999-class.puml"
+    reference.write_text(
+        "@startuml\nclass GhostService {\n  + haunt(): None\n}\n@enduml\n", encoding="utf-8"
+    )
+    verifier = verify_diagrams.DiagramVerifier(
+        [CLASS_DIAGRAM], [COMPONENT_DIAGRAM], SRC, [PLAN_001], ROOT, reference_diagrams=[reference]
+    )
+    verifier.check_class_diagram()
+    assert not any("GhostService" in issue for issue in verifier.issues)

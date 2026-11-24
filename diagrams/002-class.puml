@@ -40,6 +40,7 @@ package "domain" {
   }
 
   class SheetUrl {
+    + url: str
     + spreadsheet_id: str
     + worksheet_id: int | None
     + {static} parse(url: str): SheetUrl

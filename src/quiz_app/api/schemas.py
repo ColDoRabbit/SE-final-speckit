@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -25,6 +26,12 @@ class JoinRequest(BaseModel):
     join_code: str
     group_name: str
     nickname: str
+
+
+class ImportQuestionsRequest(BaseModel):
+    """子功能 002：匯入題目（FR-004）。網址內容由 SheetUrl.parse 驗證。"""
+
+    sheet_url: str
 
 
 # ---- 回應 ----
@@ -90,6 +97,39 @@ class ParticipantView(JoinResponse):
 class MeResponse(BaseModel):
     role: Role
     participant: ParticipantView | None
+
+
+# ---- 子功能 002：題目清單（specs/002-guided-notes-import/contracts/http-api.md） ----
+
+
+class SheetSourceView(BaseModel):
+    url: str
+    spreadsheet_title: str
+    worksheet_title: str
+
+
+class QuestionSummaryView(BaseModel):
+    number: int
+    kind: Literal["SINGLE", "GROUP"]
+    blank_count: int
+    uses_fallback: bool
+
+
+class QuestionSetView(BaseModel):
+    """題目清單摘要；不含任何填空位置與題目敘述（FR-015、FR-018）。"""
+
+    activity_id: str
+    source: SheetSourceView
+    imported_at: datetime
+    writable: bool
+    service_account_email: str | None
+    total: int
+    missing_numbers: list[int]
+    questions: list[QuestionSummaryView]
+
+
+class QuestionSetResponse(BaseModel):
+    question_set: QuestionSetView | None
 
 
 def activity_state_view(activity: Activity) -> ActivityStateView:

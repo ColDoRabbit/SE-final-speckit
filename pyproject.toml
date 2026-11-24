@@ -32,6 +32,8 @@ quiz_app = ["static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# 讓測試可以 `from support.… import …` 使用 tests/support/ 的假 gateway 與學習單產生器（002 research R-14）
+pythonpath = ["tests"]
 addopts = "-ra --import-mode=importlib"
 
 [tool.ruff]
