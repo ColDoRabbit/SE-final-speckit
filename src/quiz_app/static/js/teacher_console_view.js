@@ -118,11 +118,21 @@ function renderActivity(activity) {
   loadRoster(activity.activity_id);
 }
 
+async function showLatestResults() {
+  // 沒有進行中的活動時，顯示最近一場已結束活動的搶答結果，直到建立新活動（子功能 003 FR-016、AC-024）。
+  const result = await request("GET", "/api/teacher/buzz/board");
+  const board = result.ok ? result.data.board : null;
+  if (currentActivity === null && board && board.activity.results_available) {
+    buzzPanel.setActivity(board.activity);
+  }
+}
+
 function renderEmpty() {
   currentActivity = null;
   elements.activitySection.hidden = true;
   questionPanel.setActivity(null);
   buzzPanel.setActivity(null);
+  showLatestResults();
   elements.createTitle.textContent = "建立活動";
   elements.createSection.hidden = false;
 }

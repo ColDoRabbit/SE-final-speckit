@@ -74,7 +74,7 @@ def test_003_ac_018_student_receives_no_answers(
         messages = _drain(ws)
 
     progress = [m for m in messages if m["type"] == "buzz.progress"]
-    assert len(progress) == 2  # 兩次搶答成功各一次
+    assert len(progress) == 3  # 連線快照（AC-022）＋兩次搶答成功各一次
     assert progress[-1]["payload"]["questions"][0]["winner_group_name"] == "第二組"
     assert all(m["type"] != "buzz.board" for m in messages)  # 學生收不到老師的總覽
     assert find_answer_leaks(messages, MARKERS) == []

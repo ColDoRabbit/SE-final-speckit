@@ -95,6 +95,45 @@ class BuzzService:
             return None
         return {"activity": activity.to_state_payload(), **board.to_board_payload()}
 
+    def get_results(self, session: Session) -> dict[str, object]:
+        """搶答結果（FR-015）：學生所屬活動已結束且曾開始搶答時才提供。
+
+        其他情況回 `RESULTS_NOT_AVAILABLE`。
+
+        已離開的學生視為未加入（`NOT_IN_GROUP`），重新整理後回到加入畫面。結果每題最多一筆作答，
+        以子填空編號對應 002 的填空位置，供 004 沿用（research R-27）。
+        """
+        participant = self._require_member(session)
+        activity = self._activity_repository.find_activity_by_id(participant.activity_id)
+        if activity is None:
+            raise DomainError.of(ErrorCode.NOT_IN_GROUP)
+        board = self._buzz_repository.find_by_activity(activity.activity_id)
+        if not activity.results_available() or board is None:
+            raise DomainError.of(ErrorCode.RESULTS_NOT_AVAILABLE)
+        return board.to_result_payload()
+
+    def progress_events(self, session: Session) -> list[ServerEvent]:
+        """WebSocket 連線時的初始快照（FR-003；AC-022）。
+
+        在 001 的 `activity.state_changed` 之後送出。
+
+        學生：所屬活動已開始搶答（進行中或已結束）時送 `buzz.progress`（不含答案）。
+        老師：最近一場活動有作答總覽時送 `buzz.board`（活動結束後仍送，FR-016）。
+        """
+        if session.role is Role.TEACHER:
+            latest = self._activity_repository.find_latest_activity()
+            board = self._buzz_repository.find_by_activity(latest.activity_id) if latest else None
+            if board is None:
+                return []
+            return [ServerEvent(type=EventType.BUZZ_BOARD, payload=board.to_board_payload())]
+        participant = self._membership_service.get_participant(session)
+        if participant is None or participant.left_at is not None:
+            return []
+        board = self._buzz_repository.find_by_activity(participant.activity_id)
+        if board is None:
+            return []
+        return [ServerEvent(type=EventType.BUZZ_PROGRESS, payload=board.to_progress_payload())]
+
     def _require_member(self, session: Session) -> Participant:
         """學生身分、已加入某一組且未離開（FR-005）。"""
         if session.role is not Role.STUDENT:

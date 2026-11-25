@@ -410,3 +410,50 @@ test("groupSummaryRows：依組別順序列出各組搶到的題號（AC-021）"
 test("groupSummaryRows：沒有作答總覽時回傳空陣列", () => {
   assert.deepEqual(groupSummaryRows(null), []);
 });
+
+// ---------- 子功能 003：結束後的搶答結果（FR-004、FR-015；AC-007、AC-025、AC-026） ----------
+
+import { resultRows } from "../../src/quiz_app/static/js/view_state.js";
+
+test("waitingViewReaction：曾開始搶答的活動結束時切換為搶答結果", () => {
+  assert.equal(
+    waitingViewReaction(state({ status: "ENDED", version: 2, results_available: true }), current),
+    "show_results",
+  );
+});
+
+test("waitingViewReaction：準備中就結束（results_available 為 false 或缺少）時維持 001 的行為", () => {
+  assert.equal(
+    waitingViewReaction(state({ status: "ENDED", version: 2, results_available: false }), current),
+    "show_ended_and_return",
+  );
+  assert.equal(waitingViewReaction(state({ status: "ENDED", version: 2 }), current), "show_ended_and_return");
+});
+
+test("resultRows：每題搶到的組別與答案，沒有組別搶答的題目也列出（正常案例）", () => {
+  const result = {
+    activity_id: "a1",
+    questions: [
+      {
+        number: 1,
+        kind: "GROUP",
+        winner_group_name: "第一組",
+        answers: [
+          { label: 1, text: "葉綠體" },
+          { label: 2, text: "二氧化碳" },
+        ],
+      },
+      { number: 2, kind: "SINGLE", winner_group_name: null, answers: null },
+      { number: 3, kind: "SINGLE", winner_group_name: "第二組", answers: [{ label: null, text: "細胞膜" }] },
+    ],
+  };
+  assert.deepEqual(resultRows(result), [
+    { number: 1, groupName: "第一組", answerText: "（1）葉綠體；（2）二氧化碳", taken: true },
+    { number: 2, groupName: "沒有組別搶答", answerText: "", taken: false },
+    { number: 3, groupName: "第二組", answerText: "細胞膜", taken: true },
+  ]);
+});
+
+test("resultRows：沒有結果時回傳空陣列", () => {
+  assert.deepEqual(resultRows(null), []);
+});

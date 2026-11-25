@@ -185,6 +185,8 @@ def _register_realtime_handlers(container: AppContainer) -> None:
     container.router.register("heartbeat", on_heartbeat)
     container.gateway.add_snapshot_provider(student_snapshot)
     container.gateway.add_snapshot_provider(teacher_snapshot)
+    # 子功能 003：排在 001 的 activity.state_changed 之後，學生送 buzz.progress、老師送 buzz.board
+    container.gateway.add_snapshot_provider(container.buzz_service.progress_events)
 
 
 @asynccontextmanager

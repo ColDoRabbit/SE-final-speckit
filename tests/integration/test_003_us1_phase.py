@@ -76,6 +76,7 @@ def test_003_ac_006_end_switches_everyone_to_ended(
     with client.websocket_connect("/ws") as ws:
         _auth(ws, student)
         assert ws.receive_json()["payload"]["status"] == "IN_PROGRESS"
+        assert ws.receive_json()["type"] == "buzz.progress"  # 連線快照（AC-022）
 
         response = client.post(END_PATH, headers=bearer(teacher_token))
         assert response.status_code == 200

@@ -62,6 +62,25 @@
         <ol id="sheet-questions" class="sheet-questions"></ol>
       </section>
 
+      <!-- BuzzResultView（子功能 003）：活動結束且曾開始搶答時顯示 -->
+      <section id="result-section" hidden>
+        <h2>搶答結果</h2>
+        <div id="result-error" class="error" role="alert" hidden></div>
+        <div class="table-scroll">
+          <table class="roster">
+            <thead>
+              <tr>
+                <th scope="col">題號</th>
+                <th scope="col">搶到的組別</th>
+                <th scope="col">答案</th>
+              </tr>
+            </thead>
+            <tbody id="result-rows"></tbody>
+          </table>
+        </div>
+        <p class="hint">看完後可按上方的「離開活動」回到加入畫面。</p>
+      </section>
+
       <div id="error" class="error" role="alert" hidden></div>
     </main>
     <script type="module" src="/static/js/student_join_view.js"></script>

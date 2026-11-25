@@ -20,7 +20,9 @@ export function teacherPageState(status, body) {
 /**
  * 等待畫面收到 activity.state_changed 時要做什麼（FR-022、AC-030；contracts/websocket.md）。
  * current 為目前所屬活動 { activity_id, version }。只處理同一活動且版本較新的事件：
- * ENDED → "show_ended_and_return"；IN_PROGRESS → "show_answer_sheet"（子功能 003 FR-003）；其餘 "ignore"。
+ * ENDED 且曾開始搶答（results_available）→ "show_results"（子功能 003 FR-004）；
+ * ENDED 但準備中就結束 → "show_ended_and_return"（001 FR-022）；
+ * IN_PROGRESS → "show_answer_sheet"（子功能 003 FR-003）；其餘 "ignore"。
  */
 export function waitingViewReaction(payload, current) {
   if (!payload || !current || payload.activity_id !== current.activity_id) {
@@ -30,7 +32,7 @@ export function waitingViewReaction(payload, current) {
     return "ignore";
   }
   if (payload.status === "ENDED") {
-    return "show_ended_and_return";
+    return payload.results_available === true ? "show_results" : "show_ended_and_return";
   }
   return payload.status === "IN_PROGRESS" ? "show_answer_sheet" : "ignore";
 }
@@ -238,6 +240,27 @@ export function groupSummaryRows(board) {
       name: group.name,
       numbers,
       text: numbers.length === 0 ? NO_WINS : `第 ${numbers.join("、")} 題`,
+    };
+  });
+}
+
+const NO_WINNER = "沒有組別搶答";
+
+/**
+ * 搶答結果的每一列（FR-015；AC-007）：題號、搶到的組別與答案；沒有組別搶答的題目也列出。
+ * result 為 GET /api/buzz/results 的內容（BuzzResultView）。
+ */
+export function resultRows(result) {
+  if (!result) {
+    return [];
+  }
+  return result.questions.map((question) => {
+    const taken = question.winner_group_name !== null && question.answers !== null;
+    return {
+      number: question.number,
+      groupName: taken ? question.winner_group_name : NO_WINNER,
+      answerText: taken ? answerText(question.answers) : "",
+      taken,
     };
   });
 }

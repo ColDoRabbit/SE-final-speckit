@@ -309,7 +309,7 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T042 [P] [US5] 撰寫 US5 整合測試，檔案：tests/integration/test_003_us5_sync_results.py（FR-003、FR-004、FR-012、FR-015、
+- [X] T042 [P] [US5] 撰寫 US5 整合測試，檔案：tests/integration/test_003_us5_sync_results.py（FR-003、FR-004、FR-012、FR-015、
   FR-016、FR-018；AC-005、AC-007、AC-022 ~ AC-027）：
   - AC-005（承接 T033）：搶答進行中學生 `GET /api/buzz/results` → 409 `RESULTS_NOT_AVAILABLE`，回應經 `find_answer_leaks`
     掃描為空；搶答結束後同一請求為 200 且含 T033 使用的標記字串（以 HTTP 驗證對照組）。
@@ -322,23 +322,23 @@ python -m pytest
     `RESULTS_NOT_AVAILABLE`。
   - AC-026：進行中建立新活動 → 舊活動學生收到 ENDED 且 `results_available: true`，結果可查。
   - AC-027：新活動開始搶答後所有題目都未被搶答，舊活動的作答不出現。
-- [ ] T043 [US5] 補充 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-004、FR-015）：`waitingViewReaction` 在 ENDED 且
+- [X] T043 [US5] 補充 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-004、FR-015）：`waitingViewReaction` 在 ENDED 且
   `results_available: true` 時回傳 `"show_results"`，`false` 或缺少時維持 001 的 `"show_ended_and_return"`（001 既有案例不變）；
   `resultRows(result)` 的呈現。
-- [ ] T044 [US5] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`GET /api/buzz/results` 符合 `BuzzResultView`；
+- [X] T044 [US5] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`GET /api/buzz/results` 符合 `BuzzResultView`；
   `buzz.progress`、`buzz.board` 推播的欄位符合 contracts/websocket.md。`PROTECTED_ENDPOINTS`（T017）加入
   `GET /api/buzz/results`（學生角色），此時清單涵蓋 contracts/http-api.md 的全部 6 個端點，並加一個斷言確認清單與
   `app.routes` 中 `/api/teacher/buzz/` 與 `/api/buzz/` 開頭的路由完全一致（新增端點卻漏列時測試失敗）。
 
 ### 實作
 
-- [ ] T045 [US5] 實作 `get_results` 與連線快照，檔案：src/quiz_app/services/buzz_service.py、src/quiz_app/main.py（FR-003、FR-015；
+- [X] T045 [US5] 實作 `get_results` 與連線快照，檔案：src/quiz_app/services/buzz_service.py、src/quiz_app/main.py（FR-003、FR-015；
   research R-24、R-27）：`get_results(session)`（學生所屬活動已結束且 `results_available` 才回傳 `to_result_payload()`，否則
   `RESULTS_NOT_AVAILABLE`；未加入 `NOT_IN_GROUP`）；`progress_events(session)`：學生所屬活動進行中或已結束時回傳 `buzz.progress`、
   老師且最近一場活動有作答總覽時回傳 `buzz.board`；在 `main.py` 以 `gateway.add_snapshot_provider` 註冊（排在 001 的快照之後）。
-- [ ] T046 [US5] 結果端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py（FR-015）：`GET /api/buzz/results`。
-- [ ] T047 [P] [US5] 實作 `waitingViewReaction` 的 `"show_results"` 與 `resultRows(result)`，檔案：src/quiz_app/static/js/view_state.js。
-- [ ] T048 [US5] 學生結果畫面與老師結束後的結果，檔案：src/quiz_app/static/js/buzz_result_view.js、src/quiz_app/static/student.html、
+- [X] T046 [US5] 結果端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py（FR-015）：`GET /api/buzz/results`。
+- [X] T047 [P] [US5] 實作 `waitingViewReaction` 的 `"show_results"` 與 `resultRows(result)`，檔案：src/quiz_app/static/js/view_state.js。
+- [X] T048 [US5] 學生結果畫面與老師結束後的結果，檔案：src/quiz_app/static/js/buzz_result_view.js、src/quiz_app/static/student.html、
   src/quiz_app/static/js/group_waiting_view.js、src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/js/teacher_console_view.js
   （FR-004、FR-015、FR-016；AC-007、AC-024 ~ AC-026）：`mountBuzzResultView(root, api)`；學生收到 ENDED 時依
   `waitingViewReaction` 切換為結果畫面並 `GET /api/buzz/results`，提供「離開」回到加入畫面；重新整理時依 `/api/sessions/me` 的

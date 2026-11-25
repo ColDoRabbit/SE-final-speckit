@@ -46,6 +46,8 @@ PROTECTED_ENDPOINTS = [
     Endpoint("POST", "/api/buzz/answers", Role.STUDENT, {"question_number": 4, "answers": ["x"]}),
     # T036（US4）
     Endpoint("GET", "/api/teacher/buzz/board", Role.TEACHER),
+    # T044（US5）
+    Endpoint("GET", "/api/buzz/results", Role.STUDENT),
 ]
 PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "taken", "winner_group_name"}
 
@@ -275,3 +277,97 @@ def test_003_board_matches_contract(
         "winner_group_name": None,
         "winner": None,
     }
+
+
+# ---------- T044（US5）：搶答結果、推播欄位與受保護端點清單 ----------
+
+BUZZ_PATH_PREFIXES = ("/api/teacher/buzz/", "/api/buzz/")
+
+
+def _snapshot_messages(client: TestClient, token: str) -> list[dict[str, Any]]:
+    """連線時收到的初始快照；以未知訊息的錯誤回覆作為結尾，缺少訊息時不會卡住。"""
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "auth", "payload": {"token": token}})
+        assert ws.receive_json()["type"] == "auth.ok"
+        ws.send_json({"type": "probe", "payload": {}})
+        messages: list[dict[str, Any]] = []
+        while True:
+            message = ws.receive_json()
+            if message["type"] == "error" and message["payload"].get("code") == "UNKNOWN_MESSAGE":
+                return messages
+            messages.append(message)
+
+
+def test_003_results_match_buzz_result_view(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    activity = prepare_activity(container, clock)
+    token = join_student(client, container, activity, "第一組", "小明")
+    start_buzz(client, teacher_token)
+    client.post(
+        "/api/buzz/answers",
+        json={"question_number": 1, "answers": ["葉綠體", "二氧化碳"]},
+        headers=bearer(token),
+    )
+    client.post("/api/teacher/buzz/end", headers=bearer(teacher_token))
+
+    body = client.get("/api/buzz/results", headers=bearer(token)).json()
+    assert set(body) == {"activity_id", "questions"}
+    for question in body["questions"]:
+        assert set(question) == {"number", "kind", "winner_group_name", "answers"}
+    assert body["questions"][0]["answers"] == [
+        {"label": 1, "text": "葉綠體"},
+        {"label": 2, "text": "二氧化碳"},
+    ]
+    assert body["questions"][1] == {
+        "number": 2,
+        "kind": "GROUP",
+        "winner_group_name": None,
+        "answers": None,
+    }
+
+
+def test_003_push_payloads_match_websocket_contract(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    activity = prepare_activity(container, clock)
+    token = join_student(client, container, activity, "第一組", "小明")
+    start_buzz(client, teacher_token)
+    client.post(
+        "/api/buzz/answers",
+        json={"question_number": 3, "answers": ["細胞膜"]},
+        headers=bearer(token),
+    )
+    student_messages = _snapshot_messages(client, token)
+    teacher_messages = _snapshot_messages(client, teacher_token)
+    assert [m["type"] for m in student_messages] == ["activity.state_changed", "buzz.progress"]
+    assert [m["type"] for m in teacher_messages][-1] == "buzz.board"
+    state, progress = student_messages
+    board = teacher_messages[-1]
+
+    assert state["type"] == "activity.state_changed"
+    assert set(state["payload"]) == ACTIVITY_STATE_KEYS
+    assert progress["type"] == "buzz.progress"
+    assert set(progress["payload"]) == {"activity_id", "version", "questions"}
+    for question in progress["payload"]["questions"]:
+        assert set(question) == PROGRESS_QUESTION_KEYS
+    assert board["type"] == "buzz.board"
+    assert set(board["payload"]) == {"activity_id", "version", "groups", "questions"}
+    assert board["payload"]["questions"][2]["winner"]["answers"] == [
+        {"label": None, "text": "細胞膜"}
+    ]
+
+
+def test_003_protected_endpoints_cover_every_buzz_route(app: Any) -> None:
+    """新增 003 端點卻沒有列入 PROTECTED_ENDPOINTS 時失敗（憲章原則 IV）。
+
+    FastAPI 0.165 的 `app.routes` 不展開 include_router 的路由，因此以 OpenAPI 文件列出的路徑比對。
+    """
+    routes = {
+        (method.upper(), path)
+        for path, operations in app.openapi()["paths"].items()
+        if path.startswith(BUZZ_PATH_PREFIXES)
+        for method in operations
+    }
+    assert routes == {(endpoint.method, endpoint.path) for endpoint in PROTECTED_ENDPOINTS}
+    assert len(routes) == 6

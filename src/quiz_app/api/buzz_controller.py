@@ -13,6 +13,7 @@ from quiz_app.api.deps import StudentSession, TeacherSession, get_container
 from quiz_app.api.schemas import (
     BuzzActivityResponse,
     BuzzBoardResponse,
+    BuzzResultResponse,
     BuzzSheetResponse,
     SubmitAnswerRequest,
     SubmitAnswerResponse,
@@ -65,3 +66,10 @@ async def submit_answer(
     return SubmitAnswerResponse(
         question_number=submission.question_number, status="OWN_GROUP_WON", version=version
     )
+
+
+@router.get("/api/buzz/results", response_model=BuzzResultResponse)
+async def get_results(session: StudentSession, request: Request) -> BuzzResultResponse:
+    """搶答結束後的結果：每題搶到的組別與答案（FR-015；AC-005、AC-007、AC-026）。"""
+    result = get_container(request).buzz_service.get_results(session)
+    return BuzzResultResponse.model_validate(result)

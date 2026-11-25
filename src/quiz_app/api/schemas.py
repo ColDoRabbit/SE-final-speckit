@@ -205,6 +205,22 @@ class BuzzBoardResponse(BaseModel):
     board: BuzzBoardView | None
 
 
+class QuestionResultView(BaseModel):
+    """搶答結果的一題：搶到的組別與答案；沒有組別搶答時兩者皆為 null。不含暱稱與 session。"""
+
+    number: int
+    kind: Literal["SINGLE", "GROUP"]
+    winner_group_name: str | None
+    answers: list[BlankAnswerView] | None
+
+
+class BuzzResultResponse(BaseModel):
+    """搶答結果（BuzzResultView，FR-015）；004 的結果檢視與匯出沿用同一份資料（research R-27）。"""
+
+    activity_id: str
+    questions: list[QuestionResultView]
+
+
 class BuzzSheetResponse(BaseModel):
     """學生的作答表（BuzzProgressView）：與 `buzz.progress` 相同，另含活動階段與本組名稱。"""
 

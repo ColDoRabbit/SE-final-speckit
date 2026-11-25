@@ -29,9 +29,11 @@ def _error(response: Any, status: int, code: str) -> dict[str, Any]:
 
 
 def _auth(ws: Any, token: str) -> None:
+    """認證並讀掉搶答進行中的連線快照：activity.state_changed 與 buzz.progress（AC-022）。"""
     ws.send_json({"type": "auth", "payload": {"token": token}})
     assert ws.receive_json()["type"] == "auth.ok"
-    assert ws.receive_json()["type"] == "activity.state_changed"  # 初始快照
+    assert ws.receive_json()["type"] == "activity.state_changed"
+    assert ws.receive_json()["type"] == "buzz.progress"
 
 
 def _winner(container: Any, activity: Any, number: int) -> Any:
