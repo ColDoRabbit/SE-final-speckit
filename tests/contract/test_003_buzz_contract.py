@@ -44,6 +44,8 @@ PROTECTED_ENDPOINTS = [
     # T027（US2）
     Endpoint("GET", "/api/buzz/sheet", Role.STUDENT),
     Endpoint("POST", "/api/buzz/answers", Role.STUDENT, {"question_number": 4, "answers": ["x"]}),
+    # T036（US4）
+    Endpoint("GET", "/api/teacher/buzz/board", Role.TEACHER),
 ]
 PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "taken", "winner_group_name"}
 
@@ -214,3 +216,62 @@ def test_003_submit_check_order(
     )
     _assert_error(missing, 404, "QUESTION_NOT_FOUND")
     assert missing.json()["error"]["details"][0]["field"] == "question_number"
+
+
+# ---------- T036（US4）：老師的作答總覽 ----------
+
+
+def test_003_board_matches_contract(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    activity = prepare_activity(container, clock)
+    token = join_student(client, container, activity, "第一組", "小明")
+    start_buzz(client, teacher_token)
+    client.post(
+        "/api/buzz/answers",
+        json={"question_number": 1, "answers": ["葉綠體", "二氧化碳"]},
+        headers=bearer(token),
+    )
+
+    response = client.get("/api/teacher/buzz/board", headers=bearer(teacher_token))
+    assert response.status_code == 200
+    assert set(response.json()) == {"board"}
+    board = response.json()["board"]
+    assert set(board) == {"activity", "activity_id", "version", "groups", "questions"}
+    assert set(board["activity"]) == ACTIVITY_STATE_KEYS
+    assert board["activity"]["results_available"] is False
+    assert board["activity_id"] == activity.activity_id
+    assert board["version"] == 2
+    for group in board["groups"]:
+        assert set(group) == {"group_id", "name"}
+    for question in board["questions"]:
+        assert set(question) == {
+            "number",
+            "kind",
+            "blank_labels",
+            "taken",
+            "winner_group_name",
+            "winner",
+        }
+    first, second = board["questions"][:2]
+    assert first["kind"] == "GROUP"
+    assert set(first["winner"]) == {
+        "group_id",
+        "group_name",
+        "nickname",
+        "answers",
+        "received_at",
+        "sequence",
+    }
+    assert first["winner"]["answers"] == [
+        {"label": 1, "text": "葉綠體"},
+        {"label": 2, "text": "二氧化碳"},
+    ]
+    assert second == {
+        "number": 2,
+        "kind": "GROUP",
+        "blank_labels": [1, 2],
+        "taken": False,
+        "winner_group_name": None,
+        "winner": None,
+    }

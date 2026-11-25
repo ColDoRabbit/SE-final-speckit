@@ -150,7 +150,7 @@ function connectRealtime() {
         }
       },
       "activity.state_changed": applyActivityState,
-      // 作答總覽（子功能 003）：目前只用來顯示已被搶答的題數，總覽表於 US4 加入。
+      // 作答總覽（子功能 003 FR-014）：每題搶到的組別、送出者與答案，以及各組作答狀況。
       "buzz.board": (payload) => buzzPanel.setBoard(payload),
       error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
     },

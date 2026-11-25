@@ -166,6 +166,45 @@ class BuzzProgressQuestionView(BaseModel):
     winner_group_name: str | None
 
 
+class BlankAnswerView(BaseModel):
+    label: int | None
+    text: str
+
+
+class BuzzWinnerView(BaseModel):
+    """搶答成功的作答（只給老師）；不含送出者的 session。"""
+
+    group_id: str
+    group_name: str
+    nickname: str
+    answers: list[BlankAnswerView]
+    received_at: str
+    sequence: int
+
+
+class BuzzBoardQuestionView(BaseModel):
+    number: int
+    kind: Literal["SINGLE", "GROUP"]
+    blank_labels: list[int | None]
+    taken: bool
+    winner_group_name: str | None
+    winner: BuzzWinnerView | None
+
+
+class BuzzBoardView(BaseModel):
+    """老師的作答總覽：`buzz.board` 推播的內容，另加活動的狀態快照。"""
+
+    activity: ActivityStateView
+    activity_id: str
+    version: int
+    groups: list[GroupView]
+    questions: list[BuzzBoardQuestionView]
+
+
+class BuzzBoardResponse(BaseModel):
+    board: BuzzBoardView | None
+
+
 class BuzzSheetResponse(BaseModel):
     """學生的作答表（BuzzProgressView）：與 `buzz.progress` 相同，另含活動階段與本組名稱。"""
 

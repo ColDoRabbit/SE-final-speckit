@@ -79,6 +79,22 @@ class BuzzService:
             "own_group_name": _group_name(activity, participant),
         }
 
+    def get_board(self, session: Session) -> dict[str, object] | None:
+        """老師的作答總覽（FR-014、FR-016）：最近一場活動的狀態與每題搶答成功的作答。
+
+        活動結束後仍回傳同一份總覽，直到老師建立新活動（新活動尚未開始搶答時為 None）。
+        只有老師可以取得；學生在控制器與這裡都會被拒絕（憲章原則 IV）。
+        """
+        if session.role is not Role.TEACHER:
+            raise DomainError.of(ErrorCode.FORBIDDEN)
+        activity = self._activity_repository.find_latest_activity()
+        if activity is None:
+            return None
+        board = self._buzz_repository.find_by_activity(activity.activity_id)
+        if board is None:
+            return None
+        return {"activity": activity.to_state_payload(), **board.to_board_payload()}
+
     def _require_member(self, session: Session) -> Participant:
         """學生身分、已加入某一組且未離開（FR-005）。"""
         if session.role is not Role.STUDENT:

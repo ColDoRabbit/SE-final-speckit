@@ -12,6 +12,7 @@ from fastapi import APIRouter, Request
 from quiz_app.api.deps import StudentSession, TeacherSession, get_container
 from quiz_app.api.schemas import (
     BuzzActivityResponse,
+    BuzzBoardResponse,
     BuzzSheetResponse,
     SubmitAnswerRequest,
     SubmitAnswerResponse,
@@ -33,6 +34,13 @@ async def end_buzz(session: TeacherSession, request: Request) -> BuzzActivityRes
     """結束搶答：進行中的活動進入已結束（FR-002；AC-006）。確認對話框在前端（AC-010）。"""
     activity = get_container(request).activity_service.end_buzz(session)
     return BuzzActivityResponse(activity=activity_state_view(activity))
+
+
+@router.get("/api/teacher/buzz/board", response_model=BuzzBoardResponse)
+async def get_board(session: TeacherSession, request: Request) -> BuzzBoardResponse:
+    """老師的作答總覽：每題搶到的組別、送出者與答案（FR-014、FR-016；AC-020、AC-021、AC-024）。"""
+    board = get_container(request).buzz_service.get_board(session)
+    return BuzzBoardResponse.model_validate({"board": board})
 
 
 @router.get("/api/buzz/sheet", response_model=BuzzSheetResponse)

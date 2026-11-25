@@ -184,3 +184,60 @@ export function mergeProgress(current, incoming) {
     }),
   };
 }
+
+const NOT_TAKEN = "尚未被搶答";
+const NO_WINS = "尚未搶到題目";
+
+/** 伺服器收到時間的顯示文字（瀏覽器當地時間，24 小時制）。 */
+function localTimeText(iso) {
+  return new Date(iso).toLocaleTimeString("zh-TW", { hour12: false });
+}
+
+/** 一題的答案：題組為「（1）葉綠體；（2）二氧化碳」，單題直接顯示答案。 */
+function answerText(answers) {
+  return answers.map((answer) => (answer.label === null ? answer.text : `（${answer.label}）${answer.text}`)).join("；");
+}
+
+/**
+ * 老師的作答總覽表（FR-014；AC-020、AC-021）：每題的題號、搶到的組別、送出者、答案與伺服器收到時間。
+ * board 為 buzz.board 推播或 GET /api/teacher/buzz/board 的 board；formatTime 可在測試時替換。
+ */
+export function boardRows(board, formatTime = localTimeText) {
+  if (!board) {
+    return [];
+  }
+  return board.questions.map((question) => {
+    const winner = question.winner;
+    if (!winner) {
+      return { number: question.number, groupName: NOT_TAKEN, nickname: "", answerText: "", timeText: "", taken: false };
+    }
+    return {
+      number: question.number,
+      groupName: winner.group_name,
+      nickname: winner.nickname,
+      answerText: answerText(winner.answers),
+      timeText: formatTime(winner.received_at),
+      taken: true,
+    };
+  });
+}
+
+/**
+ * 各組作答狀況（AC-021）：依組別建立順序，每組列出搶到的題號（由小到大）；沒有搶到任何題目的組別也列出。
+ */
+export function groupSummaryRows(board) {
+  if (!board) {
+    return [];
+  }
+  return board.groups.map((group) => {
+    const numbers = board.questions
+      .filter((question) => question.winner && question.winner.group_id === group.group_id)
+      .map((question) => question.number)
+      .sort((a, b) => a - b);
+    return {
+      name: group.name,
+      numbers,
+      text: numbers.length === 0 ? NO_WINS : `第 ${numbers.join("、")} 題`,
+    };
+  });
+}

@@ -276,24 +276,24 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T035 [P] [US4] 撰寫 US4 整合測試，檔案：tests/integration/test_003_us4_board.py（FR-014；AC-020、AC-021）：AC-020：學生送出後
+- [X] T035 [P] [US4] 撰寫 US4 整合測試，檔案：tests/integration/test_003_us4_board.py（FR-014；AC-020、AC-021）：AC-020：學生送出後
   老師 WebSocket 收到 `buzz.board`，該題有組別、暱稱、答案、`received_at`、`sequence`，不含 `session_token`；AC-021：
   `GET /api/teacher/buzz/board` 與最新推播內容相同，且 `groups` 列出所有組別（含尚未搶到題目的第三組）；最近一場活動
   尚未開始時為 `{"board": null}`。
-- [ ] T036 [US4] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`GET /api/teacher/buzz/board` 符合契約範例的欄位
+- [X] T036 [US4] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`GET /api/teacher/buzz/board` 符合契約範例的欄位
   （含 `board.activity.results_available`）。`PROTECTED_ENDPOINTS`（T017）加入 `GET /api/teacher/buzz/board`（老師角色）。
-- [ ] T037 [US4] 撰寫 `boardRows` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-014）：每題的題號、搶到的組別、送出者、
+- [X] T037 [US4] 撰寫 `boardRows` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-014）：每題的題號、搶到的組別、送出者、
   答案（題組以「（1）葉綠體；（2）二氧化碳」呈現）與時間；未被搶答者顯示「尚未被搶答」。另測 `groupSummaryRows(board)`
   （AC-021）：依 `groups` 順序每組一列，列出該組搶到的題號（依題號排序）；沒有搶到任何題目的組別顯示「尚未搶到題目」。
 
 ### 實作
 
-- [ ] T038 [US4] 實作 `get_board`，檔案：src/quiz_app/services/buzz_service.py（FR-014、FR-016）：檢查老師角色；以
+- [X] T038 [US4] 實作 `get_board`，檔案：src/quiz_app/services/buzz_service.py（FR-014、FR-016）：檢查老師角色；以
   `ActivityRepository.find_latest_activity()` 找最近一場活動，回傳其 `BuzzBoard.to_board_payload()` 與活動狀態，沒有時為 `None`。
-- [ ] T039 [US4] 老師總覽端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py（FR-014）：
+- [X] T039 [US4] 老師總覽端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py（FR-014）：
   `GET /api/teacher/buzz/board`。
-- [ ] T040 [P] [US4] 實作 `boardRows(board)` 與 `groupSummaryRows(board)`，檔案：src/quiz_app/static/js/view_state.js（FR-014；AC-021）。
-- [ ] T041 [US4] 老師總覽表，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/teacher.html、
+- [X] T040 [P] [US4] 實作 `boardRows(board)` 與 `groupSummaryRows(board)`，檔案：src/quiz_app/static/js/view_state.js（FR-014；AC-021）。
+- [X] T041 [US4] 老師總覽表，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/teacher.html、
   src/quiz_app/static/css/app.css（FR-014；AC-020、AC-021）：載入時 `GET /api/teacher/buzz/board`；處理 `buzz.board` 推播並比對
   version；作答總覽表依 `boardRows` 呈現，各組作答狀況依 `groupSummaryRows` 呈現。
 

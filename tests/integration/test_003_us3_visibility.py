@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from support.buzz_helpers import (
     bearer,
@@ -162,18 +161,12 @@ def test_003_ac_005_students_cannot_choose_another_group(
 
 
 def test_003_ac_019_students_cannot_read_the_teacher_board(
-    app: FastAPI, client: TestClient, container: Any, clock: Any, teacher_token: str
+    client: TestClient, container: Any, clock: Any, teacher_token: str
 ) -> None:
-    """AC-019：學生要求老師的作答總覽被拒絕，回應不含任何答案。
-
-    總覽端點在 Phase 6（T039）建立：建立後必須回 403 FORBIDDEN；建立前此路徑不存在（404）。
-    兩種情況下回應都不得含答案；403 也由契約測試的 PROTECTED_ENDPOINTS 檢查（T036）。
-    """
+    """AC-019：學生要求老師的作答總覽被拒絕（403），回應不含任何答案。"""
     quiz = _Quiz(client, container, clock, teacher_token)
     assert submit(client, quiz.student_b, 1, list(OTHER_MARKERS)).status_code == 200
     response = client.get(BOARD_PATH, headers=bearer(quiz.student_a))
-    route_exists = any(getattr(route, "path", None) == BOARD_PATH for route in app.routes)
-    assert response.status_code == (403 if route_exists else 404)
-    if route_exists:
-        assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
     assert find_answer_leaks(response.json(), MARKERS) == []

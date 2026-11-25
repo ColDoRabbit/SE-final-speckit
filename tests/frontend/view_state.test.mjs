@@ -305,3 +305,108 @@ test("waitingViewReaction：所屬活動進入進行中時切換為作答表", (
   );
   assert.equal(waitingViewReaction(state({ status: "IN_PROGRESS", version: 1 }), current), "ignore");
 });
+
+// ---------- 子功能 003：boardRows、groupSummaryRows（FR-014；AC-020、AC-021） ----------
+
+import { boardRows, groupSummaryRows } from "../../src/quiz_app/static/js/view_state.js";
+
+const teacherBoard = {
+  activity_id: "a1",
+  version: 4,
+  groups: [
+    { group_id: "g1", name: "第一組" },
+    { group_id: "g2", name: "第二組" },
+    { group_id: "g3", name: "第三組" },
+  ],
+  questions: [
+    {
+      number: 1,
+      kind: "GROUP",
+      blank_labels: [1, 2],
+      taken: true,
+      winner_group_name: "第一組",
+      winner: {
+        group_id: "g1",
+        group_name: "第一組",
+        nickname: "小明",
+        answers: [
+          { label: 1, text: "葉綠體" },
+          { label: 2, text: "二氧化碳" },
+        ],
+        received_at: "2026-11-25T08:31:02Z",
+        sequence: 1,
+      },
+    },
+    { number: 2, kind: "SINGLE", blank_labels: [null], taken: false, winner_group_name: null, winner: null },
+    {
+      number: 3,
+      kind: "SINGLE",
+      blank_labels: [null],
+      taken: true,
+      winner_group_name: "第一組",
+      winner: {
+        group_id: "g1",
+        group_name: "第一組",
+        nickname: "小華",
+        answers: [{ label: null, text: "細胞膜" }],
+        received_at: "2026-11-25T08:32:10Z",
+        sequence: 3,
+      },
+    },
+    {
+      number: 4,
+      kind: "SINGLE",
+      blank_labels: [null],
+      taken: true,
+      winner_group_name: "第三組",
+      winner: {
+        group_id: "g3",
+        group_name: "第三組",
+        nickname: "小美",
+        answers: [{ label: null, text: "粒線體" }],
+        received_at: "2026-11-25T08:31:40Z",
+        sequence: 2,
+      },
+    },
+  ],
+};
+
+test("boardRows：每題的題號、搶到的組別、送出者、答案與時間（正常案例）", () => {
+  const rows = boardRows(teacherBoard, (iso) => `T(${iso})`);
+  assert.deepEqual(rows[0], {
+    number: 1,
+    groupName: "第一組",
+    nickname: "小明",
+    answerText: "（1）葉綠體；（2）二氧化碳",
+    timeText: "T(2026-11-25T08:31:02Z)",
+    taken: true,
+  });
+  assert.equal(rows[2].answerText, "細胞膜");
+});
+
+test("boardRows：未被搶答的題目顯示「尚未被搶答」", () => {
+  assert.deepEqual(boardRows(teacherBoard, (iso) => iso)[1], {
+    number: 2,
+    groupName: "尚未被搶答",
+    nickname: "",
+    answerText: "",
+    timeText: "",
+    taken: false,
+  });
+});
+
+test("boardRows：沒有作答總覽時回傳空陣列", () => {
+  assert.deepEqual(boardRows(null), []);
+});
+
+test("groupSummaryRows：依組別順序列出各組搶到的題號（AC-021）", () => {
+  assert.deepEqual(groupSummaryRows(teacherBoard), [
+    { name: "第一組", numbers: [1, 3], text: "第 1、3 題" },
+    { name: "第二組", numbers: [], text: "尚未搶到題目" },
+    { name: "第三組", numbers: [4], text: "第 4 題" },
+  ]);
+});
+
+test("groupSummaryRows：沒有作答總覽時回傳空陣列", () => {
+  assert.deepEqual(groupSummaryRows(null), []);
+});

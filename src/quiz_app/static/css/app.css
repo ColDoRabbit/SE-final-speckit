@@ -253,3 +253,24 @@ button:disabled {
   color: #1a7f37;
   font-weight: bold;
 }
+
+/* 子功能 003：老師的作答總覽 */
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* 欄位多：窄螢幕時整張表左右捲動，不把文字擠成一字一行 */
+.table-scroll table {
+  min-width: 32em;
+}
+
+.table-scroll td,
+.table-scroll th {
+  white-space: nowrap;
+}
+
+.table-scroll td.answer {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 10em;
+}

@@ -78,6 +78,33 @@
         </div>
         <p id="buzz-hint" class="hint" hidden></p>
         <div id="buzz-error" class="error" role="alert" hidden></div>
+        <div id="buzz-board" hidden>
+          <h3>作答總覽</h3>
+          <div class="table-scroll">
+            <table class="roster">
+              <thead>
+                <tr>
+                  <th scope="col">題號</th>
+                  <th scope="col">搶到的組別</th>
+                  <th scope="col">送出者</th>
+                  <th scope="col">答案</th>
+                  <th scope="col">時間</th>
+                </tr>
+              </thead>
+              <tbody id="buzz-board-rows"></tbody>
+            </table>
+          </div>
+          <h3>各組作答狀況</h3>
+          <table class="roster">
+            <thead>
+              <tr>
+                <th scope="col">組別</th>
+                <th scope="col">搶到的題目</th>
+              </tr>
+            </thead>
+            <tbody id="buzz-group-rows"></tbody>
+          </table>
+        </div>
       </section>
 
       <section id="create-section" hidden>

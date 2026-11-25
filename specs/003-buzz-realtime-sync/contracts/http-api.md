@@ -44,6 +44,7 @@ Request：無 body（確認對話框在前端，AC-010）。
 {
   "board": {
     "activity": { "activity_id": "…", "join_code": "042917", "status": "IN_PROGRESS", "version": 2, "results_available": false },
+    "activity_id": "…",
     "version": 3,
     "groups": [ { "group_id": "…", "name": "第一組" }, { "group_id": "…", "name": "第二組" } ],
     "questions": [
