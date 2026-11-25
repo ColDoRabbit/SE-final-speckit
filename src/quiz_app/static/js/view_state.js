@@ -80,3 +80,48 @@ export function questionPanelState(activity, questionSet) {
     })),
   };
 }
+
+// ---------- 子功能 003：搶答（research R-29） ----------
+
+export const END_BUZZ_CONFIRM_MESSAGE = "結束後學生無法再送出答案，確定要結束搶答嗎？";
+const NOT_IMPORTED_HINT = "請先匯入題目，再開始搶答。";
+const HIDDEN_BUZZ_CONTROL = { visible: false, canStart: false, canEnd: false, hint: null };
+
+/**
+ * 老師的開始／結束搶答按鈕（FR-001、FR-002）。
+ * activity 為目前活動（或 null）；questionSet 為 GET /api/teacher/questions 的 question_set（或 null）；
+ * board 為作答總覽（buzz.board 的 payload，或 null）。回傳 { visible, canStart, canEnd, hint }。
+ * 按鈕只是方便操作，能否開始或結束仍由伺服器判定（憲章原則 IV）。
+ */
+export function buzzControlState(activity, questionSet, board) {
+  if (!activity) {
+    return { ...HIDDEN_BUZZ_CONTROL };
+  }
+  if (activity.status === "PREPARING") {
+    const imported =
+      questionSet !== null && questionSet !== undefined && questionSet.activity_id === activity.activity_id;
+    return {
+      visible: true,
+      canStart: imported,
+      canEnd: false,
+      hint: imported ? null : NOT_IMPORTED_HINT,
+    };
+  }
+  if (activity.status === "IN_PROGRESS") {
+    let hint = "搶答進行中";
+    if (board && board.activity_id === activity.activity_id) {
+      const taken = board.questions.filter((question) => question.taken).length;
+      hint = `搶答進行中：已被搶答 ${taken}／${board.questions.length} 題`;
+    }
+    return { visible: true, canStart: false, canEnd: true, hint };
+  }
+  return { visible: true, canStart: false, canEnd: false, hint: "搶答已結束" };
+}
+
+/**
+ * 按下「結束搶答」時先請老師確認（FR-002、AC-010）；回傳是否送出結束請求。
+ * confirmFn 通常為 (message) => window.confirm(message)，測試時可替換。
+ */
+export function shouldEndBuzz(confirmFn) {
+  return Boolean(confirmFn(END_BUZZ_CONFIRM_MESSAGE));
+}

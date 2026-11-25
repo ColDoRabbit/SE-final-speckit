@@ -128,14 +128,14 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T015 [P] [US1] 撰寫 `ActivityService` 開始與結束的單元測試，檔案：tests/unit/test_003_activity_service.py（FR-001 ~ FR-003；
+- [X] T015 [P] [US1] 撰寫 `ActivityService` 開始與結束的單元測試，檔案：tests/unit/test_003_activity_service.py（FR-001 ~ FR-003；
   AC-008、AC-009）：檢查順序（沒有活動 `NO_CURRENT_ACTIVITY` → 不在準備中 `BUZZ_ALREADY_STARTED`，`details` 為
   「目前階段：進行中」或「目前階段：已結束」 → 沒有題目
   `QUESTIONS_NOT_IMPORTED`），被拒絕時活動與 version 不變；成功時以題目清單建立 `BuzzBoard`（`blank_labels` 來自 002
   `Blank.label`、組別依建立順序）並存入 `BuzzRepository`；以假的 publisher 驗證發布 `activity.state_changed`
   （`Audience(activity_id)`）、`buzz.progress`（`Audience(activity_id, STUDENT)`）、`buzz.board`（`Audience(role=TEACHER)`）；
   `end_buzz` 只在進行中允許（`ACTIVITY_NOT_IN_PROGRESS`），成功後 `results_available` 為 `True`。
-- [ ] T016 [P] [US1] 撰寫 US1 整合測試，檔案：tests/integration/test_003_us1_phase.py（FR-001 ~ FR-003；AC-001、AC-006、AC-008、
+- [X] T016 [P] [US1] 撰寫 US1 整合測試，檔案：tests/integration/test_003_us1_phase.py（FR-001 ~ FR-003；AC-001、AC-006、AC-008、
   AC-009、AC-011）：
   - AC-001：學生 WebSocket 在開始後收到 `activity.state_changed`（IN_PROGRESS）與 `buzz.progress`（含所有題號）。
   - AC-006：結束後學生 WebSocket 收到 ENDED 且 `results_available: true`（「無法再送出」由 T025 驗證）。
@@ -143,7 +143,7 @@ python -m pytest
   - AC-009：進行中再開始、結束後再開始 → 409 `BUZZ_ALREADY_STARTED`，`details` 分別為「目前階段：進行中」「目前階段：已結束」
     （FR-001：說明目前的階段）；準備中結束 → 409 `ACTIVITY_NOT_IN_PROGRESS`。
   - AC-011：學生 token 呼叫開始與結束 → 403，沒有 token → 401，活動不變。
-- [ ] T017 [P] [US1] 撰寫契約測試，檔案：tests/contract/test_003_buzz_contract.py（contracts/http-api.md）：開始與結束的回應為
+- [X] T017 [P] [US1] 撰寫契約測試，檔案：tests/contract/test_003_buzz_contract.py（contracts/http-api.md）：開始與結束的回應為
   `{activity: ActivityStateView}`（鍵含 `results_available`）；各錯誤回應符合 `{error: {code, message, details}}`。
   另建立參數化測試 `test_003_unauthorized_requests_rejected`（憲章原則 IV：每個受保護的端點都要有拒絕未授權請求的測試），
   以 `PROTECTED_ENDPOINTS` 清單列出（方法、路徑、需要的角色、合法 body）；本任務先列入 `POST /api/teacher/buzz/start` 與
@@ -153,23 +153,23 @@ python -m pytest
   `container.buzz_repository.find_by_activity(activity_id).record(Submission(…))` 寫入一筆含標記字串的作答（後續 Phase
   也沿用同一做法）。回應經 `find_answer_leaks(…, markers)` 掃描為空；請求前後活動的 `status` 與 `version`、作答總覽的
   `version` 與作答筆數都不變。
-- [ ] T018 [P] [US1] 撰寫 `buzzControlState` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-001、FR-002；research R-29）：
+- [X] T018 [P] [US1] 撰寫 `buzzControlState` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-001、FR-002；research R-29）：
   準備中且已匯入題目 → 可開始；準備中未匯入 → 不可開始並提示「請先匯入題目」；進行中 → 可結束、不可開始；已結束或沒有活動 →
   兩者都不可按。另測 `shouldEndBuzz(confirmFn)`（AC-010）：`confirmFn` 回傳 `false` 時為 `false`（不送出結束請求），回傳
   `true` 時為 `true`，且確認訊息為「結束後學生無法再送出答案，確定要結束搶答嗎？」。
 
 ### 實作
 
-- [ ] T019 [US1] 實作 `start_buzz`／`end_buzz`，檔案：src/quiz_app/services/activity_service.py、src/quiz_app/main.py
+- [X] T019 [US1] 實作 `start_buzz`／`end_buzz`，檔案：src/quiz_app/services/activity_service.py、src/quiz_app/main.py
   （FR-001 ~ FR-003；research R-26）：建構參數新增 `QuestionRepository`、`BuzzRepository`；依 T015 的檢查順序；開始時
   `activity.start(clock.now())`、建立並保存 `BuzzBoard`，發布三個事件；結束時 `activity.end()` 並發布
   `activity.state_changed`。同步方法、不含 `await`。
-- [ ] T020 [US1] 老師端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py、src/quiz_app/main.py（FR-001、
+- [X] T020 [US1] 老師端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py、src/quiz_app/main.py（FR-001、
   FR-002；contracts）：`APIRouter`；`POST /api/teacher/buzz/start`、`POST /api/teacher/buzz/end`（`teacher_session` 相依，
   `async def`），回傳 `{activity: ActivityStateView}`；在 `create_app` 掛載 router。
-- [ ] T021 [P] [US1] 實作 `buzzControlState(activity, questionSet, board)` 與 `shouldEndBuzz(confirmFn)`（以固定的確認訊息呼叫
+- [X] T021 [P] [US1] 實作 `buzzControlState(activity, questionSet, board)` 與 `shouldEndBuzz(confirmFn)`（以固定的確認訊息呼叫
   `confirmFn`，回傳是否送出結束請求），檔案：src/quiz_app/static/js/view_state.js（R-29；AC-010）。
-- [ ] T022 [US1] 老師的開始與結束介面，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/teacher.html、
+- [X] T022 [US1] 老師的開始與結束介面，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/teacher.html、
   src/quiz_app/static/css/app.css、src/quiz_app/static/js/teacher_console_view.js（FR-001、FR-002；AC-010）：
   `mountBuzzControlPanel(root, api)`；「開始搶答」「結束搶答」依 `buzzControlState` 啟用；按下結束時以
   `shouldEndBuzz(window.confirm)` 決定是否送出請求，取消時不送出（AC-010）；失敗時以 `showError` 顯示；

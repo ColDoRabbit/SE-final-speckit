@@ -139,3 +139,82 @@ test("questionPanelState：題號不連續時提醒缺少的題號（FR-012、AC
     "學習單缺少第 3、7 題，請確認題號是否正確。",
   ]);
 });
+
+// ---------- 子功能 003：buzzControlState、shouldEndBuzz（FR-001、FR-002；AC-010；research R-29） ----------
+
+import {
+  END_BUZZ_CONFIRM_MESSAGE,
+  buzzControlState,
+  shouldEndBuzz,
+} from "../../src/quiz_app/static/js/view_state.js";
+
+const buzzActivity = (status) => ({ activity_id: "a1", status, version: 1 });
+const importedSet = { activity_id: "a1", total: 6, questions: [] };
+
+test("buzzControlState：準備中且已匯入題目時可以開始（正常案例）", () => {
+  assert.deepEqual(buzzControlState(buzzActivity("PREPARING"), importedSet, null), {
+    visible: true,
+    canStart: true,
+    canEnd: false,
+    hint: null,
+  });
+});
+
+test("buzzControlState：準備中但尚未匯入題目時不可開始並提示", () => {
+  const state = buzzControlState(buzzActivity("PREPARING"), null, null);
+  assert.equal(state.canStart, false);
+  assert.equal(state.canEnd, false);
+  assert.equal(state.hint, "請先匯入題目，再開始搶答。");
+});
+
+test("buzzControlState：題目清單屬於其他活動時視為未匯入", () => {
+  const state = buzzControlState(buzzActivity("PREPARING"), { ...importedSet, activity_id: "a2" }, null);
+  assert.equal(state.canStart, false);
+});
+
+test("buzzControlState：進行中可以結束、不可開始，並顯示已被搶答的題數", () => {
+  const board = {
+    activity_id: "a1",
+    questions: [{ taken: true }, { taken: false }, { taken: true }],
+  };
+  assert.deepEqual(buzzControlState(buzzActivity("IN_PROGRESS"), importedSet, board), {
+    visible: true,
+    canStart: false,
+    canEnd: true,
+    hint: "搶答進行中：已被搶答 2／3 題",
+  });
+  assert.equal(buzzControlState(buzzActivity("IN_PROGRESS"), importedSet, null).hint, "搶答進行中");
+});
+
+test("buzzControlState：已結束時兩個按鈕都不可按", () => {
+  const state = buzzControlState(buzzActivity("ENDED"), importedSet, null);
+  assert.equal(state.canStart, false);
+  assert.equal(state.canEnd, false);
+  assert.equal(state.hint, "搶答已結束");
+});
+
+test("buzzControlState：沒有活動時不顯示", () => {
+  assert.deepEqual(buzzControlState(null, null, null), {
+    visible: false,
+    canStart: false,
+    canEnd: false,
+    hint: null,
+  });
+});
+
+test("shouldEndBuzz：確認框按取消時不送出結束請求（AC-010）", () => {
+  const asked = [];
+  assert.equal(
+    shouldEndBuzz((message) => {
+      asked.push(message);
+      return false;
+    }),
+    false,
+  );
+  assert.deepEqual(asked, ["結束後學生無法再送出答案，確定要結束搶答嗎？"]);
+});
+
+test("shouldEndBuzz：確認後才送出結束請求", () => {
+  assert.equal(shouldEndBuzz(() => true), true);
+  assert.equal(END_BUZZ_CONFIRM_MESSAGE, "結束後學生無法再送出答案，確定要結束搶答嗎？");
+});

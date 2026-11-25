@@ -3,6 +3,7 @@
 // 畫面只負責呈現；權限、活動狀態與人數一律以伺服器回應為準（憲章原則 IV）。
 
 import { request, showError } from "./api_client.js";
+import { mountBuzzControlPanel } from "./buzz_control_panel.js";
 import { mountQuestionImportPanel } from "./question_import_panel.js";
 import { createRealtimeClient } from "./realtime_client.js";
 import { clearToken, getToken, init } from "./tab_identity.js";
@@ -25,15 +26,42 @@ const elements = {
   groupNames: document.getElementById("group-names"),
   error: document.getElementById("error"),
   questionsSection: document.getElementById("questions-section"),
+  buzzSection: document.getElementById("buzz-section"),
 };
-
-// 模組載入時就綁定匯入表單（與建立活動表單相同理由）。
-const questionPanel = mountQuestionImportPanel(elements.questionsSection, { request, showError });
 
 let currentActivity = null;
 
+// 模組載入時就綁定匯入表單與搶答按鈕（與建立活動表單相同理由）。
+// 搶答面板依題目清單判斷能否開始（子功能 003 FR-001），因此由匯入面板通知清單變化。
+const buzzPanel = mountBuzzControlPanel(elements.buzzSection, { request, showError }, applyActivityState);
+const questionPanel = mountQuestionImportPanel(
+  elements.questionsSection,
+  { request, showError },
+  (questionSet) => buzzPanel.setQuestionSet(questionSet),
+);
+
 function isCurrent(activityId) {
   return currentActivity !== null && activityId === currentActivity.activity_id;
+}
+
+/**
+ * 套用活動狀態（activity.state_changed 推播或開始／結束搶答的回應）。
+ * 沿用 001 的 version 規則：只套用目前活動且版本較新的狀態，推播與回應先後顛倒時畫面不倒退。
+ */
+function applyActivityState(state) {
+  if (!isCurrent(state.activity_id) || !(state.version > currentActivity.version)) {
+    return;
+  }
+  currentActivity = {
+    ...currentActivity,
+    status: state.status,
+    version: state.version,
+    results_available: state.results_available,
+  };
+  renderStatus(state.status);
+  // 活動開始後停用匯入、結束後隱藏面板（子功能 002 FR-002）。
+  questionPanel.setActivity(currentActivity);
+  buzzPanel.setActivity(currentActivity);
 }
 
 function renderRoster(groups) {
@@ -86,6 +114,7 @@ function renderActivity(activity) {
   elements.createSection.hidden = false;
   // 換成另一個活動時，面板會重新載入該活動的題目清單（子功能 002 FR-016、FR-019）。
   questionPanel.setActivity(activity);
+  buzzPanel.setActivity(activity);
   loadRoster(activity.activity_id);
 }
 
@@ -93,6 +122,7 @@ function renderEmpty() {
   currentActivity = null;
   elements.activitySection.hidden = true;
   questionPanel.setActivity(null);
+  buzzPanel.setActivity(null);
   elements.createTitle.textContent = "建立活動";
   elements.createSection.hidden = false;
 }
@@ -101,6 +131,7 @@ function renderForbidden() {
   // 只顯示「權限不足」，不渲染任何活動元素（FR-013）。
   elements.activitySection.remove();
   elements.questionsSection.remove();
+  elements.buzzSection.remove();
   elements.createSection.remove();
   elements.forbidden.hidden = false;
 }
@@ -118,14 +149,9 @@ function connectRealtime() {
           renderRoster(payload.groups);
         }
       },
-      "activity.state_changed": (payload) => {
-        if (isCurrent(payload.activity_id)) {
-          currentActivity = { ...currentActivity, status: payload.status, version: payload.version };
-          renderStatus(payload.status);
-          // 活動開始後停用匯入、結束後隱藏面板（子功能 002 FR-002）。
-          questionPanel.setActivity(currentActivity);
-        }
-      },
+      "activity.state_changed": applyActivityState,
+      // 作答總覽（子功能 003）：目前只用來顯示已被搶答的題數，總覽表於 US4 加入。
+      "buzz.board": (payload) => buzzPanel.setBoard(payload),
       error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
     },
     onAuthFailed: () => {

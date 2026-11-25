@@ -26,7 +26,7 @@ alt 非老師（AC-011）
   Controller --> Panel : 403「權限不足」，活動不變
 else 老師
   Controller -> ActivityService : start_buzz(session)
-  ActivityService -> ActivityRepository : find_current_activity()
+  ActivityService -> ActivityRepository : find_latest_activity()
   alt 沒有活動
     ActivityService --> Controller : DomainError(NO_CURRENT_ACTIVITY)
   else 活動已進行中或已結束（AC-009）
@@ -62,7 +62,7 @@ else 確認
   Panel -> Controller : POST /api/teacher/buzz/end
   Controller -> RoleGuard : require_teacher(token)
   Controller -> ActivityService : end_buzz(session)
-  ActivityService -> ActivityRepository : find_current_activity()
+  ActivityService -> ActivityRepository : find_latest_activity()
   alt 不在進行中
     ActivityService --> Controller : DomainError(ACTIVITY_NOT_IN_PROGRESS)
     Controller --> Panel : 409「活動不在進行中，無法結束搶答；請重新整理頁面確認目前階段。」

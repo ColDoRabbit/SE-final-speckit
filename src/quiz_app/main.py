@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from quiz_app.api import (
     activity_controller,
     auth_controller,
+    buzz_controller,
     join_controller,
     question_controller,
 )
@@ -88,6 +89,7 @@ def build_container(
         activity_repository, participant_registry, input_validator, hub, clock
     )
     question_repository = QuestionRepository()
+    buzz_repository = BuzzRepository()
     gateway = guided_notes_gateway or _default_guided_notes_gateway(settings)
     parser = GuidedNotesParser()
     container = AppContainer(
@@ -103,7 +105,13 @@ def build_container(
         gateway=RealtimeGateway(session_store, hub, router),
         auth_service=AuthService(settings, session_store),
         activity_service=ActivityService(
-            activity_repository, input_validator, hub, clock, membership_service
+            activity_repository,
+            input_validator,
+            hub,
+            clock,
+            membership_service,
+            question_repository=question_repository,
+            buzz_repository=buzz_repository,
         ),
         membership_service=membership_service,
         sweeper=PresenceSweeper(membership_service),
@@ -113,7 +121,7 @@ def build_container(
         question_import_service=QuestionImportService(
             activity_repository, gateway, parser, question_repository, clock
         ),
-        buzz_repository=BuzzRepository(),
+        buzz_repository=buzz_repository,
     )
     _register_realtime_handlers(container)
     return container
@@ -210,6 +218,7 @@ def create_app(
     app.include_router(activity_controller.router)
     app.include_router(join_controller.router)
     app.include_router(question_controller.router)
+    app.include_router(buzz_controller.router)
 
     for path, file_name in _PAGES.items():
 

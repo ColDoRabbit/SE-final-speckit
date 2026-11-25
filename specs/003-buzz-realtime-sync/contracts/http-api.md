@@ -15,7 +15,7 @@ Request：無 body。依序檢查，遇到第一個錯誤就回傳；任何錯�
 | 順序 | 檢查 | 狀態 | 錯誤碼 | AC |
 |------|------|------|--------|----|
 | 1 | 老師身分 | 401／403 | `UNAUTHENTICATED`／`FORBIDDEN` | AC-011 |
-| 2 | 有未結束的活動 | 409 | `NO_CURRENT_ACTIVITY`（002） | — |
+| 2 | 已建立活動（最近一場，可能已結束；結束後再開始才能說明「已結束」） | 409 | `NO_CURRENT_ACTIVITY`（002） | — |
 | 3 | 活動為準備中 | 409 | `BUZZ_ALREADY_STARTED`（`details` 說明目前階段） | AC-009 |
 | 4 | 已匯入題目 | 409 | `QUESTIONS_NOT_IMPORTED` | AC-008 |
 
@@ -30,7 +30,7 @@ Request：無 body（確認對話框在前端，AC-010）。
 | 順序 | 檢查 | 狀態 | 錯誤碼 |
 |------|------|------|--------|
 | 1 | 老師身分 | 401／403 | `UNAUTHENTICATED`／`FORBIDDEN` |
-| 2 | 有未結束的活動 | 409 | `NO_CURRENT_ACTIVITY` |
+| 2 | 已建立活動（最近一場，可能已結束） | 409 | `NO_CURRENT_ACTIVITY` |
 | 3 | 活動為進行中 | 409 | `ACTIVITY_NOT_IN_PROGRESS` |
 
 成功 200：`{ "activity": ActivityStateView }`（`status` 為 `ENDED`、`results_available: true`）。副作用：推播

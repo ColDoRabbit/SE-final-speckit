@@ -202,3 +202,15 @@ button:disabled {
 .error li {
   overflow-wrap: anywhere;
 }
+
+/* 子功能 003：搶答控制面板 */
+.buzz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 依階段停用的按鈕不是「處理中」，改用禁止游標 */
+.buzz-actions button:disabled {
+  cursor: not-allowed;
+}

@@ -133,6 +133,15 @@ class QuestionSetResponse(BaseModel):
     question_set: QuestionSetView | None
 
 
+# ---- 子功能 003：搶答（specs/003-buzz-realtime-sync/contracts/http-api.md） ----
+
+
+class BuzzActivityResponse(BaseModel):
+    """開始與結束搶答的回應：活動的狀態快照。"""
+
+    activity: ActivityStateView
+
+
 def activity_state_view(activity: Activity) -> ActivityStateView:
     """活動的狀態快照（與 activity.state_changed 的 payload 欄位相同）。"""
     return ActivityStateView(
