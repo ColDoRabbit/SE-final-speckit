@@ -1,0 +1,91 @@
+@startuml 003-sequence-submit-answer
+' 子功能 003 — 時序圖：學生送出答案與最快送出判定
+' 對應：US-02 ~ US-04；FR-005 ~ FR-014、FR-017；AC-002 ~ AC-005、AC-012 ~ AC-020、AC-028、AC-029
+' 沿用 001 預留的擴充點：MessageRouter.register("buzz.submit")；判定依伺服器收到順序（001 research R-05）
+' 訊息名稱與錯誤碼為暫定，於 plan 的 contracts 定案
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：學生送出答案與最快送出判定（US-02 ~ US-04）
+
+actor "學生" as Student
+participant "AnswerSheetView" as Sheet
+participant "RealtimeClient" as Client
+participant "RealtimeGateway" as Gateway
+participant "MessageRouter" as Router
+participant "BuzzService" as Service
+participant "MembershipService" as Membership
+database "ActivityRepository" as ActivityRepository
+database "QuestionRepository" as QuestionRepository
+participant "InputValidator" as Validator
+database "BuzzRepository\n（BuzzBoard）" as Board
+participant "Clock" as Clock
+participant "ConnectionHub\n（EventPublisher）" as Hub
+
+Student -> Sheet : 選題、填寫答案（題組填寫所有子填空）並送出
+Sheet -> Client : send {type: "buzz.submit", payload: {question_number, answers}}
+Client -> Gateway : WebSocket（已 auth 的學生 session）
+Gateway -> Router : dispatch(session, message)
+Router -> Service : submit(session, question_number, answers)
+
+Service -> Service : _require_member(session)
+Service -> Membership : get_participant(session)
+alt 未加入或已離開（AC-014）
+  Service --> Router : DomainError(NOT_IN_GROUP)
+else 已加入
+  Service -> ActivityRepository : find_activity_by_id(participant.activity_id)
+  alt 活動不在進行中（AC-006：結束後送出）
+    Service --> Router : DomainError(ACTIVITY_NOT_IN_PROGRESS)
+  else 進行中
+    Service -> QuestionRepository : 題號是否存在、子填空數
+    alt 沒有這一題
+      Service --> Router : DomainError(QUESTION_NOT_FOUND)
+    else 題目存在
+      note right of Service
+        整場開放：進行中所有題目皆可作答（FR-006）
+      end note
+      Service -> Validator : validate_answers(question, answers)
+      alt 子填空未填寫（AC-004）／只有空白或超過 200 字（AC-015）
+        Validator --> Service : details（指出哪一個子填空）
+        Service --> Router : DomainError(INCOMPLETE_ANSWER／INVALID_ANSWER)
+      else 答案有效
+        Service -> Clock : now()
+        Service -> Board : record(Submission(received_at, sequence))
+        note right of Board
+          驗證到記錄之間沒有 await：
+          單一事件迴圈依伺服器收到的順序處理，
+          不採用前端時間（FR-008）
+        end note
+        alt 本組已搶到這一題（AC-012、AC-017）
+          Board --> Service : DomainError(ALREADY_SUBMITTED)
+        else 已被其他組搶到（AC-002 的第二組、AC-029）
+          Board --> Service : DomainError(QUESTION_ALREADY_TAKEN)，不保存
+        else 該題第一筆有效作答（AC-002、AC-003）
+          Board -> Board : 保存＝搶答成功（每題最多一筆，FR-010）
+          Board --> Service : Submission
+        end
+        Service -> Hub : publish(buzz.ack, Audience(session_token))
+        Hub -> Client : buzz.ack {question_number, status}
+        Client -> Sheet : 顯示「本組搶答成功」（2 秒內，FR-011）
+        Service -> Hub : publish(buzz.updated(to_group_payload), Audience(activity, group_id))
+        note right of Hub
+          同組成員：本組答案與狀況（AC-013）；
+          其他組：不會收到這筆答案（AC-018、FR-012）
+        end note
+        Service -> Hub : publish(buzz.updated(to_teacher_payload), Audience(activity, TEACHER))
+        note right of Hub
+          老師：每題搶答成功組別、各組狀況與答案（AC-020）
+        end note
+        Service -> Hub : publish(buzz.updated(各組的 to_group_payload), 其他組)
+        note right of Hub
+          其他組：該題標示「已被第 N 組搶答」，不含答案（AC-003、AC-029）
+        end note
+      end
+    end
+  end
+end
+alt 被拒絕
+  Router -> Hub : publish(error {code, message, details}, Audience(session_token))
+  Hub -> Client : error
+  Client -> Sheet : 顯示原因與修正方式，本組狀況不變（FR-011、FR-019）
+end
+
+@enduml

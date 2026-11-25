@@ -1,0 +1,106 @@
+@startuml 003-component
+' 子功能 003：搶答流程與即時同步 — 組件圖
+' 對應需求：FR-001 ~ FR-019（2026-11-25 clarify：整場開放、已被搶答即拒絕、送出不可修改）
+' 與 001、002 一致：沿用既有組件名稱；<<001>>／<<002>> 為既有組件，<<001 擴充>>／<<002 擴充>> 為既有組件新增職責
+' 階段同步沿用 001 的 activity.state_changed；作答沿用 001 預留的 MessageRouter 擴充點（buzz.submit）
+' HTTP 路徑與訊息名稱為暫定，於 plan 的 contracts 定案
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam componentStyle rectangle
+title 子功能 003：搶答流程與即時同步 — 組件圖
+
+actor "老師" as Teacher
+actor "學生" as Student
+
+package "瀏覽器分頁（static/，原生 JavaScript，僅負責呈現）" as Frontend {
+  component "TeacherConsoleView <<001 擴充>>\n老師管理畫面（依階段切換）" as TeacherConsoleView
+  component "QuestionImportPanel <<002>>\n匯入題目（準備中）" as QuestionImportPanel
+  component "BuzzControlPanel\n開始／結束搶答、作答總覽、結果" as BuzzControlPanel
+  component "GroupWaitingView <<001 擴充>>\n組別等待畫面（依階段切換）" as GroupWaitingView
+  component "AnswerSheetView\n作答畫面：題號、子填空、本組狀況" as AnswerSheetView
+  component "BuzzResultView\n搶答結果" as BuzzResultView
+  component "RealtimeClient <<001>>\nWebSocket 用戶端" as RealtimeClient
+  component "ViewState <<001 擴充>>\n畫面狀態純函式（新增作答與結果）" as ViewState
+}
+
+package "伺服器（FastAPI，127.0.0.1，唯一權威）" as Server {
+  package "api（HTTP）" {
+    component "BuzzController\n/api/teacher/buzz、/api/buzz" as BuzzController
+    component "RoleGuard <<001>>\n角色授權檢查" as RoleGuard
+  }
+  package "realtime（WebSocket /ws）" {
+    component "RealtimeGateway <<001 擴充>>\n連線快照加入搶答狀態" as RealtimeGateway
+    component "MessageRouter <<001 擴充>>\n註冊 buzz.submit" as MessageRouter
+    component "ConnectionHub <<001>>\n依 Audience 推播" as ConnectionHub
+  }
+  package "services" {
+    component "ActivityService <<001 擴充>>\n開始／結束搶答（階段轉換）" as ActivityService
+    component "BuzzService\n作答驗證、最快送出判定、\n依角色產生可見資料" as BuzzService
+    component "InputValidator <<001 擴充>>\n驗證答案" as InputValidator
+    component "MembershipService <<001>>\n學生所屬組別" as MembershipService
+  }
+  package "repositories（僅記憶體）" {
+    database "ActivityRepository <<001>>\n活動與階段" as ActivityRepository
+    database "QuestionRepository <<002>>\n題目清單" as QuestionRepository
+    database "BuzzRepository\n各活動的作答紀錄" as BuzzRepository
+  }
+  package "infra" {
+    component "Clock <<001>>\n伺服器時間" as Clock
+  }
+}
+
+Teacher --> TeacherConsoleView
+Student --> GroupWaitingView
+
+TeacherConsoleView --> QuestionImportPanel : 準備中
+TeacherConsoleView --> BuzzControlPanel
+GroupWaitingView --> AnswerSheetView : 進行中
+GroupWaitingView --> BuzzResultView : 已結束（曾進行）
+TeacherConsoleView --> RealtimeClient
+GroupWaitingView --> RealtimeClient
+GroupWaitingView --> ViewState : 依階段決定畫面
+AnswerSheetView --> ViewState : 作答狀況顯示
+
+BuzzControlPanel --> BuzzController : 開始／結束搶答、作答總覽、結果
+AnswerSheetView --> BuzzController : 本組作答狀況（重新整理時）
+BuzzResultView --> BuzzController : 搶答結果
+AnswerSheetView --> RealtimeClient : 送出 buzz.submit
+RealtimeClient --> RealtimeGateway : WebSocket：buzz.submit／\n接收 activity.state_changed、buzz.updated、buzz.ack
+
+BuzzController --> RoleGuard : 每次請求檢查角色
+BuzzController --> ActivityService : 開始／結束
+BuzzController --> BuzzService : 總覽、本組狀況、結果
+
+RealtimeGateway --> MessageRouter
+RealtimeGateway --> BuzzService : 連線快照（本組狀況／總覽）
+MessageRouter --> BuzzService : buzz.submit
+
+ActivityService --> ActivityRepository : 準備中 → 進行中 → 已結束
+ActivityService --> QuestionRepository : 確認已匯入題目（FR-001）
+ActivityService --> BuzzRepository : 建立作答紀錄
+ActivityService --> ConnectionHub : activity.state_changed（所有人）
+
+BuzzService --> MembershipService : 學生所屬組別（FR-005）
+BuzzService --> ActivityRepository : 目前階段
+BuzzService --> QuestionRepository : 題號與子填空數
+BuzzService --> InputValidator : 答案驗證（FR-007）
+BuzzService --> BuzzRepository : 記錄與判定（FR-008、FR-009）
+BuzzService --> Clock : 伺服器收到時間
+BuzzService --> ConnectionHub : buzz.updated（老師：總覽；\n學生：只有本組）、buzz.ack
+
+note right of BuzzService
+  公平性由伺服器把關（FR-012）：
+  學生收到的回應與推播只含本組的答案；
+  老師總覽只回應老師；結束前不提供結果。
+  判定在單一事件迴圈中同步執行，
+  讀取與寫入之間沒有 await（001 research R-05）
+end note
+
+note bottom of AnswerSheetView
+  只顯示題號與子填空編號，
+  不顯示題目敘述（FR-012）；
+  整場開放：進行中所有題目皆可作答（FR-006）；
+  已被其他組搶到的題目顯示組別名稱、不含答案
+end note
+
+@enduml

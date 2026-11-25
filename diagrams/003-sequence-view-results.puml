@@ -1,0 +1,62 @@
+@startuml 003-sequence-view-results
+' 子功能 003 — 時序圖：查看作答總覽與搶答結果（伺服器把關可見範圍）
+' 對應：US-03 ~ US-05；FR-012 ~ FR-016；AC-005、AC-007、AC-019、AC-021、AC-024
+' HTTP 路徑與狀態碼為暫定，於 plan 的 contracts 定案
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：查看作答總覽與搶答結果
+
+actor "老師" as Teacher
+actor "學生" as Student
+participant "BuzzControlPanel" as Panel
+participant "AnswerSheetView／\nBuzzResultView" as StudentView
+participant "BuzzController" as Controller
+participant "RoleGuard" as RoleGuard
+participant "BuzzService" as Service
+database "ActivityRepository" as ActivityRepository
+database "BuzzRepository\n（BuzzBoard）" as Board
+
+== 老師的作答總覽（FR-014；AC-021） ==
+Teacher -> Panel : 開啟或重新整理管理頁面
+Panel -> Controller : GET /api/teacher/buzz/board
+Controller -> RoleGuard : require_teacher(token)
+alt 學生直接要求總覽（AC-019）
+  RoleGuard --> Controller : DomainError(FORBIDDEN)
+  Controller --> StudentView : 403「權限不足」，不含任何答案
+else 老師
+  Controller -> Service : get_teacher_board(session)
+  Service -> ActivityRepository : 目前活動（或剛結束的活動，FR-016）
+  Service -> Board : to_teacher_payload()
+  Controller --> Panel : 200 {每題搶答成功的組別與答案（未被搶答者為空）}
+end
+
+== 學生的本組作答狀況（FR-013；AC-022） ==
+Student -> StudentView : 重新整理作答畫面
+StudentView -> Controller : GET /api/buzz/me
+Controller -> RoleGuard : require_session(token)
+Controller -> Service : get_group_view(session)
+Service -> Board : to_group_payload(本組 group_id)
+Controller --> StudentView : 200 {題號、子填空編號、每題對本組的狀況、本組搶到的答案}
+note right of StudentView
+  請求中不能指定其他組別：
+  伺服器一律以 session 對應的組別回應（AC-005）
+end note
+
+== 搶答結果（FR-015；AC-007） ==
+Student -> StudentView : 查看搶答結果
+StudentView -> Controller : GET /api/buzz/results
+Controller -> RoleGuard : require_session(token)
+Controller -> Service : get_results(session)
+Service -> ActivityRepository : 學生所屬活動的階段
+alt 搶答尚未結束（AC-005）
+  Service --> Controller : DomainError(RESULTS_NOT_AVAILABLE)
+  Controller --> StudentView : 403「搶答結束後才能查看結果」
+else 已結束
+  Service -> Board : to_result_payload()
+  note right of Board
+    每題最多一筆作答（FR-010），
+    結果即每題搶答成功的組別與答案（FR-015）
+  end note
+  Controller --> StudentView : 200 {每題搶答成功的組別與答案}
+end
+
+@enduml
