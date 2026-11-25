@@ -2,7 +2,7 @@
 ' 子功能 003 — 時序圖：開始與結束搶答（活動階段同步）
 ' 對應：US-01、US-05；FR-001 ~ FR-004、FR-016；AC-001、AC-006、AC-008 ~ AC-011、AC-022、AC-024 ~ AC-026
 ' 與 001 一致：HTTP 以 Bearer token 識別分頁、RoleGuard 每次請求檢查角色；推播沿用 activity.state_changed 與 version
-' HTTP 路徑與狀態碼為暫定，於 plan 的 contracts 定案
+' 路徑、狀態碼與事件見 specs/003-buzz-realtime-sync/contracts/（http-api.md、websocket.md）
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：開始與結束搶答（活動階段同步）
 
@@ -29,18 +29,21 @@ else 老師
   ActivityService -> ActivityRepository : find_current_activity()
   alt 沒有活動
     ActivityService --> Controller : DomainError(NO_CURRENT_ACTIVITY)
-  else 活動不在準備中（AC-009）
-    ActivityService --> Controller : DomainError(ACTIVITY_NOT_PREPARING)
+  else 活動已進行中或已結束（AC-009）
+    ActivityService --> Controller : DomainError(BUZZ_ALREADY_STARTED)
+    Controller --> Panel : 409，說明需建立新活動才能重新搶答
   else 準備中
     ActivityService -> QuestionRepository : find_by_activity(activity_id)
     alt 尚未匯入題目（AC-008）
       ActivityService --> Controller : DomainError(QUESTIONS_NOT_IMPORTED)
       Controller --> Panel : 409「請先匯入題目」，活動不變
     else 已匯入
-      ActivityService -> ActivityService : activity.start()（IN_PROGRESS，version + 1）
-      ActivityService -> BuzzRepository : save(BuzzBoard(題號、組別固定))
+      ActivityService -> ActivityService : activity.start()（IN_PROGRESS，started_at，version + 1）
+      ActivityService -> BuzzRepository : save(BuzzBoard(題號、子填空編號、組別固定))
       ActivityService -> Hub : publish(activity.state_changed, Audience(activity_id))
-      Hub -> StudentTabs : activity.state_changed {status: IN_PROGRESS, version}
+      Hub -> StudentTabs : activity.state_changed {status: IN_PROGRESS, version, results_available: false}
+      ActivityService -> Hub : publish(buzz.progress, Audience(activity_id, STUDENT))／buzz.board（老師）
+      Hub -> StudentTabs : buzz.progress {version: 1, questions（不含答案）}
       StudentTabs -> StudentTabs : 切換為 AnswerSheetView 並顯示題號
       StudentTabs --> Student : 作答畫面（5 秒內，AC-001）
       ActivityService --> Controller : Activity
@@ -62,11 +65,12 @@ else 確認
   ActivityService -> ActivityRepository : find_current_activity()
   alt 不在進行中
     ActivityService --> Controller : DomainError(ACTIVITY_NOT_IN_PROGRESS)
+    Controller --> Panel : 409「活動不在進行中，無法結束搶答。」
   else 進行中
     ActivityService -> ActivityService : activity.end()（ENDED，version + 1）
     ActivityService -> Hub : publish(activity.state_changed, Audience(activity_id))
-    Hub -> StudentTabs : activity.state_changed {status: ENDED, version}
-    StudentTabs -> StudentTabs : 曾進行過 → 切換為 BuzzResultView（FR-004）
+    Hub -> StudentTabs : activity.state_changed {status: ENDED, version, results_available: true}
+    StudentTabs -> StudentTabs : results_available → 切換為 BuzzResultView，GET /api/buzz/results（FR-004）
     StudentTabs --> Student : 搶答結果（5 秒內，AC-006、AC-007）
     Controller --> Panel : 200 {activity}
     Panel --> Teacher : 顯示搶答結果，直到建立新活動（AC-024）
@@ -76,12 +80,12 @@ end
 == 重新整理或重新連線（FR-003；AC-022） ==
 Student -> StudentTabs : 重新整理
 StudentTabs -> Hub : WebSocket auth（001 流程）
-Hub --> StudentTabs : 初始快照：activity.state_changed＋本組作答狀況（buzz.updated）
-StudentTabs --> Student : 依目前階段顯示畫面，保留本組作答狀況
+Hub --> StudentTabs : 初始快照：activity.state_changed＋buzz.progress（BuzzService.progress_events）
+StudentTabs --> Student : 依目前階段顯示畫面與各題狀態（只套用較新的 version）
 
 note over Hub, StudentTabs
   老師建立新活動使目前活動結束（001 FR-003）時同樣推播 ENDED：
-  曾進行過的活動顯示結果（AC-026），準備中就結束的維持 001 行為（AC-025）
+  results_available 為 true 的活動顯示結果（AC-026），準備中就結束的維持 001 行為（AC-025）
 end note
 
 @enduml

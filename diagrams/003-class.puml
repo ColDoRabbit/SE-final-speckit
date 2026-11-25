@@ -1,6 +1,6 @@
 @startuml 003-class
 ' 子功能 003：搶答流程與即時同步 — 類別圖
-' 對應需求：FR-001 ~ FR-019（2026-11-25 clarify：整場開放、已被搶答即拒絕、送出不可修改）
+' 對應需求：FR-001 ~ FR-019（clarify：整場開放、已被搶答即拒絕、送出不可修改、學生看到搶到的組別但不含答案）
 ' 與 001、002 一致：命名沿用 snake_case 與 Python 型別標註；<<001>>／<<002>> 為既有類別（成員見各自的類別圖），
 ' <<001 擴充>> 只列出本子功能新增的成員
 !pragma layout elk
@@ -9,25 +9,31 @@ title 子功能 003：搶答流程與即時同步 — 類別圖
 
 package "domain" {
   class Activity <<001 擴充>> {
+    + started_at: datetime | None
     + start(): None
+    + results_available(): bool
   }
   note right of Activity
-    start：PREPARING → IN_PROGRESS 並遞增 version（FR-001）；
-    結束沿用 001 的 end()（FR-002）
+    start：PREPARING → IN_PROGRESS，記錄 started_at、version + 1（FR-001）；
+    結束沿用 001 的 end()（FR-002）；
+    results_available：已結束且曾開始（FR-004），加入 to_state_payload
   end note
 
   enum ActivityStatus <<001>>
   class Session <<001>>
   class Participant <<001>>
   class QuestionSet <<002>>
-  class Question <<002>>
+  enum QuestionKind <<002>>
   class DomainError <<001>>
   class ValidationError <<001>>
 
   enum ErrorCode <<001 擴充>> {
     QUESTIONS_NOT_IMPORTED
+    BUZZ_ALREADY_STARTED
     ACTIVITY_NOT_IN_PROGRESS
     NOT_IN_GROUP
+    BUZZ_NOT_STARTED
+    BUZZ_ENDED
     QUESTION_NOT_FOUND
     INCOMPLETE_ANSWER
     INVALID_ANSWER
@@ -36,28 +42,28 @@ package "domain" {
     RESULTS_NOT_AVAILABLE
   }
   note right of ErrorCode
-    只列出新增成員；開始搶答也沿用 002 的
-    NO_CURRENT_ACTIVITY、ACTIVITY_NOT_PREPARING。
-    ALREADY_SUBMITTED：本組已搶到（FR-009）；
-    QUESTION_ALREADY_TAKEN：已被其他組搶到（FR-010）
+    只列出新增成員（訊息與 HTTP 狀態見 contracts）；
+    開始與結束也沿用 002 的 NO_CURRENT_ACTIVITY
   end note
 
-  enum GroupQuestionStatus {
-    AVAILABLE
-    OWN_GROUP_WON
-    TAKEN_BY_OTHER_GROUP
+  class BuzzQuestion {
+    + number: int
+    + kind: QuestionKind
+    + blank_labels: list[int | None]
   }
-  note bottom of GroupQuestionStatus
-    以某一組的角度看每一題（FR-013）
-  end note
+
+  class BuzzGroup {
+    + group_id: str
+    + name: str
+  }
 
   class BlankAnswer {
     + label: int | None
     + text: str
   }
   note bottom of BlankAnswer
-    單題的 label 為 None；題組依子填空編號 1..n；
-    text 去除前後空白後為 1～200 字（FR-007）
+    label 與 002 Blank.label 相同（單題 None、題組 1..n），
+    004 以 (題號, label) 對應 002 的填空位置（research R-27）
   end note
 
   class Submission {
@@ -65,38 +71,47 @@ package "domain" {
     + activity_id: str
     + question_number: int
     + group_id: str
+    + group_name: str
     + session_token: str
     + nickname: str
     + answers: list[BlankAnswer]
     + received_at: datetime
     + sequence: int
+    + to_board_entry(): dict[str, object]
   }
   note bottom of Submission
-    每題最多一筆，即搶答成功的作答（FR-010）；
-    received_at、sequence 由伺服器決定，
-    不採用前端時間（FR-008、FR-017）
+    搶答成功的作答，每題最多一筆（FR-010）；
+    received_at、sequence 由伺服器決定（FR-008、FR-017）；
+    session_token 不出現在任何回應
   end note
+
+  class QuestionResult {
+    + question: BuzzQuestion
+    + winner: Submission | None
+    + to_payload(): dict[str, object]
+  }
 
   class BuzzBoard {
     + activity_id: str
-    + group_ids: list[str]
-    + question_numbers: list[int]
-    + submissions: list[Submission]
+    + questions: list[BuzzQuestion]
+    + groups: list[BuzzGroup]
+    + version: int
+    + question(number: int): BuzzQuestion
     + record(submission: Submission): Submission
-    + winner_of(question_number: int): Submission | None
-    + status_of(question_number: int, group_id: str): GroupQuestionStatus
-    + to_teacher_payload(): dict[str, object]
-    + to_group_payload(group_id: str): dict[str, object]
+    + winner_of(number: int): Submission | None
+    + next_sequence(): int
+    + results(): list[QuestionResult]
+    + to_progress_payload(): dict[str, object]
+    + to_board_payload(): dict[str, object]
     + to_result_payload(): dict[str, object]
   }
   note right of BuzzBoard
-    一個活動一份，開始搶答時建立（題號與組別固定）。
-    record：該題已有作答時拒絕——同組為 ALREADY_SUBMITTED（FR-009），
-    其他組為 QUESTION_ALREADY_TAKEN（FR-010）；否則保存，即搶答成功（FR-008）。
-    to_group_payload：每題對該組的狀況與該組搶到的答案；
-    已被其他組搶到的題目只含組別名稱、不含答案（FR-012、FR-013）；
-    to_teacher_payload：每題搶答成功的組別與答案（FR-014）；
-    to_result_payload：每題搶答成功的組別與答案（FR-015）
+    一個活動一份，開始搶答時由題目清單與組別建立。
+    record（同步、不含 await）：該題已有作答時，同組 ALREADY_SUBMITTED、
+    其他組 QUESTION_ALREADY_TAKEN；否則保存＝搶答成功、version + 1。
+    to_progress_payload：學生用，白名單欄位，不含任何答案（FR-012、FR-013）；
+    to_board_payload：老師用，含答案（FR-014）；
+    to_result_payload／results：結束後的結果，供 004 沿用（FR-015、research R-27）
   end note
 }
 
@@ -107,34 +122,42 @@ package "services" {
   }
   note right of ActivityService
     start_buzz：老師、準備中、已匯入題目（FR-001），
-    建立 BuzzBoard 並推播 activity.state_changed；
-    end_buzz：老師、進行中（FR-002）
+    建立 BuzzBoard，推播 activity.state_changed 與 buzz.progress／buzz.board；
+    end_buzz：老師、進行中（FR-002），推播 activity.state_changed
   end note
 
   class BuzzService {
     + submit(session: Session, question_number: int, answers: list[str]): Submission
-    + get_group_view(session: Session): dict[str, object]
-    + get_teacher_board(session: Session): dict[str, object]
+    + get_sheet(session: Session): dict[str, object]
+    + get_board(session: Session): dict[str, object] | None
     + get_results(session: Session): dict[str, object]
+    + progress_events(session: Session): list[ServerEvent]
     - require_member(session: Session): Participant
   }
   note right of BuzzService
-    submit：學生、已加入且未離開、進行中、題號存在（FR-005）→
-    驗證答案（FR-007）→ BuzzBoard.record → 推播（FR-011 ~ FR-014）。
-    驗證到記錄之間不 await，依伺服器收到順序判定（001 research R-05）。
-    get_teacher_board：只允許老師（FR-014）；
-    get_results：活動已結束才提供（FR-015）
+    submit（同步、不含 await，research R-23）：學生、已加入且未離開、
+    進行中、題號存在（FR-005）→ validate_answers（FR-007）→ BuzzBoard.record →
+    推播 buzz.progress（學生）、buzz.board（老師）。
+    get_sheet：學生作答表，不含答案；get_board：只允許老師（FR-014、FR-016）；
+    get_results：活動已結束且曾開始才提供（FR-015）；
+    progress_events：連線初始快照（main.py 註冊）
   end note
 
   class InputValidator <<001 擴充>> {
-    + validate_answers(question: Question, answers: list[str]): list[ValidationError]
+    + validate_answers(question: BuzzQuestion, answers: list[str]): list[BlankAnswer]
   }
+  note bottom of InputValidator
+    回傳去除前後空白後的答案；未填寫 INCOMPLETE_ANSWER，
+    超過 200 字或答案數過多 INVALID_ANSWER（FR-007）
+  end note
 
   class MembershipService <<001>>
 }
 
 package "repositories（僅記憶體）" {
-  class ActivityRepository <<001>>
+  class ActivityRepository <<001 擴充>> {
+    + find_latest_activity(): Activity | None
+  }
   class QuestionRepository <<002>>
 
   class BuzzRepository {
@@ -145,16 +168,12 @@ package "repositories（僅記憶體）" {
 
 package "realtime" {
   enum EventType <<001 擴充>> {
-    BUZZ_UPDATED = "buzz.updated"
-    BUZZ_ACK = "buzz.ack"
+    BUZZ_PROGRESS = "buzz.progress"
+    BUZZ_BOARD = "buzz.board"
   }
   class ServerEvent <<001>>
   class Audience <<001>>
   interface EventPublisher <<001>>
-  class MessageRouter <<001>>
-  note bottom of MessageRouter
-    註冊 "buzz.submit" → BuzzService.submit
-  end note
 }
 
 package "infra" {
@@ -162,33 +181,36 @@ package "infra" {
 }
 
 Activity --> ActivityStatus
-BuzzBoard "1" *-- "0..*" Submission : 依伺服器收到順序
+BuzzBoard "1" *-- "1..*" BuzzQuestion : 依學習單順序
+BuzzBoard "1" *-- "2..20" BuzzGroup
+BuzzBoard "1" *-- "0..*" Submission : 每題最多一筆
 Submission "1" *-- "1..*" BlankAnswer
-BuzzBoard ..> GroupQuestionStatus
+QuestionResult --> BuzzQuestion
+QuestionResult --> Submission : winner
+BuzzBoard ..> QuestionResult : results()
 BuzzBoard ..> Activity : activity_id
-BuzzBoard ..> QuestionSet : 題號（開始時固定）
+BuzzQuestion --> QuestionKind
+BuzzBoard ..> QuestionSet : 開始時由題目清單建立
 DomainError --> ErrorCode
 DomainError o-- ValidationError
 
 ActivityService --> ActivityRepository
 ActivityService --> QuestionRepository : 確認已匯入題目
 ActivityService --> BuzzRepository : 建立 BuzzBoard
-ActivityService --> EventPublisher : activity.state_changed
+ActivityService --> EventPublisher : activity.state_changed、buzz.*
 ActivityService ..> Activity : start／end
 
 BuzzService --> MembershipService : 所屬組別
-BuzzService --> ActivityRepository : 目前階段
-BuzzService --> QuestionRepository : 題號與子填空數
+BuzzService --> ActivityRepository : 目前階段、最近一場活動
 BuzzService --> InputValidator
 BuzzService --> BuzzRepository
 BuzzService --> Clock : received_at
-BuzzService --> EventPublisher : buzz.updated、buzz.ack
+BuzzService --> EventPublisher : buzz.progress、buzz.board
 BuzzService ..> Submission : 建立
 BuzzService ..> Participant
-InputValidator ..> Question : 子填空數
-MessageRouter --> BuzzService : buzz.submit
+InputValidator ..> BuzzQuestion : 子填空數
 EventPublisher ..> ServerEvent
-EventPublisher ..> Audience : 老師／單一組別／單一分頁
+EventPublisher ..> Audience : 學生（同一活動）／老師
 ServerEvent --> EventType
 BuzzRepository o-- BuzzBoard
 @enduml
