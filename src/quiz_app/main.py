@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from quiz_app.api import (
     activity_controller,
     auth_controller,
+    buzz_controller,
     join_controller,
     question_controller,
 )
@@ -33,11 +34,13 @@ from quiz_app.realtime.gateway import RealtimeGateway
 from quiz_app.realtime.message_router import MessageRouter
 from quiz_app.realtime.presence_sweeper import PresenceSweeper
 from quiz_app.repositories.activity_repository import ActivityRepository
+from quiz_app.repositories.buzz_repository import BuzzRepository
 from quiz_app.repositories.participant_registry import ParticipantRegistry
 from quiz_app.repositories.question_repository import QuestionRepository
 from quiz_app.repositories.session_store import SessionStore
 from quiz_app.services.activity_service import ActivityService
 from quiz_app.services.auth_service import AuthService
+from quiz_app.services.buzz_service import BuzzService
 from quiz_app.services.guided_notes_parser import GuidedNotesParser
 from quiz_app.services.input_validator import InputValidator
 from quiz_app.services.membership_service import MembershipService
@@ -71,6 +74,8 @@ class AppContainer:
     guided_notes_gateway: GuidedNotesGateway
     guided_notes_parser: GuidedNotesParser
     question_import_service: QuestionImportService
+    buzz_repository: BuzzRepository  # 子功能 003：各活動的作答總覽
+    buzz_service: BuzzService
 
 
 def build_container(
@@ -86,6 +91,7 @@ def build_container(
         activity_repository, participant_registry, input_validator, hub, clock
     )
     question_repository = QuestionRepository()
+    buzz_repository = BuzzRepository()
     gateway = guided_notes_gateway or _default_guided_notes_gateway(settings)
     parser = GuidedNotesParser()
     container = AppContainer(
@@ -101,7 +107,13 @@ def build_container(
         gateway=RealtimeGateway(session_store, hub, router),
         auth_service=AuthService(settings, session_store),
         activity_service=ActivityService(
-            activity_repository, input_validator, hub, clock, membership_service
+            activity_repository,
+            input_validator,
+            hub,
+            clock,
+            membership_service,
+            question_repository=question_repository,
+            buzz_repository=buzz_repository,
         ),
         membership_service=membership_service,
         sweeper=PresenceSweeper(membership_service),
@@ -110,6 +122,10 @@ def build_container(
         guided_notes_parser=parser,
         question_import_service=QuestionImportService(
             activity_repository, gateway, parser, question_repository, clock
+        ),
+        buzz_repository=buzz_repository,
+        buzz_service=BuzzService(
+            membership_service, activity_repository, buzz_repository, input_validator, clock, hub
         ),
     )
     _register_realtime_handlers(container)
@@ -169,6 +185,8 @@ def _register_realtime_handlers(container: AppContainer) -> None:
     container.router.register("heartbeat", on_heartbeat)
     container.gateway.add_snapshot_provider(student_snapshot)
     container.gateway.add_snapshot_provider(teacher_snapshot)
+    # 子功能 003：排在 001 的 activity.state_changed 之後，學生送 buzz.progress、老師送 buzz.board
+    container.gateway.add_snapshot_provider(container.buzz_service.progress_events)
 
 
 @asynccontextmanager
@@ -207,6 +225,7 @@ def create_app(
     app.include_router(activity_controller.router)
     app.include_router(join_controller.router)
     app.include_router(question_controller.router)
+    app.include_router(buzz_controller.router)
 
     for path, file_name in _PAGES.items():
 

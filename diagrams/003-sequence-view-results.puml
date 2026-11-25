@@ -1,0 +1,62 @@
+@startuml 003-sequence-view-results
+' 子功能 003 — 時序圖：作答表、作答總覽與搶答結果（伺服器把關可見範圍）
+' 對應：US-03 ~ US-05；FR-012 ~ FR-016；AC-005、AC-007、AC-019、AC-021、AC-022、AC-024
+' 路徑與錯誤碼見 specs/003-buzz-realtime-sync/contracts/http-api.md
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：作答表、作答總覽與搶答結果
+
+actor "老師" as Teacher
+actor "學生" as Student
+participant "BuzzControlPanel" as Panel
+participant "AnswerSheetView／\nBuzzResultView" as StudentView
+participant "BuzzController" as Controller
+participant "RoleGuard" as RoleGuard
+participant "BuzzService" as Service
+database "ActivityRepository" as ActivityRepository
+database "BuzzRepository\n（BuzzBoard）" as Board
+
+== 老師的作答總覽與結束後的結果（FR-014、FR-016；AC-021、AC-024） ==
+Teacher -> Panel : 開啟或重新整理管理頁面
+Panel -> Controller : GET /api/teacher/buzz/board
+Controller -> RoleGuard : require_teacher(token)
+alt 學生直接要求總覽（AC-019）
+  RoleGuard --> Controller : DomainError(FORBIDDEN)
+  Controller --> StudentView : 403「權限不足。」，不含任何答案
+else 老師
+  Controller -> Service : get_board(session)
+  Service -> ActivityRepository : find_latest_activity()（進行中或剛結束）
+  Service -> Board : find_by_activity → to_board_payload()
+  Controller --> Panel : 200 {board: 每題搶到的組別、暱稱、答案（未開始時為 null）}
+end
+
+== 學生的作答表（FR-013；AC-022、AC-023） ==
+Student -> StudentView : 重新整理或剛加入
+StudentView -> Controller : GET /api/buzz/sheet
+Controller -> RoleGuard : 學生 session
+Controller -> Service : get_sheet(session)
+Service -> Board : to_progress_payload()
+Controller --> StudentView : 200 {題號、子填空編號、是否已被搶答、搶到的組別名稱、own_group_name}
+note right of StudentView
+  不含任何答案（包括本組，research R-25）；
+  請求不能指定組別，學生拿不到其他組的資料（AC-005）
+end note
+
+== 搶答結果（FR-015；AC-007） ==
+Student -> StudentView : 收到 activity.state_changed（ENDED、results_available）
+StudentView -> Controller : GET /api/buzz/results
+Controller -> RoleGuard : 學生 session
+Controller -> Service : get_results(session)
+Service -> ActivityRepository : 學生所屬活動
+alt 搶答尚未結束（AC-005）
+  Service --> Controller : DomainError(RESULTS_NOT_AVAILABLE)
+  Controller --> StudentView : 409「搶答結束後才能查看結果。」
+else 已結束且曾開始
+  Service -> Board : to_result_payload()
+  note right of Board
+    每題最多一筆作答（FR-010），結果即每題搶到的組別與答案；
+    BuzzBoard.results() 以子填空編號對應 002 的填空位置，供 004 沿用
+  end note
+  Controller --> StudentView : 200 {每題搶到的組別與答案}
+end
+
+@enduml

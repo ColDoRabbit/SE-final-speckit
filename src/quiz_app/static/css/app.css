@@ -202,3 +202,75 @@ button:disabled {
 .error li {
   overflow-wrap: anywhere;
 }
+
+/* 子功能 003：搶答控制面板 */
+.buzz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 依階段停用的按鈕不是「處理中」，改用禁止游標 */
+.buzz-actions button:disabled {
+  cursor: not-allowed;
+}
+
+/* 子功能 003：學生作答表 */
+.sheet-questions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.sheet-row form {
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.sheet-row-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet-row[data-state="own"] form {
+  border-color: #1a7f37;
+  background: #f0fff4;
+}
+
+.sheet-row[data-state="taken"] form {
+  background: #f6f8fa;
+  color: #57606a;
+}
+
+.sheet-row[data-state="own"] .sheet-status {
+  color: #1a7f37;
+  font-weight: bold;
+}
+
+/* 子功能 003：老師的作答總覽 */
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* 欄位多：窄螢幕時整張表左右捲動，不把文字擠成一字一行 */
+.table-scroll table {
+  min-width: 32em;
+}
+
+.table-scroll td,
+.table-scroll th {
+  white-space: nowrap;
+}
+
+.table-scroll td.answer {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 10em;
+}

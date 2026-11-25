@@ -108,8 +108,12 @@ async function main() {
   }
 
   const participant = me.data.participant;
-  if (participant && participant.online && participant.activity.status !== "ENDED") {
+  const ended = participant?.activity.status === "ENDED";
+  if (participant && participant.online && !ended) {
     enterWaiting(participant); // 重新整理後還原等待畫面（FR-009、FR-019）
+  } else if (participant && ended && participant.activity.results_available) {
+    // 子功能 003 FR-004：結束後重新整理仍顯示搶答結果；已離開者由伺服器回 NOT_IN_GROUP 後回到加入畫面。
+    enterWaiting(participant);
   } else {
     showJoin();
   }

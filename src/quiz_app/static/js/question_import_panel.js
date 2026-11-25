@@ -10,9 +10,10 @@ const LIST_PATH = "/api/teacher/questions";
 
 /**
  * 綁定面板。`api` 提供 `request` 與 `showError`（api_client.js）。
+ * `onQuestionSetChange(questionSet)`（可省略）在題目清單改變時呼叫，供搶答面板判斷能否開始（子功能 003）。
  * 回傳 { setActivity }：目前活動改變（或狀態改變）時呼叫；換成另一個活動時重新載入清單。
  */
-export function mountQuestionImportPanel(root, api) {
+export function mountQuestionImportPanel(root, api, onQuestionSetChange = () => {}) {
   const el = {
     form: root.querySelector("#import-form"),
     input: root.querySelector("#sheet-url"),
@@ -71,6 +72,7 @@ export function mountQuestionImportPanel(root, api) {
     }
     questionSet = next;
     render();
+    onQuestionSetChange(questionSet);
   }
 
   async function load() {
@@ -114,6 +116,7 @@ export function mountQuestionImportPanel(root, api) {
         questionSet = null;
         api.showError(el.error, null);
         render();
+        onQuestionSetChange(null);
         if (next) {
           load();
         }

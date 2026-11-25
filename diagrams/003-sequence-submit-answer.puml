@@ -1,0 +1,84 @@
+@startuml 003-sequence-submit-answer
+' 子功能 003 — 時序圖：學生送出答案與最快送出判定
+' 對應：US-02 ~ US-04；FR-005 ~ FR-014、FR-017；AC-002 ~ AC-005、AC-012 ~ AC-020、AC-028、AC-029
+' 送出走 HTTP（research R-22）；判定為同步方法、沒有 await，依事件迴圈處理順序（001 R-05、research R-23）
+' 檢查順序與錯誤碼見 specs/003-buzz-realtime-sync/contracts/http-api.md
+skinparam defaultFontName "Microsoft JhengHei"
+title 時序圖：學生送出答案與最快送出判定（US-02 ~ US-04）
+
+actor "學生" as Student
+participant "AnswerSheetView" as Sheet
+participant "BuzzController" as Controller
+participant "RoleGuard" as RoleGuard
+participant "BuzzService" as Service
+participant "MembershipService" as Membership
+database "ActivityRepository" as ActivityRepository
+participant "InputValidator" as Validator
+database "BuzzRepository\n（BuzzBoard）" as Board
+participant "Clock" as Clock
+participant "ConnectionHub\n（EventPublisher）" as Hub
+participant "其他分頁\n（同組、其他組、老師）" as Others
+
+Student -> Sheet : 選題、填寫答案（題組填寫所有子填空）並送出
+Sheet -> Controller : POST /api/buzz/answers {question_number, answers}（Bearer token）
+Controller -> RoleGuard : 學生 session（老師 token 回 403）
+Controller -> Service : submit(session, question_number, answers)
+note right of Service
+  以下到保存為止都是同步呼叫、沒有 await：
+  單一事件迴圈依收到的順序處理，判定與寫入不可分割，
+  不採用前端時間（FR-008）
+end note
+Service -> Service : _require_member(session)
+Service -> Membership : get_participant(session)
+alt 未加入或已離開（AC-014）
+  Service --> Controller : DomainError(NOT_IN_GROUP)
+else 已加入
+  Service -> ActivityRepository : find_activity_by_id(participant.activity_id)
+  alt 準備中
+    Service --> Controller : DomainError(BUZZ_NOT_STARTED)
+  else 已結束（AC-006）
+    Service --> Controller : DomainError(BUZZ_ENDED)
+  else 進行中（整場開放，FR-006）
+    Service -> Board : find_by_activity → question(question_number)
+    alt 沒有這一題
+      Board --> Service : DomainError(QUESTION_NOT_FOUND)
+    else 題目存在
+      Service -> Validator : validate_answers(question, answers)
+      alt 子填空未填寫或只有空白（AC-004、AC-015）
+        Validator --> Service : DomainError(INCOMPLETE_ANSWER, details=未填寫的子填空)
+      else 超過 200 字或答案數過多（AC-015）
+        Validator --> Service : DomainError(INVALID_ANSWER)
+      else 答案有效
+        Validator --> Service : list[BlankAnswer]（已去除前後空白）
+        Service -> Clock : now()
+        Service -> Board : record(Submission(received_at, sequence=next_sequence()))
+        alt 本組已搶到這一題（AC-012、AC-017）
+          Board --> Service : DomainError(ALREADY_SUBMITTED)
+        else 已被其他組搶到（AC-002 的第二組、AC-029）
+          Board --> Service : DomainError(QUESTION_ALREADY_TAKEN, details=搶到的組別)，不保存
+        else 該題第一筆有效作答（AC-002、AC-003）
+          Board -> Board : 保存＝搶答成功，version + 1（每題最多一筆，FR-010）
+          Board --> Service : Submission
+          Service -> Hub : publish(buzz.progress(to_progress_payload), Audience(activity_id, STUDENT))
+          Hub -> Others : buzz.progress：題號、是否已被搶答、搶到的組別（不含答案，AC-013、AC-018）
+          Service -> Hub : publish(buzz.board(to_board_payload), Audience(TEACHER))
+          Hub -> Others : buzz.board：老師看到搶到的組別與答案（AC-020）
+          Service --> Controller : Submission
+          Controller --> Sheet : 200 {question_number, status: OWN_GROUP_WON, version}（不含答案）
+          Sheet --> Student : 「本組搶答成功」（2 秒內，FR-011）
+        end
+      end
+    end
+  end
+end
+alt 被拒絕
+  Controller --> Sheet : 4xx {error: {code, message, details}}
+  Sheet --> Student : 顯示原因與修正方式，本組狀況不變（FR-011、FR-019）
+end
+
+note over Others
+  各分頁以 activity_id 記錄 version，只套用較新的 buzz.progress／buzz.board；
+  其他組的作答表把該題標示「已被第 N 組搶答」並停用送出
+end note
+
+@enduml

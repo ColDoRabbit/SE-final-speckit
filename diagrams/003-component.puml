@@ -1,0 +1,102 @@
+@startuml 003-component
+' 子功能 003：搶答流程與即時同步 — 組件圖
+' 對應需求：FR-001 ~ FR-019（clarify：整場開放、已被搶答即拒絕、送出不可修改、學生看到搶到的組別但不含答案）
+' 與 001、002 一致：沿用既有組件名稱；<<001>>／<<002>> 為既有組件，<<001 擴充>> 為既有組件新增職責
+' 階段同步沿用 001 的 activity.state_changed；送出答案走 HTTP（research R-22），不使用 001 預留的 buzz.submit
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam componentStyle rectangle
+title 子功能 003：搶答流程與即時同步 — 組件圖
+
+actor "老師" as Teacher
+actor "學生" as Student
+
+package "瀏覽器分頁（static/，原生 JavaScript，僅負責呈現）" as Frontend {
+  component "TeacherConsoleView <<001 擴充>>\n老師管理畫面（依階段切換）" as TeacherConsoleView
+  component "QuestionImportPanel <<002>>\n匯入題目（準備中）" as QuestionImportPanel
+  component "BuzzControlPanel\n開始／結束搶答、作答總覽、結果" as BuzzControlPanel
+  component "GroupWaitingView <<001 擴充>>\n組別等待畫面（依階段切換）" as GroupWaitingView
+  component "AnswerSheetView\n作答表：題號、子填空、各題狀態" as AnswerSheetView
+  component "BuzzResultView\n搶答結果" as BuzzResultView
+  component "RealtimeClient <<001>>\nWebSocket 用戶端" as RealtimeClient
+  component "ViewState <<001 擴充>>\n畫面狀態純函式（作答表、控制、結果）" as ViewState
+}
+
+package "伺服器（FastAPI，127.0.0.1，唯一權威）" as Server {
+  package "api（HTTP）" {
+    component "BuzzController\n/api/teacher/buzz/*、/api/buzz/*" as BuzzController
+    component "RoleGuard <<001>>\n角色授權檢查" as RoleGuard
+  }
+  package "realtime（WebSocket /ws）" {
+    component "RealtimeGateway <<001>>\n連線與初始快照" as RealtimeGateway
+    component "ConnectionHub <<001>>\n依 Audience 推播" as ConnectionHub
+  }
+  package "services" {
+    component "ActivityService <<001 擴充>>\n開始／結束搶答（階段轉換）" as ActivityService
+    component "BuzzService\n作答驗證、最快送出判定、\n依角色產生可見資料" as BuzzService
+    component "InputValidator <<001 擴充>>\n驗證答案" as InputValidator
+    component "MembershipService <<001>>\n學生所屬組別" as MembershipService
+  }
+  package "repositories（僅記憶體）" {
+    database "ActivityRepository <<001 擴充>>\n活動與階段、最近一場活動" as ActivityRepository
+    database "QuestionRepository <<002>>\n題目清單" as QuestionRepository
+    database "BuzzRepository\n各活動的作答總覽與結果" as BuzzRepository
+  }
+  package "infra" {
+    component "Clock <<001>>\n伺服器時間" as Clock
+  }
+}
+
+Teacher --> TeacherConsoleView
+Student --> GroupWaitingView
+
+TeacherConsoleView --> QuestionImportPanel : 準備中
+TeacherConsoleView --> BuzzControlPanel
+GroupWaitingView --> AnswerSheetView : 進行中
+GroupWaitingView --> BuzzResultView : 已結束且 results_available
+TeacherConsoleView --> RealtimeClient
+GroupWaitingView --> RealtimeClient
+GroupWaitingView --> ViewState : waitingViewReaction
+AnswerSheetView --> ViewState : answerSheetRows、\nmergeProgress
+BuzzResultView --> ViewState : resultRows
+BuzzControlPanel --> ViewState : buzzControlState、shouldEndBuzz、\nboardRows、groupSummaryRows
+
+BuzzControlPanel --> BuzzController : POST start／end、GET board
+AnswerSheetView --> BuzzController : GET sheet、POST answers
+BuzzResultView --> BuzzController : GET results
+RealtimeClient --> RealtimeGateway : WebSocket：activity.state_changed、\nbuzz.progress、buzz.board
+
+BuzzController --> RoleGuard : 每次請求檢查角色
+BuzzController --> ActivityService : 開始／結束
+BuzzController --> BuzzService : 送出、作答表、總覽、結果
+
+RealtimeGateway --> BuzzService : 連線快照（main.py 註冊）
+
+ActivityService --> ActivityRepository : 準備中 → 進行中 → 已結束
+ActivityService --> QuestionRepository : 確認已匯入題目（FR-001）
+ActivityService --> BuzzRepository : 建立作答總覽
+ActivityService --> ConnectionHub : activity.state_changed（所有人）
+
+BuzzService --> MembershipService : 學生所屬組別（FR-005）
+BuzzService --> ActivityRepository : 目前階段
+BuzzService --> InputValidator : 答案驗證（FR-007）
+BuzzService --> BuzzRepository : 判定與保存（FR-008 ~ FR-010）
+BuzzService --> Clock : 伺服器收到時間
+BuzzService --> ConnectionHub : buzz.progress（學生）、\nbuzz.board（老師）
+
+note bottom of BuzzService
+  公平性由伺服器把關（FR-012）：
+  學生的推播與回應以白名單產生，搶答結束前
+  只含題號、是否已被搶答、搶到的組別（research R-25）；
+  老師總覽只回應老師；結束前不提供結果。
+  判定為同步方法、沒有 await，依事件迴圈處理順序
+  決定誰最快（001 R-05、research R-23）
+end note
+
+note bottom of AnswerSheetView
+  只顯示題號與子填空編號，不顯示題目敘述與答案；
+  整場開放：進行中所有題目皆可作答（FR-006）；
+  已被其他組搶到的題目顯示組別名稱並停用送出
+end note
+
+@enduml

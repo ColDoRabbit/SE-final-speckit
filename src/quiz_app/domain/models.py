@@ -6,6 +6,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from quiz_app.domain.enums import ActivityStatus, Role
+from quiz_app.domain.errors import DomainError, ErrorCode, ValidationError
+
+_PHASE_LABELS = {
+    ActivityStatus.PREPARING: "準備中",
+    ActivityStatus.IN_PROGRESS: "進行中",
+    ActivityStatus.ENDED: "已結束",
+}
+
+
+def current_phase_detail(status: ActivityStatus) -> ValidationError:
+    """說明活動目前階段的錯誤細節，例如「目前階段：進行中」（003 FR-001、AC-009）。"""
+    return ValidationError(field="status", message=f"目前階段：{_PHASE_LABELS[status]}")
 
 
 @dataclass
@@ -35,6 +47,7 @@ class Activity:
     version: int
     created_at: datetime
     groups: list[Group] = field(default_factory=list)
+    started_at: datetime | None = None  # 開始搶答的伺服器時間（子功能 003）
 
     def find_group_by_name(self, name: str) -> Group | None:
         """去除前後空白並不分大小寫比對組別名稱（FR-007，比對規則同 FR-005）。"""
@@ -59,6 +72,23 @@ class Activity:
         self.status = ActivityStatus.ENDED
         self.version += 1
 
+    def start(self, now: datetime) -> None:
+        """開始搶答：準備中 → 進行中，記錄伺服器時間並遞增版本（003 FR-001）。
+
+        不在準備中時拋出 `BUZZ_ALREADY_STARTED`，`details` 說明目前階段，活動不變。
+        """
+        if self.status != ActivityStatus.PREPARING:
+            raise DomainError.of(
+                ErrorCode.BUZZ_ALREADY_STARTED, [current_phase_detail(self.status)]
+            )
+        self.status = ActivityStatus.IN_PROGRESS
+        self.started_at = now
+        self.version += 1
+
+    def results_available(self) -> bool:
+        """已結束且曾開始搶答時才有搶答結果（003 FR-004）。"""
+        return self.status == ActivityStatus.ENDED and self.started_at is not None
+
     def to_state_payload(self) -> dict[str, object]:
         """`activity.state_changed` 事件內容；後續子功能擴充欄位沿用（research R-03）。"""
         return {
@@ -66,6 +96,7 @@ class Activity:
             "join_code": self.join_code,
             "status": self.status.value,
             "version": self.version,
+            "results_available": self.results_available(),
         }
 
 

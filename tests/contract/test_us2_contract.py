@@ -39,7 +39,14 @@ def test_sessions_me_shape(
     body = client.get("/api/sessions/me", headers=auth_header(student_token)).json()
     assert set(body) == {"role", "participant"}
     assert set(body["participant"]) == {"activity", "group", "nickname", "online"}
-    assert set(body["participant"]["activity"]) == {"activity_id", "join_code", "status", "version"}
+    # results_available 為子功能 003 的擴充（003 contracts「001 端點的調整」）
+    assert set(body["participant"]["activity"]) == {
+        "activity_id",
+        "join_code",
+        "status",
+        "version",
+        "results_available",
+    }
     assert set(body["participant"]["group"]) == {"group_id", "name"}
 
 

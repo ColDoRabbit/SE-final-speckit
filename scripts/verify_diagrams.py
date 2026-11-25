@@ -23,9 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# 預設要驗證的子功能編號（002 tasks T005 先只有 001，T049 加入 002）。
+# 預設要驗證的子功能編號（002 tasks T005 先只有 001，T049 加入 002；003 tasks T052 加入 003）。
 # 新子功能的程式完成前先不列入，其類別圖會作為參考圖（見 DiagramVerifier.reference_diagrams）。
-ACTIVE_FEATURES: tuple[str, ...] = ("001", "002")
+ACTIVE_FEATURES: tuple[str, ...] = ("001", "002", "003")
 
 # 程式 → 類別圖：只檢查這些套件中的公開類別（R-10）。
 CHECKED_PACKAGES = ("domain", "services", "repositories", "realtime", "infra", "integrations")

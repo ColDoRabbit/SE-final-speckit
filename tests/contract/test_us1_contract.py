@@ -26,6 +26,7 @@ def _assert_activity_view(activity: dict[str, Any]) -> None:
         "join_code",
         "status",
         "version",
+        "results_available",  # 子功能 003 擴充（003 contracts「001 端點的調整」）
         "created_at",
         "groups",
     }
