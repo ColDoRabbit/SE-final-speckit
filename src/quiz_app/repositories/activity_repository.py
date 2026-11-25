@@ -34,6 +34,13 @@ class ActivityRepository:
                 return activity
         return None
 
+    def find_latest_activity(self) -> Activity | None:
+        """最後建立的一場活動（可能已結束），供老師在活動結束後看結果（003 FR-016）。
+
+        以建立順序為準：覆寫既有活動不會改變它在字典中的位置。
+        """
+        return next(reversed(self._activities.values()), None)
+
     def used_join_codes(self) -> set[str]:
         """本次伺服器執行期間用過的所有活動代碼（回傳副本）。"""
         return set(self._used_join_codes)

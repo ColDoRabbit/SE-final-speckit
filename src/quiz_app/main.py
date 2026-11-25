@@ -33,6 +33,7 @@ from quiz_app.realtime.gateway import RealtimeGateway
 from quiz_app.realtime.message_router import MessageRouter
 from quiz_app.realtime.presence_sweeper import PresenceSweeper
 from quiz_app.repositories.activity_repository import ActivityRepository
+from quiz_app.repositories.buzz_repository import BuzzRepository
 from quiz_app.repositories.participant_registry import ParticipantRegistry
 from quiz_app.repositories.question_repository import QuestionRepository
 from quiz_app.repositories.session_store import SessionStore
@@ -71,6 +72,7 @@ class AppContainer:
     guided_notes_gateway: GuidedNotesGateway
     guided_notes_parser: GuidedNotesParser
     question_import_service: QuestionImportService
+    buzz_repository: BuzzRepository  # 子功能 003：各活動的作答總覽
 
 
 def build_container(
@@ -111,6 +113,7 @@ def build_container(
         question_import_service=QuestionImportService(
             activity_repository, gateway, parser, question_repository, clock
         ),
+        buzz_repository=BuzzRepository(),
     )
     _register_realtime_handlers(container)
     return container

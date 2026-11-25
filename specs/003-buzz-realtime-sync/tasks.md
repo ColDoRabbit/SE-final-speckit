@@ -40,17 +40,17 @@ python -m pytest
 
 **Purpose**: 所有 user story 共用的錯誤碼、事件型別與測試工具
 
-- [ ] T001 [P] 先寫錯誤碼測試，檔案：tests/unit/test_003_error_codes.py（FR-019；憲章原則 I）：比照 002，從
+- [X] T001 [P] 先寫錯誤碼測試，檔案：tests/unit/test_003_error_codes.py（FR-019；憲章原則 I）：比照 002，從
   `specs/003-buzz-realtime-sync/contracts/http-api.md` 的錯誤碼表讀出 12 個新錯誤碼，參數化驗證 `DomainError.of(code)`
   的 HTTP 狀態與 `message` 與契約**逐字相同**；確認 001、002 的既有錯誤碼仍存在。
-- [ ] T002 擴充錯誤碼，檔案：src/quiz_app/domain/errors.py、tests/unit/test_002_error_codes.py（FR-019；research R-28）：
+- [X] T002 擴充錯誤碼，檔案：src/quiz_app/domain/errors.py、tests/unit/test_002_error_codes.py（FR-019；research R-28）：
   `ErrorCode` 新增 `QUESTIONS_NOT_IMPORTED`、`BUZZ_ALREADY_STARTED`、`ACTIVITY_NOT_IN_PROGRESS`、`NOT_IN_GROUP`、
   `BUZZ_NOT_STARTED`、`BUZZ_ENDED`、`QUESTION_NOT_FOUND`、`INCOMPLETE_ANSWER`、`INVALID_ANSWER`、`ALREADY_SUBMITTED`、
   `QUESTION_ALREADY_TAKEN`、`RESULTS_NOT_AVAILABLE`，`_ERROR_SPECS` 加入與契約逐字相同的狀態與訊息；002 的
   `test_total_number_of_codes` 改為「001＋002＋003 的錯誤碼總數」。
-- [ ] T003 [P] 新增事件型別，檔案：src/quiz_app/realtime/events.py（FR-003、FR-013、FR-014；research R-24）：
+- [X] T003 [P] 新增事件型別，檔案：src/quiz_app/realtime/events.py（FR-003、FR-013、FR-014；research R-24）：
   `EventType.BUZZ_PROGRESS = "buzz.progress"`、`EventType.BUZZ_BOARD = "buzz.board"`。
-- [ ] T004 [P] 建立搶答測試輔助，檔案：tests/support/buzz_helpers.py（Setup；憲章原則 III）。內容如下：
+- [X] T004 [P] 建立搶答測試輔助，檔案：tests/support/buzz_helpers.py（Setup；憲章原則 III）。內容如下：
   - `prepare_activity(container, clock, questions=None, groups=("第一組", "第二組", "第三組"))`：建立活動、以 002 的學習單
     產生器與 `GuidedNotesParser` 建立 `QuestionSet` 並存入 `QuestionRepository`（不經 Google、不經匯入 API），回傳活動。
     `questions` 預設為 6 題：`[group(1, 2), group(2, 2), single(3), single(4), single(5), single(6)]`；併發測試傳入 20 題單題，
@@ -71,10 +71,10 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T005 [P] 撰寫 `Activity` 擴充的單元測試，檔案：tests/unit/test_003_activity_start.py（FR-001、FR-004；data-model）：
+- [X] T005 [P] 撰寫 `Activity` 擴充的單元測試，檔案：tests/unit/test_003_activity_start.py（FR-001、FR-004；data-model）：
   `start(now)` 使 `PREPARING → IN_PROGRESS`、記錄 `started_at`（等於傳入的伺服器時間 `now`）、`version + 1`；`results_available()`
   在「準備中」「進行中」「準備中就結束」為 `False`，在「開始後才結束」為 `True`；`to_state_payload()` 含 `results_available`。
-- [ ] T006 [P] 撰寫 `BuzzBoard` 單元測試，檔案：tests/unit/test_003_buzz_board.py（FR-008 ~ FR-010、FR-012 ~ FR-015、FR-017；
+- [X] T006 [P] 撰寫 `BuzzBoard` 單元測試，檔案：tests/unit/test_003_buzz_board.py（FR-008 ~ FR-010、FR-012 ~ FR-015、FR-017；
   data-model）。案例：
   - `question(n)` 找不到時 `QUESTION_NOT_FOUND`；`version` 建立時為 1。
   - `record`：第一筆保存、`version + 1`、`winner_of` 回傳該筆；同組再送 `ALREADY_SUBMITTED`；其他組送 `QUESTION_ALREADY_TAKEN`，
@@ -86,34 +86,34 @@ python -m pytest
     `{number, kind, blank_labels, taken, winner_group_name, winner}`；`winner` 為 `to_board_entry()`（組別、暱稱、答案、
     `received_at`、`sequence`）或 `None`，不含 `session_token`。
   - `results()` 依題目順序、未被搶答者 `winner is None`；`to_result_payload()` 符合 contracts 的 `BuzzResultView`。
-- [ ] T007 [P] 撰寫答案驗證單元測試，檔案：tests/unit/test_003_validate_answers.py（FR-007；AC-004、AC-015；data-model 驗證規則）：
+- [X] T007 [P] 撰寫答案驗證單元測試，檔案：tests/unit/test_003_validate_answers.py（FR-007；AC-004、AC-015；data-model 驗證規則）：
   單題與題組的正常案例（回傳去除前後空白的 `BlankAnswer`，label 對應 `blank_labels`）；「答案數少於子填空數，或某個答案去除
   空白後為空」→ `INCOMPLETE_ANSWER`，每個未填寫的子填空一筆 `details`（「（2）尚未填寫」；單題為「請輸入答案」）；「答案數多於
   子填空數」→ `INVALID_ANSWER`（「這一題只有 N 個填空」）；「某個答案去除空白後超過 200 字」→ `INVALID_ANSWER`（「（1）超過
   200 字」）；剛好 200 字可通過。
-- [ ] T008 [P] 撰寫儲存單元測試，檔案：tests/unit/test_003_repositories.py（FR-016、FR-018）：`BuzzRepository.save`／
+- [X] T008 [P] 撰寫儲存單元測試，檔案：tests/unit/test_003_repositories.py（FR-016、FR-018）：`BuzzRepository.save`／
   `find_by_activity`（不同活動互不影響、未開始者為 `None`）；`ActivityRepository.find_latest_activity()` 回傳最後建立的活動
   （含已結束者），沒有活動時為 `None`。
 
 ### 實作
 
-- [ ] T009 擴充 `Activity`，檔案：src/quiz_app/domain/models.py（FR-001、FR-004；research R-26）：新增欄位
+- [X] T009 擴充 `Activity`，檔案：src/quiz_app/domain/models.py（FR-001、FR-004；research R-26）：新增欄位
   `started_at: datetime | None = None`、`start(now: datetime) -> None`、`results_available() -> bool`，`to_state_payload()`
   加入 `"results_available"`。
-- [ ] T010 同步 001 的狀態欄位，檔案：src/quiz_app/api/schemas.py、src/quiz_app/api/activity_controller.py、
+- [X] T010 同步 001 的狀態欄位，檔案：src/quiz_app/api/schemas.py、src/quiz_app/api/activity_controller.py、
   tests/contract/test_us1_contract.py、tests/contract/test_us2_contract.py、tests/unit/test_models.py（FR-004；contracts「001
   端點的調整」）：`ActivityStateView` 新增 `results_available: bool`，`activity_state_view()` 與 `to_activity_view()` 填入；
   001 測試中比對活動欄位集合的斷言加入 `results_available`（其餘斷言不變）。
-- [ ] T011 [P] 實作 domain，檔案：src/quiz_app/domain/buzz.py（FR-007 ~ FR-010、FR-012 ~ FR-017；data-model）：`BuzzQuestion`、
+- [X] T011 [P] 實作 domain，檔案：src/quiz_app/domain/buzz.py（FR-007 ~ FR-010、FR-012 ~ FR-017；data-model）：`BuzzQuestion`、
   `BuzzGroup`、`BlankAnswer`、`Submission`（含 `to_board_entry()`，不輸出 `session_token`）、`QuestionResult`（`to_payload()`）、
   `BuzzBoard`（`question`、`record`、`winner_of`、`next_sequence`、`results`、三個 payload 方法；`record` 為同步方法、不含 `await`；
   payload 以白名單欄位組成）。不得 import 網路或 Google 套件。
-- [ ] T012 [P] 實作儲存，檔案：src/quiz_app/repositories/buzz_repository.py、src/quiz_app/repositories/activity_repository.py
+- [X] T012 [P] 實作儲存，檔案：src/quiz_app/repositories/buzz_repository.py、src/quiz_app/repositories/activity_repository.py
   （FR-016、FR-018）：`BuzzRepository`（`save`、`find_by_activity`）；`ActivityRepository.find_latest_activity()`。
-- [ ] T013 [P] 實作答案驗證，檔案：src/quiz_app/services/input_validator.py（FR-007）：`MAX_ANSWER_LENGTH = 200`、
+- [X] T013 [P] 實作答案驗證，檔案：src/quiz_app/services/input_validator.py（FR-007）：`MAX_ANSWER_LENGTH = 200`、
   `validate_answers(question: BuzzQuestion, answers: list[str]) -> list[BlankAnswer]`，依 data-model 的驗證規則拋出
   `INCOMPLETE_ANSWER`／`INVALID_ANSWER`（所有問題一起列在 `details`）。
-- [ ] T014 組裝儲存，檔案：src/quiz_app/main.py（Setup）：`AppContainer` 新增 `buzz_repository: BuzzRepository`。
+- [X] T014 組裝儲存，檔案：src/quiz_app/main.py（Setup）：`AppContainer` 新增 `buzz_repository: BuzzRepository`。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。
 

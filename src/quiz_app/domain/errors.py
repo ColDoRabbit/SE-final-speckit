@@ -19,7 +19,7 @@ class ValidationError:
 
 
 class ErrorCode(StrEnum):
-    """錯誤碼：001 contracts 錯誤碼表 15 個、WebSocket 的 UNKNOWN_MESSAGE，以及 002 的 13 個。"""
+    """錯誤碼：001 的 15 個與 WebSocket 的 UNKNOWN_MESSAGE、002 的 13 個、003 的 12 個。"""
 
     UNAUTHENTICATED = "UNAUTHENTICATED"
     FORBIDDEN = "FORBIDDEN"
@@ -51,6 +51,19 @@ class ErrorCode(StrEnum):
     NO_CURRENT_ACTIVITY = "NO_CURRENT_ACTIVITY"
     ACTIVITY_NOT_PREPARING = "ACTIVITY_NOT_PREPARING"
     ACTIVITY_CHANGED = "ACTIVITY_CHANGED"
+    # 子功能 003：搶答流程與即時同步
+    QUESTIONS_NOT_IMPORTED = "QUESTIONS_NOT_IMPORTED"
+    BUZZ_ALREADY_STARTED = "BUZZ_ALREADY_STARTED"
+    ACTIVITY_NOT_IN_PROGRESS = "ACTIVITY_NOT_IN_PROGRESS"
+    NOT_IN_GROUP = "NOT_IN_GROUP"
+    BUZZ_NOT_STARTED = "BUZZ_NOT_STARTED"
+    BUZZ_ENDED = "BUZZ_ENDED"
+    QUESTION_NOT_FOUND = "QUESTION_NOT_FOUND"
+    INCOMPLETE_ANSWER = "INCOMPLETE_ANSWER"
+    INVALID_ANSWER = "INVALID_ANSWER"
+    ALREADY_SUBMITTED = "ALREADY_SUBMITTED"
+    QUESTION_ALREADY_TAKEN = "QUESTION_ALREADY_TAKEN"
+    RESULTS_NOT_AVAILABLE = "RESULTS_NOT_AVAILABLE"
 
 
 _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
@@ -99,6 +112,28 @@ _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
         409,
         "匯入期間活動已改變或已不在「準備中」，這次匯入的題目沒有保存。請確認目前的活動後重新匯入。",
     ),
+    # 子功能 003（specs/003-buzz-realtime-sync/contracts/http-api.md 錯誤碼表，逐字相同）
+    ErrorCode.QUESTIONS_NOT_IMPORTED: (409, "請先匯入題目，再開始搶答。"),
+    ErrorCode.BUZZ_ALREADY_STARTED: (
+        409,
+        "這場活動的搶答已經開始或已結束，無法再次開始；如需重新搶答，請建立新活動。",
+    ),
+    ErrorCode.ACTIVITY_NOT_IN_PROGRESS: (
+        409,
+        "活動不在進行中，無法結束搶答；請重新整理頁面確認目前階段。",
+    ),
+    ErrorCode.NOT_IN_GROUP: (409, "請先以活動代碼加入組別，再作答。"),
+    ErrorCode.BUZZ_NOT_STARTED: (409, "搶答尚未開始，請等老師開始搶答。"),
+    ErrorCode.BUZZ_ENDED: (409, "搶答已結束，無法再送出答案；請等待老師公布搶答結果。"),
+    ErrorCode.QUESTION_NOT_FOUND: (404, "這個活動沒有這一題，請重新整理作答畫面。"),
+    ErrorCode.INCOMPLETE_ANSWER: (422, "每個填空都必須填寫答案。"),
+    ErrorCode.INVALID_ANSWER: (422, "答案不符合規定，請修正後再送出。"),
+    ErrorCode.ALREADY_SUBMITTED: (
+        409,
+        "本組已搶答成功這一題，答案不能修改；請選擇其他題目作答。",
+    ),
+    ErrorCode.QUESTION_ALREADY_TAKEN: (409, "這一題已被搶答，請選擇其他題目。"),
+    ErrorCode.RESULTS_NOT_AVAILABLE: (409, "搶答結束後才能查看結果。"),
 }
 
 

@@ -20,6 +20,10 @@ class EventType(StrEnum):
     ROSTER_UPDATED = "roster.updated"
     ACTIVITY_STATE_CHANGED = "activity.state_changed"
     ERROR = "error"
+    # 子功能 003（contracts/websocket.md）：學生與老師的事件分開，
+    # 學生事件一定不含答案（research R-24）
+    BUZZ_PROGRESS = "buzz.progress"
+    BUZZ_BOARD = "buzz.board"
 
 
 @dataclass(frozen=True)

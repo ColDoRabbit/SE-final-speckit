@@ -52,6 +52,7 @@ class ActivityStateView(BaseModel):
     join_code: str
     status: ActivityStatus
     version: int
+    results_available: bool  # 子功能 003：已結束且曾開始搶答（FR-004）
 
 
 class ActivityView(ActivityStateView):
@@ -139,6 +140,7 @@ def activity_state_view(activity: Activity) -> ActivityStateView:
         join_code=activity.join_code,
         status=activity.status,
         version=activity.version,
+        results_available=activity.results_available(),
     )
 
 

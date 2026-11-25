@@ -66,6 +66,7 @@ def test_to_state_payload() -> None:
         "join_code": "042917",
         "status": "PREPARING",
         "version": 1,
+        "results_available": False,  # 子功能 003 擴充
     }
 
 

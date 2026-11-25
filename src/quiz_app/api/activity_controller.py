@@ -28,6 +28,7 @@ def to_activity_view(activity: Activity) -> ActivityView:
         join_code=activity.join_code,
         status=activity.status,
         version=activity.version,
+        results_available=activity.results_available(),
         created_at=activity.created_at,
         groups=[GroupView(group_id=g.group_id, name=g.name) for g in activity.groups],
     )
