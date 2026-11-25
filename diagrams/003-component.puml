@@ -57,8 +57,9 @@ GroupWaitingView --> BuzzResultView : 已結束且 results_available
 TeacherConsoleView --> RealtimeClient
 GroupWaitingView --> RealtimeClient
 GroupWaitingView --> ViewState : waitingViewReaction
-AnswerSheetView --> ViewState : answerSheetRows
-BuzzControlPanel --> ViewState : buzzControlState、shouldEndBuzz、\nboardRows、groupSummaryRows、\nresultRows
+AnswerSheetView --> ViewState : answerSheetRows、\nmergeProgress
+BuzzResultView --> ViewState : resultRows
+BuzzControlPanel --> ViewState : buzzControlState、shouldEndBuzz、\nboardRows、groupSummaryRows
 
 BuzzControlPanel --> BuzzController : POST start／end、GET board
 AnswerSheetView --> BuzzController : GET sheet、POST answers

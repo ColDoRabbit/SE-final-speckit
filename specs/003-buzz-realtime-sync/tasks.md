@@ -352,22 +352,22 @@ python -m pytest
 
 **Purpose**: 成功標準、品質檢查、圖表一致性與文件
 
-- [ ] T049 [P] 撰寫 SC-001／SC-004 測試，檔案：tests/integration/test_003_sc_001_sync_scale.py（SC-001、SC-004）：40 名學生分 6 組
+- [X] T049 [P] 撰寫 SC-001／SC-004 測試，檔案：tests/integration/test_003_sc_001_sync_scale.py（SC-001、SC-004）：40 名學生分 6 組
   各自建立 WebSocket 連線，開始與結束搶答時 100% 收到對應的 `activity.state_changed`；送出答案的 HTTP 往返 < 2 秒，推播在 5 秒內
   到達老師與同組學生。
-- [ ] T050 [P] 撰寫 SC-005 測試，檔案：tests/integration/test_003_sc_005_rejections.py（SC-005；FR-019）：參數化「未開始、已結束、
+- [X] T050 [P] 撰寫 SC-005 測試，檔案：tests/integration/test_003_sc_005_rejections.py（SC-005；FR-019）：參數化「未開始、已結束、
   未加入組別、沒有這一題、子填空未填寫、只有空白、超過 200 字、本組已搶答成功、已被其他組搶答」，每種都回傳說明原因的訊息，且
   作答總覽的 `version` 與作答筆數不變。
-- [ ] T051 執行 `ruff check .`、`ruff format --check .`、`mypy` 並修正所有問題（憲章原則 VII）。
-- [ ] T052 啟用 003 的圖表驗證，檔案：scripts/verify_diagrams.py、tests/unit/test_verify_diagrams.py（憲章原則 VIII；research R-30）：
+- [X] T051 執行 `ruff check .`、`ruff format --check .`、`mypy` 並修正所有問題（憲章原則 VII）。
+- [X] T052 啟用 003 的圖表驗證，檔案：scripts/verify_diagrams.py、tests/unit/test_verify_diagrams.py（憲章原則 VIII；research R-30）：
   `ACTIVE_FEATURES` 改為 `("001", "002", "003")` 並更新對應的單元測試；執行 `python scripts/verify_diagrams.py`，依差異修正程式或
   更新 `.puml`（以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG，寬高 ≤ 4096 px），直到輸出
   「圖表與程式一致」。時序圖的呼叫順序由 US1 ~ US5 的整合測試涵蓋。
-- [ ] T053 更新 README，檔案：README.md：子功能 003 的功能摘要、老師與學生的操作方式、規格連結。
-- [ ] T054 依 quickstart 執行手動驗證，結果記錄於 specs/003-buzz-realtime-sync/checklists/quickstart-validation.md（SC-001 ~ SC-005；
+- [X] T053 更新 README，檔案：README.md：子功能 003 的功能摘要、老師與學生的操作方式、規格連結。
+- [X] T054 依 quickstart 執行手動驗證，結果記錄於 specs/003-buzz-realtime-sync/checklists/quickstart-validation.md（SC-001 ~ SC-005；
   AC-010）：情境 1 ~ 13 逐項記錄；可用 002 的假 gateway 預覽伺服器提供題目；無法手動精準重現的 AC-003、AC-012 註明由
   `test_003_concurrency.py` 涵蓋。
-- [ ] T055 最終回報：執行 `python -m pytest`，在 specs/003-buzz-realtime-sync/checklists/test-report.md 記錄指令、通過／失敗數量、
+- [X] T055 最終回報：執行 `python -m pytest`，在 specs/003-buzz-realtime-sync/checklists/test-report.md 記錄指令、通過／失敗數量、
   AC 與測試函式的對應表（每條 AC 至少一個測試；AC-010 由 `shouldEndBuzz` 的 Node 測試與手動驗證涵蓋）（憲章原則 III、VI）。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。

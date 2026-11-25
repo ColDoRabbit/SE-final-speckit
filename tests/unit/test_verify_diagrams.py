@@ -250,6 +250,8 @@ def test_class_diagrams_are_merged_by_class_name(
         extension,
         "--class-diagram",
         ROOT / "diagrams" / "002-class.puml",
+        "--class-diagram",
+        ROOT / "diagrams" / "003-class.puml",  # 003 tasks T052：003 啟用後不再是參考圖
     )
     assert code == 0, out
 
@@ -313,9 +315,9 @@ def test_integrations_package_is_checked(
     assert "程式 → 類別圖：類別圖缺少類別 UndocumentedGateway（integrations/__init__.py）" in out
 
 
-def test_default_features_include_001_and_002() -> None:
-    # 002 tasks T049：002 的程式完成後，預設同時雙向驗證 001 與 002 的圖表。
-    assert verify_diagrams.ACTIVE_FEATURES == ("001", "002")
+def test_default_features_include_001_002_and_003() -> None:
+    # 002 tasks T049、003 tasks T052：各子功能的程式完成後，預設雙向驗證其圖表。
+    assert verify_diagrams.ACTIVE_FEATURES == ("001", "002", "003")
 
 
 def test_inactive_feature_diagram_documents_code_without_requiring_it(

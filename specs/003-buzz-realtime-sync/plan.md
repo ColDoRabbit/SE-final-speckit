@@ -105,7 +105,7 @@
 | `main.py` | 組裝 `BuzzRepository`、`BuzzService`；掛載 `buzz_controller.router`；註冊 `buzz.progress`／`buzz.board` 連線快照 |
 | `TeacherConsoleView`（`teacher_console_view.js`、`teacher.html`） | 掛上 `BuzzControlPanel`；沒有目前活動時顯示最近一場的結果 |
 | `GroupWaitingView`（`group_waiting_view.js`、`student.html`） | 依階段切換等待／作答／結果 |
-| `ViewState`（`view_state.js`） | `answerSheetRows`、`buzzControlState`、`resultRows`；`waitingViewReaction` 新增 `"show_results"` |
+| `ViewState`（`view_state.js`） | `buzzControlState`、`shouldEndBuzz`、`answerSheetRows`、`mergeProgress`、`boardRows`、`groupSummaryRows`、`resultRows`；`waitingViewReaction` 新增 `"show_answer_sheet"`、`"show_results"` |
 | `RealtimeClient`（`realtime_client.js`） | 不變（依事件類型分派 handler） |
 
 ## Project Structure
@@ -175,7 +175,7 @@ tests/
 │   ＋ test_003_buzz_service.py
 │   ＋ test_003_error_codes.py         # 與 contracts 逐字相同
 │   ＋ test_003_atomicity.py           # submit／record 不是 coroutine
-│   ～ test_activity_service.py        # start_buzz／end_buzz（或另立 test_003_activity_service.py）
+│   ＋ test_003_activity_service.py    # start_buzz／end_buzz
 ├── integration/
 │   ＋ test_003_us1_phase.py           # AC-001、AC-006、AC-008 ~ AC-011
 │   ＋ test_003_us2_submit.py          # AC-002 ~ AC-004、AC-012 ~ AC-017、AC-028、AC-029
@@ -186,7 +186,7 @@ tests/
 ├── contract/
 │   ＋ test_003_buzz_contract.py
 └── frontend/
-    ～ view_state.test.mjs             # answerSheetRows、buzzControlState、resultRows、waitingViewReaction
+    ～ view_state.test.mjs             # ViewState 的 003 純函式與 waitingViewReaction
 ```
 
 **Structure Decision**：沿用 001 的單一 Python 套件與分層。新的領域物件集中在 `domain/buzz.py`；送出、總覽、結果
@@ -205,7 +205,7 @@ tests/
 | 5 US-03（P1） | 可見性測試（推播與回應不含答案）、學生存取限制 | FR-012；AC-005、AC-018、AC-019 |
 | 6 US-04（P2） | `buzz.board`、`GET /api/teacher/buzz/board`、老師總覽表 | FR-014；AC-020、AC-021 |
 | 7 US-05（P2） | 連線快照、`results_available`、`GET /api/buzz/results`、`BuzzResultView`、老師結束後看結果、001 等待畫面調整 | FR-003、FR-004、FR-015、FR-016、FR-018；AC-007、AC-022 ~ AC-027 |
-| 8 Polish | SC-001／SC-002 測試、`verify_diagrams.py` 啟用 003、ruff／mypy、README、quickstart 手動驗證、最終報告 | SC-001 ~ SC-005；憲章 VII、VIII |
+| 8 Polish | SC-001、SC-004、SC-005 測試（SC-002 已由 Phase 4 的併發測試涵蓋）、`verify_diagrams.py` 啟用 003、ruff／mypy、README、quickstart 手動驗證、最終報告 | SC-001 ~ SC-005；憲章 VII、VIII |
 
 ## Complexity Tracking
 
