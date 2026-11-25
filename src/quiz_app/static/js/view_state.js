@@ -19,8 +19,8 @@ export function teacherPageState(status, body) {
 
 /**
  * 等待畫面收到 activity.state_changed 時要做什麼（FR-022、AC-030；contracts/websocket.md）。
- * current 為目前所屬活動 { activity_id, version }。
- * 只有「同一活動、版本較新、狀態為 ENDED」才回傳 "show_ended_and_return"，其餘一律 "ignore"。
+ * current 為目前所屬活動 { activity_id, version }。只處理同一活動且版本較新的事件：
+ * ENDED → "show_ended_and_return"；IN_PROGRESS → "show_answer_sheet"（子功能 003 FR-003）；其餘 "ignore"。
  */
 export function waitingViewReaction(payload, current) {
   if (!payload || !current || payload.activity_id !== current.activity_id) {
@@ -29,7 +29,10 @@ export function waitingViewReaction(payload, current) {
   if (!(payload.version > current.version)) {
     return "ignore";
   }
-  return payload.status === "ENDED" ? "show_ended_and_return" : "ignore";
+  if (payload.status === "ENDED") {
+    return "show_ended_and_return";
+  }
+  return payload.status === "IN_PROGRESS" ? "show_answer_sheet" : "ignore";
 }
 
 const KIND_LABELS = { SINGLE: "單題", GROUP: "題組" };
@@ -124,4 +127,60 @@ export function buzzControlState(activity, questionSet, board) {
  */
 export function shouldEndBuzz(confirmFn) {
   return Boolean(confirmFn(END_BUZZ_CONFIRM_MESSAGE));
+}
+
+/**
+ * 學生作答表的每一列（FR-006、FR-013；research R-29）。
+ * progress 為 GET /api/buzz/sheet 或 buzz.progress 的內容；ownGroupName 為本組名稱。
+ * 「本組搶答成功」以搶到的組別名稱比對得出（同一活動的組別名稱不重複）。輸出不含任何答案。
+ */
+export function answerSheetRows(progress, ownGroupName) {
+  if (!progress) {
+    return [];
+  }
+  return progress.questions.map((question) => {
+    let state = "open";
+    let statusText = "尚可作答";
+    if (question.taken) {
+      const own = question.winner_group_name === ownGroupName;
+      state = own ? "own" : "taken";
+      statusText = own ? "本組搶答成功" : `已被${question.winner_group_name}搶答`;
+    }
+    return {
+      number: question.number,
+      blanks: question.blank_labels.map((label) => ({
+        label,
+        caption: label === null ? "答案" : `（${label}）`,
+      })),
+      state,
+      statusText,
+      canSubmit: state === "open",
+    };
+  });
+}
+
+/**
+ * 套用作答表的新內容（沿用 001 的 version 規則，research R-24）：只接受同一活動且版本較新的內容。
+ * 搶答成功不會被撤回，因此本地已知「已被搶答」的題目不會因內容較舊而倒退
+ * （例如送出成功後先更新畫面，之後才收到在送出之前產生的推播）。
+ */
+export function mergeProgress(current, incoming) {
+  if (!incoming) {
+    return current;
+  }
+  if (!current) {
+    return incoming;
+  }
+  if (incoming.activity_id !== current.activity_id || !(incoming.version > current.version)) {
+    return current;
+  }
+  const known = new Map(current.questions.map((question) => [question.number, question]));
+  return {
+    ...current,
+    ...incoming,
+    questions: incoming.questions.map((question) => {
+      const before = known.get(question.number);
+      return before && before.taken && !question.taken ? before : question;
+    }),
+  };
 }

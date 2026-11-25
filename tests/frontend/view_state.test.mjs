@@ -218,3 +218,90 @@ test("shouldEndBuzz：確認後才送出結束請求", () => {
   assert.equal(shouldEndBuzz(() => true), true);
   assert.equal(END_BUZZ_CONFIRM_MESSAGE, "結束後學生無法再送出答案，確定要結束搶答嗎？");
 });
+
+// ---------- 子功能 003：answerSheetRows、作答表切換（FR-006、FR-013；research R-29） ----------
+
+import { answerSheetRows, mergeProgress } from "../../src/quiz_app/static/js/view_state.js";
+
+const progress = {
+  activity_id: "a1",
+  version: 3,
+  questions: [
+    { number: 1, blank_labels: [1, 2], taken: false, winner_group_name: null },
+    { number: 2, blank_labels: [null], taken: true, winner_group_name: "第一組" },
+    { number: 3, blank_labels: [null], taken: true, winner_group_name: "第二組" },
+  ],
+};
+
+test("answerSheetRows：每題的狀態為尚可作答、本組搶答成功或已被他組搶答（正常案例）", () => {
+  const rows = answerSheetRows(progress, "第一組");
+  assert.deepEqual(
+    rows.map((row) => [row.number, row.state, row.statusText, row.canSubmit]),
+    [
+      [1, "open", "尚可作答", true],
+      [2, "own", "本組搶答成功", false],
+      [3, "taken", "已被第二組搶答", false],
+    ],
+  );
+});
+
+test("answerSheetRows：題組為（1）（2）…輸入欄位，單題一個欄位", () => {
+  const rows = answerSheetRows(progress, "第一組");
+  assert.deepEqual(rows[0].blanks, [
+    { label: 1, caption: "（1）" },
+    { label: 2, caption: "（2）" },
+  ]);
+  assert.deepEqual(rows[1].blanks, [{ label: null, caption: "答案" }]);
+});
+
+test("answerSheetRows：輸出不含任何答案欄位", () => {
+  const text = JSON.stringify(answerSheetRows(progress, "第一組"));
+  for (const key of ['"answers"', '"answer"', '"text"']) {
+    assert.equal(text.includes(key), false, key);
+  }
+});
+
+test("answerSheetRows：沒有作答表時回傳空陣列", () => {
+  assert.deepEqual(answerSheetRows(null, "第一組"), []);
+});
+
+test("mergeProgress：只套用同一活動且版本較新的推播（research R-24）", () => {
+  const older = { ...progress, version: 2 };
+  assert.equal(mergeProgress(progress, older), progress);
+  assert.equal(mergeProgress(progress, { ...progress, activity_id: "a2", version: 9 }), progress);
+  const newer = {
+    ...progress,
+    version: 4,
+    questions: progress.questions.map((q) =>
+      q.number === 1 ? { ...q, taken: true, winner_group_name: "第三組" } : q,
+    ),
+  };
+  const merged = mergeProgress(progress, newer);
+  assert.equal(merged.version, 4);
+  assert.equal(merged.questions[0].winner_group_name, "第三組");
+});
+
+test("mergeProgress：已被搶答的題目不會因較舊的內容倒退成未被搶答", () => {
+  const local = {
+    ...progress,
+    questions: progress.questions.map((q) =>
+      q.number === 1 ? { ...q, taken: true, winner_group_name: "第一組" } : q,
+    ),
+  };
+  // 版本較新但產生於本組送出之前的推播：第 1 題仍顯示本組搶答成功（搶答成功不會被撤回）
+  const merged = mergeProgress(local, { ...progress, version: 4 });
+  assert.equal(merged.questions[0].taken, true);
+  assert.equal(merged.questions[0].winner_group_name, "第一組");
+});
+
+test("mergeProgress：尚未載入作答表時直接採用推播內容", () => {
+  assert.equal(mergeProgress(null, progress), progress);
+});
+
+test("waitingViewReaction：所屬活動進入進行中時切換為作答表", () => {
+  assert.equal(
+    waitingViewReaction(state({ status: "IN_PROGRESS", version: 2 }), current),
+    "show_answer_sheet",
+  );
+  assert.equal(waitingViewReaction(state({ status: "IN_PROGRESS", version: 1 }), current), "ignore");
+});

@@ -187,15 +187,15 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T023 [P] [US2] 撰寫 `BuzzService` 送出與作答表的單元測試，檔案：tests/unit/test_003_buzz_service.py（FR-005 ~ FR-011、FR-013；
+- [X] T023 [P] [US2] 撰寫 `BuzzService` 送出與作答表的單元測試，檔案：tests/unit/test_003_buzz_service.py（FR-005 ~ FR-011、FR-013；
   AC-014）：未加入或已離開 → `NOT_IN_GROUP`；準備中 → `BUZZ_NOT_STARTED`；已結束 → `BUZZ_ENDED`；題號不存在 →
   `QUESTION_NOT_FOUND`；驗證錯誤原樣傳出；任何錯誤都不產生作答紀錄、不發布事件；成功時 `received_at == clock.now()`、
   `sequence` 遞增、`group_name` 與 `nickname` 正確，發布 `buzz.progress`（學生）與 `buzz.board`（老師）各一次；`get_sheet`
   回傳 `own_group_name`、`status` 與 progress 內容，不含答案。
-- [ ] T024 [P] [US2] 撰寫不可分割性測試，檔案：tests/unit/test_003_atomicity.py（FR-008；research R-23）：
+- [X] T024 [P] [US2] 撰寫不可分割性測試，檔案：tests/unit/test_003_atomicity.py（FR-008；research R-23）：
   `inspect.iscoroutinefunction` 對 `BuzzService.submit`、`BuzzBoard.record`、`InputValidator.validate_answers` 皆為 `False`；
   `buzz_controller` 的送出端點為 coroutine（`async def`，避免被丟到執行緒池）。
-- [ ] T025 [P] [US2] 撰寫 US2 整合測試，檔案：tests/integration/test_003_us2_submit.py（FR-005 ~ FR-013；AC-002、AC-004、AC-006、
+- [X] T025 [P] [US2] 撰寫 US2 整合測試，檔案：tests/integration/test_003_us2_submit.py（FR-005 ~ FR-013；AC-002、AC-004、AC-006、
   AC-013 ~ AC-017、AC-028、AC-029）：
   - AC-002：第一組、第二組先後送出第 1 題 → 第一組 200 `OWN_GROUP_WON`、第二組 409 `QUESTION_ALREADY_TAKEN`。
   - AC-004：題組只填一個子填空 → 422 `INCOMPLETE_ANSWER`，`details` 指出（2）。
@@ -210,33 +210,33 @@ python -m pytest
   - AC-029：第二組送出第 1 題被拒，`details` 含「第一組」；第二組學生的 `buzz.progress` 中第 1 題為 `taken` 且
     `winner_group_name == "第一組"`。
   - 老師 token 送出 → 403；`answers` 不是字串陣列 → 422 `INVALID_REQUEST`。
-- [ ] T026 [P] [US2] 撰寫併發測試，檔案：tests/integration/test_003_concurrency.py（FR-008、FR-009；AC-003、AC-012；SC-002；
+- [X] T026 [P] [US2] 撰寫併發測試，檔案：tests/integration/test_003_concurrency.py（FR-008、FR-009；AC-003、AC-012；SC-002；
   research R-23）：使用 `async_client` 與 `asyncio.gather`（以 `asyncio.run` 執行）：
   - 6 組各一名學生，20 題，每一輪讓 6 組**同時**送出第 r 題，共 20 輪：每輪恰好一個 200、其餘 5 個為 409
     `QUESTION_ALREADY_TAKEN`；`GET /api/teacher/buzz/board`（Phase 6 前以 `container.buzz_repository` 驗證）與
     `GET /api/buzz/sheet` 的搶答成功組別都等於回 200 的那一組（AC-003、SC-002）。
   - 同一組 3 名學生同時送出同一題：恰好一個 200、其餘為 409 `ALREADY_SUBMITTED`，該題只有一筆作答（AC-012）。
-- [ ] T027 [US2] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`POST /api/buzz/answers` 成功回應的鍵**完全等於**
+- [X] T027 [US2] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`POST /api/buzz/answers` 成功回應的鍵**完全等於**
   `{question_number, status, version}`；`GET /api/buzz/sheet` 符合 `BuzzProgressView`（每題的鍵完全等於 `{number, blank_labels, taken, winner_group_name}`，另含
   `own_group_name`、`status`）；
   檢查順序：老師 token 且 body 錯誤時回 403、活動準備中且題號不存在時回 `BUZZ_NOT_STARTED`。
   `PROTECTED_ENDPOINTS`（T017）加入 `GET /api/buzz/sheet` 與 `POST /api/buzz/answers`（學生角色）。
-- [ ] T028 [US2] 撰寫 `answerSheetRows` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-013；research R-29）：
+- [X] T028 [US2] 撰寫 `answerSheetRows` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-013；research R-29）：
   每題的狀態為「尚可作答」「本組搶答成功」或「已被第二組搶答」（比對 `winner_group_name` 與本組名稱）；已被搶答者不可送出；
   題組輸入欄位為（1）（2）…、單題一個欄位；輸入資料中不含任何答案欄位。
 
 ### 實作
 
-- [ ] T029 [US2] 實作 `BuzzService` 的送出與作答表，檔案：src/quiz_app/services/buzz_service.py（FR-005 ~ FR-011、FR-013；
+- [X] T029 [US2] 實作 `BuzzService` 的送出與作答表，檔案：src/quiz_app/services/buzz_service.py（FR-005 ~ FR-011、FR-013；
   research R-23）：建構參數為 `MembershipService`、`ActivityRepository`、`BuzzRepository`、`InputValidator`、`Clock`、
   `EventPublisher`；`submit(session, question_number, answers)` 依 contracts 的檢查順序，**從讀取到 `record` 之間不得有
   `await`**；成功後發布 `buzz.progress`、`buzz.board`；`get_sheet(session)`；私有 `_require_member(session)`。
-- [ ] T030 [US2] 學生端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py、src/quiz_app/main.py（FR-005、
+- [X] T030 [US2] 學生端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py、src/quiz_app/main.py（FR-005、
   FR-011；contracts）：`SubmitAnswerRequest(question_number: int, answers: list[str])`（不含任何時間欄位）；`GET /api/buzz/sheet`、
   `POST /api/buzz/answers`（`student_session` 相依、`async def`、直接呼叫同步的 `submit`）；成功回應只含
   `{question_number, status: "OWN_GROUP_WON", version}`；`AppContainer` 新增 `buzz_service`。
-- [ ] T031 [P] [US2] 實作 `answerSheetRows(progress, ownGroupName)`，檔案：src/quiz_app/static/js/view_state.js（R-29）。
-- [ ] T032 [US2] 學生作答表，檔案：src/quiz_app/static/js/answer_sheet_view.js、src/quiz_app/static/student.html、
+- [X] T031 [P] [US2] 實作 `answerSheetRows(progress, ownGroupName)`，檔案：src/quiz_app/static/js/view_state.js（R-29）。
+- [X] T032 [US2] 學生作答表，檔案：src/quiz_app/static/js/answer_sheet_view.js、src/quiz_app/static/student.html、
   src/quiz_app/static/css/app.css、src/quiz_app/static/js/group_waiting_view.js（FR-006、FR-011 ~ FR-013；AC-001、AC-016）：
   `mountAnswerSheetView(root, api)`；進行中時 `GroupWaitingView` 切換為作答表並 `GET /api/buzz/sheet`；每題一列（題號、子填空
   輸入框、狀態、送出按鈕），已被搶答者停用；送出期間停用按鈕；成功後以回應的 `version` 更新該題；錯誤以 `showError` 顯示；

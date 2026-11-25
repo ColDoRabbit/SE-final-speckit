@@ -142,6 +142,40 @@ class BuzzActivityResponse(BaseModel):
     activity: ActivityStateView
 
 
+class SubmitAnswerRequest(BaseModel):
+    """學生送出一題答案；不接受任何時間欄位，先後一律以伺服器收到的順序判定（research R-23）。"""
+
+    question_number: int
+    answers: list[str]
+
+
+class SubmitAnswerResponse(BaseModel):
+    """送出成功的回應；不回傳答案（research R-25）。"""
+
+    question_number: int
+    status: Literal["OWN_GROUP_WON"]
+    version: int
+
+
+class BuzzProgressQuestionView(BaseModel):
+    """學生可見的一題：只有題號、子填空編號、是否已被搶答與搶到的組別名稱（research R-25）。"""
+
+    number: int
+    blank_labels: list[int | None]
+    taken: bool
+    winner_group_name: str | None
+
+
+class BuzzSheetResponse(BaseModel):
+    """學生的作答表（BuzzProgressView）：與 `buzz.progress` 相同，另含活動階段與本組名稱。"""
+
+    activity_id: str
+    version: int
+    status: ActivityStatus
+    own_group_name: str
+    questions: list[BuzzProgressQuestionView]
+
+
 def activity_state_view(activity: Activity) -> ActivityStateView:
     """活動的狀態快照（與 activity.state_changed 的 payload 欄位相同）。"""
     return ActivityStateView(

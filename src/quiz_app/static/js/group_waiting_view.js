@@ -2,6 +2,7 @@
 // 以 WebSocket 每 10 秒送 heartbeat；活動結束或按下「離開活動」時回到加入畫面。
 
 import { request, showError } from "./api_client.js";
+import { mountAnswerSheetView } from "./answer_sheet_view.js";
 import { createRealtimeClient } from "./realtime_client.js";
 import { clearToken, getToken } from "./tab_identity.js";
 import { waitingViewReaction } from "./view_state.js";
@@ -11,12 +12,17 @@ const DISCONNECTED_MESSAGE = "與伺服器的連線中斷，請重新整理頁�
 
 const elements = {
   section: document.getElementById("waiting-section"),
+  title: document.getElementById("waiting-title"),
+  sheetSection: document.getElementById("answer-sheet-section"),
   code: document.getElementById("waiting-code"),
   group: document.getElementById("waiting-group"),
   nickname: document.getElementById("waiting-nickname"),
   leaveButton: document.getElementById("leave-button"),
   error: document.getElementById("error"),
 };
+
+// 作答表只綁定一次；重新加入時沿用（子功能 003）。
+const answerSheet = mountAnswerSheetView(elements.sheetSection, { request, showError });
 
 function websocketUrl() {
   const scheme = window.location.protocol === "https:" ? "wss" : "ws";
@@ -38,6 +44,18 @@ export function showWaiting(membership, onReturn) {
   elements.section.hidden = false;
   showError(elements.error, null);
 
+  function showAnswerSheet() {
+    elements.title.textContent = "搶答進行中";
+    answerSheet.show();
+  }
+
+  // 進行中才加入或重新整理時直接進入作答表（子功能 003 FR-003、AC-022、AC-023）。
+  if (membership.activity.status === "IN_PROGRESS") {
+    showAnswerSheet();
+  } else {
+    elements.title.textContent = "等待老師開始";
+  }
+
   let finished = false;
   const client = createRealtimeClient({
     url: websocketUrl(),
@@ -45,10 +63,19 @@ export function showWaiting(membership, onReturn) {
     heartbeat: true,
     handlers: {
       "activity.state_changed": (payload) => {
-        if (waitingViewReaction(payload, current) === "show_ended_and_return") {
+        const reaction = waitingViewReaction(payload, current);
+        if (reaction === "ignore") {
+          return;
+        }
+        current.version = payload.version;
+        if (reaction === "show_ended_and_return") {
           finish(ENDED_MESSAGE);
+        } else if (reaction === "show_answer_sheet") {
+          showAnswerSheet();
         }
       },
+      // 各題狀態（子功能 003）：只含題號、是否已被搶答與搶到的組別，不含答案。
+      "buzz.progress": (payload) => answerSheet.applyProgress(payload),
       error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
     },
     onAuthFailed: () => {
@@ -66,6 +93,7 @@ export function showWaiting(membership, onReturn) {
     client.close();
     elements.leaveButton.removeEventListener("click", leave);
     elements.section.hidden = true;
+    answerSheet.hide();
     onReturn(message);
   }
 

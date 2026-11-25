@@ -214,3 +214,42 @@ button:disabled {
 .buzz-actions button:disabled {
   cursor: not-allowed;
 }
+
+/* 子功能 003：學生作答表 */
+.sheet-questions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.sheet-row form {
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.sheet-row-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet-row[data-state="own"] form {
+  border-color: #1a7f37;
+  background: #f0fff4;
+}
+
+.sheet-row[data-state="taken"] form {
+  background: #f6f8fa;
+  color: #57606a;
+}
+
+.sheet-row[data-state="own"] .sheet-status {
+  color: #1a7f37;
+  font-weight: bold;
+}

@@ -45,11 +45,21 @@
 
       <!-- GroupWaitingView -->
       <section id="waiting-section" hidden>
-        <h2>等待老師開始</h2>
+        <h2 id="waiting-title">等待老師開始</h2>
         <p>活動代碼：<strong id="waiting-code"></strong></p>
         <p>組別：<strong id="waiting-group"></strong></p>
         <p>暱稱：<strong id="waiting-nickname"></strong></p>
         <button type="button" id="leave-button" class="secondary">離開活動</button>
+      </section>
+
+      <!-- AnswerSheetView（子功能 003）：只顯示題號與子填空編號，不顯示題目敘述與答案 -->
+      <section id="answer-sheet-section" hidden>
+        <h2>作答表</h2>
+        <p class="hint">
+          代表「<strong id="sheet-own-group"></strong>」作答：每題由最先送出的組別搶到，送出後不能修改。
+        </p>
+        <div id="sheet-error" class="error" role="alert" hidden></div>
+        <ol id="sheet-questions" class="sheet-questions"></ol>
       </section>
 
       <div id="error" class="error" role="alert" hidden></div>

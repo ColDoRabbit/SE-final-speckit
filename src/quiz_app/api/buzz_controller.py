@@ -9,8 +9,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from quiz_app.api.deps import TeacherSession, get_container
-from quiz_app.api.schemas import BuzzActivityResponse, activity_state_view
+from quiz_app.api.deps import StudentSession, TeacherSession, get_container
+from quiz_app.api.schemas import (
+    BuzzActivityResponse,
+    BuzzSheetResponse,
+    SubmitAnswerRequest,
+    SubmitAnswerResponse,
+    activity_state_view,
+)
 
 router = APIRouter(tags=["buzz"])
 
@@ -27,3 +33,27 @@ async def end_buzz(session: TeacherSession, request: Request) -> BuzzActivityRes
     """結束搶答：進行中的活動進入已結束（FR-002；AC-006）。確認對話框在前端（AC-010）。"""
     activity = get_container(request).activity_service.end_buzz(session)
     return BuzzActivityResponse(activity=activity_state_view(activity))
+
+
+@router.get("/api/buzz/sheet", response_model=BuzzSheetResponse)
+async def get_sheet(session: StudentSession, request: Request) -> BuzzSheetResponse:
+    """學生的作答表：各題狀態與本組名稱，不含任何答案（FR-013；AC-016、AC-022、AC-023）。"""
+    sheet = get_container(request).buzz_service.get_sheet(session)
+    return BuzzSheetResponse.model_validate(sheet)
+
+
+@router.post("/api/buzz/answers", response_model=SubmitAnswerResponse)
+async def submit_answer(
+    body: SubmitAnswerRequest, session: StudentSession, request: Request
+) -> SubmitAnswerResponse:
+    """代表所屬組別送出答案（FR-005 ~ FR-011）。
+
+    直接呼叫同步的 `submit`，判定與寫入之間沒有 `await`（research R-23）。
+    """
+    container = get_container(request)
+    submission = container.buzz_service.submit(session, body.question_number, body.answers)
+    board = container.buzz_repository.find_by_activity(submission.activity_id)
+    version = board.version if board is not None else 0
+    return SubmitAnswerResponse(
+        question_number=submission.question_number, status="OWN_GROUP_WON", version=version
+    )

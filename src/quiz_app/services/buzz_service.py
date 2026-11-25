@@ -1,0 +1,116 @@
+"""搶答的送出與作答表（子功能 003 FR-005 ~ FR-011、FR-013；contracts/http-api.md）。
+
+「誰最快」以伺服器處理請求的順序決定：`submit` 從讀取狀態到 `BuzzBoard.record` 都是同步且不含
+`await`，在單一事件迴圈中不會被其他請求插隊（001 R-05、research R-23）。學生拿到的內容一律由
+`BuzzBoard.to_progress_payload()` 的白名單產生，搶答結束前不含任何答案（research R-25）。
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from quiz_app.domain.buzz import BuzzBoard, Submission
+from quiz_app.domain.enums import ActivityStatus, Role
+from quiz_app.domain.errors import DomainError, ErrorCode
+from quiz_app.domain.models import Activity, Participant, Session
+from quiz_app.infra.clock import Clock
+from quiz_app.realtime.events import Audience, EventPublisher, EventType, ServerEvent
+from quiz_app.repositories.activity_repository import ActivityRepository
+from quiz_app.repositories.buzz_repository import BuzzRepository
+from quiz_app.services.input_validator import InputValidator
+from quiz_app.services.membership_service import MembershipService
+
+
+class BuzzService:
+    """學生送出答案、取得作答表；判定交給 `BuzzBoard.record`。"""
+
+    def __init__(
+        self,
+        membership_service: MembershipService,
+        activity_repository: ActivityRepository,
+        buzz_repository: BuzzRepository,
+        input_validator: InputValidator,
+        clock: Clock,
+        publisher: EventPublisher,
+    ) -> None:
+        self._membership_service = membership_service
+        self._activity_repository = activity_repository
+        self._buzz_repository = buzz_repository
+        self._input_validator = input_validator
+        self._clock = clock
+        self._publisher = publisher
+
+    def submit(self, session: Session, question_number: int, answers: list[str]) -> Submission:
+        """代表學生所屬組別送出一題答案（contracts 的檢查順序 3 ~ 10）。
+
+        同步、不含 `await`（research R-23）；任何錯誤都不產生作答紀錄、不推播。
+        成功時推播 `buzz.progress`（該活動所有學生）與 `buzz.board`（老師）。
+        """
+        participant = self._require_member(session)
+        activity, board = self._require_started(participant)
+        if activity.status is ActivityStatus.ENDED:
+            raise DomainError.of(ErrorCode.BUZZ_ENDED)
+        question = board.question(question_number)
+        blank_answers = self._input_validator.validate_answers(question, answers)
+        submission = board.record(
+            Submission(
+                submission_id=str(uuid.uuid4()),
+                activity_id=activity.activity_id,
+                question_number=question.number,
+                group_id=participant.group_id,
+                group_name=_group_name(activity, participant),
+                session_token=session.token,
+                nickname=participant.nickname,
+                answers=blank_answers,
+                received_at=self._clock.now(),
+                sequence=board.next_sequence(),
+            )
+        )
+        self._publish_progress(board)
+        return submission
+
+    def get_sheet(self, session: Session) -> dict[str, object]:
+        """學生的作答表（FR-013）：各題狀態、本組名稱與活動階段，不含任何答案。"""
+        participant = self._require_member(session)
+        activity, board = self._require_started(participant)
+        return {
+            **board.to_progress_payload(),
+            "status": activity.status.value,
+            "own_group_name": _group_name(activity, participant),
+        }
+
+    def _require_member(self, session: Session) -> Participant:
+        """學生身分、已加入某一組且未離開（FR-005）。"""
+        if session.role is not Role.STUDENT:
+            raise DomainError.of(ErrorCode.FORBIDDEN)
+        participant = self._membership_service.get_participant(session)
+        if participant is None or participant.left_at is not None:
+            raise DomainError.of(ErrorCode.NOT_IN_GROUP)
+        return participant
+
+    def _require_started(self, participant: Participant) -> tuple[Activity, BuzzBoard]:
+        """學生所屬活動已開始搶答（進行中或已結束）；準備中或從未開始時 `BUZZ_NOT_STARTED`。"""
+        activity = self._activity_repository.find_activity_by_id(participant.activity_id)
+        if activity is None:
+            raise DomainError.of(ErrorCode.NOT_IN_GROUP)
+        board = self._buzz_repository.find_by_activity(activity.activity_id)
+        if activity.status is ActivityStatus.PREPARING or board is None:
+            raise DomainError.of(ErrorCode.BUZZ_NOT_STARTED)
+        return activity, board
+
+    def _publish_progress(self, board: BuzzBoard) -> None:
+        self._publisher.publish(
+            ServerEvent(type=EventType.BUZZ_PROGRESS, payload=board.to_progress_payload()),
+            Audience(activity_id=board.activity_id, role=Role.STUDENT),
+        )
+        self._publisher.publish(
+            ServerEvent(type=EventType.BUZZ_BOARD, payload=board.to_board_payload()),
+            Audience(role=Role.TEACHER),
+        )
+
+
+def _group_name(activity: Activity, participant: Participant) -> str:
+    for group in activity.groups:
+        if group.group_id == participant.group_id:
+            return group.name
+    raise DomainError.of(ErrorCode.NOT_IN_GROUP)  # 組別在活動建立後不變，正常情況不會發生

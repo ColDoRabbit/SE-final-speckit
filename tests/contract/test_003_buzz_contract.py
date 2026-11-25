@@ -41,7 +41,11 @@ class Endpoint:
 PROTECTED_ENDPOINTS = [
     Endpoint("POST", "/api/teacher/buzz/start", Role.TEACHER),
     Endpoint("POST", "/api/teacher/buzz/end", Role.TEACHER),
+    # T027（US2）
+    Endpoint("GET", "/api/buzz/sheet", Role.STUDENT),
+    Endpoint("POST", "/api/buzz/answers", Role.STUDENT, {"question_number": 4, "answers": ["x"]}),
 ]
+PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "taken", "winner_group_name"}
 
 
 def _assert_error(response: Any, status: int, code: str) -> None:
@@ -142,3 +146,71 @@ def test_003_unauthorized_requests_rejected(
     assert find_answer_leaks(wrong_role.json(), [MARKER]) == []
 
     assert _snapshot(container, activity) == before
+
+
+# ---------- T027（US2）：學生的作答表與送出答案 ----------
+
+
+def test_003_submit_answer_success_shape(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    activity = prepare_activity(container, clock)
+    token = join_student(client, container, activity, "第一組", "小明")
+    start_buzz(client, teacher_token)
+    response = client.post(
+        "/api/buzz/answers",
+        json={"question_number": 1, "answers": ["葉綠體", "二氧化碳"]},
+        headers=bearer(token),
+    )
+    assert response.status_code == 200
+    assert response.json() == {"question_number": 1, "status": "OWN_GROUP_WON", "version": 2}
+
+
+def test_003_sheet_matches_buzz_progress_view(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    activity = prepare_activity(container, clock)
+    token = join_student(client, container, activity, "第二組", "小華")
+    start_buzz(client, teacher_token)
+    body = client.get("/api/buzz/sheet", headers=bearer(token)).json()
+    assert set(body) == {"activity_id", "version", "status", "own_group_name", "questions"}
+    assert body["activity_id"] == activity.activity_id
+    assert body["version"] == 1
+    assert body["status"] == "IN_PROGRESS"
+    assert body["own_group_name"] == "第二組"
+    for question in body["questions"]:
+        assert set(question) == PROGRESS_QUESTION_KEYS
+    assert body["questions"][0] == {
+        "number": 1,
+        "blank_labels": [1, 2],
+        "taken": False,
+        "winner_group_name": None,
+    }
+
+
+def test_003_submit_check_order(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    """contracts 檢查順序：身分（1）先於請求格式（2）；活動階段（4）先於題號（6）。"""
+    activity = prepare_activity(container, clock)
+    bad_body = client.post(
+        "/api/buzz/answers", json={"answers": "not-a-list"}, headers=bearer(teacher_token)
+    )
+    _assert_error(bad_body, 403, "FORBIDDEN")
+
+    token = join_student(client, container, activity, "第一組", "小明")
+    preparing = client.post(
+        "/api/buzz/answers",
+        json={"question_number": 99, "answers": ["x"]},
+        headers=bearer(token),
+    )
+    _assert_error(preparing, 409, "BUZZ_NOT_STARTED")
+
+    start_buzz(client, teacher_token)
+    missing = client.post(
+        "/api/buzz/answers",
+        json={"question_number": 99, "answers": ["x"]},
+        headers=bearer(token),
+    )
+    _assert_error(missing, 404, "QUESTION_NOT_FOUND")
+    assert missing.json()["error"]["details"][0]["field"] == "question_number"

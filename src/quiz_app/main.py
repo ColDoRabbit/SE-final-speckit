@@ -40,6 +40,7 @@ from quiz_app.repositories.question_repository import QuestionRepository
 from quiz_app.repositories.session_store import SessionStore
 from quiz_app.services.activity_service import ActivityService
 from quiz_app.services.auth_service import AuthService
+from quiz_app.services.buzz_service import BuzzService
 from quiz_app.services.guided_notes_parser import GuidedNotesParser
 from quiz_app.services.input_validator import InputValidator
 from quiz_app.services.membership_service import MembershipService
@@ -74,6 +75,7 @@ class AppContainer:
     guided_notes_parser: GuidedNotesParser
     question_import_service: QuestionImportService
     buzz_repository: BuzzRepository  # 子功能 003：各活動的作答總覽
+    buzz_service: BuzzService
 
 
 def build_container(
@@ -122,6 +124,9 @@ def build_container(
             activity_repository, gateway, parser, question_repository, clock
         ),
         buzz_repository=buzz_repository,
+        buzz_service=BuzzService(
+            membership_service, activity_repository, buzz_repository, input_validator, clock, hub
+        ),
     )
     _register_realtime_handlers(container)
     return container
