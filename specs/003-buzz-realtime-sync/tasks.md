@@ -252,7 +252,7 @@ python -m pytest
 
 **Independent Test**: 以標記字串送出答案後，掃描學生收到的所有推播與 API 回應，沒有任何答案欄位或標記字串。
 
-- [ ] T033 [P] [US3] 撰寫可見性整合測試，檔案：tests/integration/test_003_us3_visibility.py（FR-012 ~ FR-015；AC-005、AC-018、
+- [X] T033 [P] [US3] 撰寫可見性整合測試，檔案：tests/integration/test_003_us3_visibility.py（FR-012 ~ FR-015；AC-005、AC-018、
   AC-019；SC-003；research R-25）：各組以含唯一標記的答案（例如「ANSWER-MARKER-第二組」）送出後：
   - AC-018：第一組學生 WebSocket 收到的所有訊息經 `find_answer_leaks` 掃描為空（包含第二組搶到的題目）。
   - 學生的 `GET /api/buzz/sheet`、送出成功與失敗的回應、`GET /api/sessions/me`、錯誤回應都沒有答案欄位或標記字串
@@ -261,7 +261,7 @@ python -m pytest
     （結果 API 在搶答中回 409 的部分由 T042 驗證，因為結果端點於 Phase 7 才建立）。
   - AC-019：學生 `GET /api/teacher/buzz/board` → 403，回應沒有答案。
   - 對照組：同一份作答總覽的 `BuzzBoard.to_result_payload()` 含標記字串，證明掃描方法有效（不依賴 Phase 7 的結果端點）。
-- [ ] T034 [US3] 依 T033 的結果修正任何洩漏（若有），檔案：src/quiz_app/domain/buzz.py、src/quiz_app/services/buzz_service.py
+- [X] T034 [US3] 依 T033 的結果修正任何洩漏（若有），檔案：src/quiz_app/domain/buzz.py、src/quiz_app/services/buzz_service.py
   （FR-012）。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果；手動執行 quickstart 情境 9。
