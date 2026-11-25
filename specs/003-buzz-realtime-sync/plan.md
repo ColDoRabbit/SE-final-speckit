@@ -95,7 +95,7 @@
 
 | 元素 | 擴充內容 |
 |------|----------|
-| `Activity`（`domain/models.py`） | `started_at`、`start()`、`results_available()`；`to_state_payload()` 加 `results_available` |
+| `Activity`（`domain/models.py`） | `started_at`、`start(now)`、`results_available()`；`to_state_payload()` 加 `results_available` |
 | `ActivityRepository` | `find_latest_activity()` |
 | `ActivityService` | `start_buzz()`、`end_buzz()`；依賴 `QuestionRepository`、`BuzzRepository` |
 | `InputValidator` | `validate_answers(question, answers)` |

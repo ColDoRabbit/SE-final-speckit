@@ -16,7 +16,7 @@ Request：無 body。依序檢查，遇到第一個錯誤就回傳；任何錯�
 |------|------|------|--------|----|
 | 1 | 老師身分 | 401／403 | `UNAUTHENTICATED`／`FORBIDDEN` | AC-011 |
 | 2 | 有未結束的活動 | 409 | `NO_CURRENT_ACTIVITY`（002） | — |
-| 3 | 活動為準備中 | 409 | `BUZZ_ALREADY_STARTED` | AC-009 |
+| 3 | 活動為準備中 | 409 | `BUZZ_ALREADY_STARTED`（`details` 說明目前階段） | AC-009 |
 | 4 | 已匯入題目 | 409 | `QUESTIONS_NOT_IMPORTED` | AC-008 |
 
 成功 200：`{ "activity": ActivityStateView }`（001 的 `ActivityStateView`，`status` 為 `IN_PROGRESS`，另含
@@ -45,10 +45,11 @@ Request：無 body（確認對話框在前端，AC-010）。
   "board": {
     "activity": { "activity_id": "…", "join_code": "042917", "status": "IN_PROGRESS", "version": 2, "results_available": false },
     "version": 3,
+    "groups": [ { "group_id": "…", "name": "第一組" }, { "group_id": "…", "name": "第二組" } ],
     "questions": [
       {
         "number": 1, "kind": "GROUP", "blank_labels": [1, 2], "taken": true,
-        "winner_group_id": "…", "winner_group_name": "第一組",
+        "winner_group_name": "第一組",
         "winner": {
           "group_id": "…", "group_name": "第一組", "nickname": "小明",
           "answers": [ { "label": 1, "text": "葉綠體" }, { "label": 2, "text": "二氧化碳" } ],
@@ -56,7 +57,7 @@ Request：無 body（確認對話框在前端，AC-010）。
         }
       },
       { "number": 2, "kind": "SINGLE", "blank_labels": [null], "taken": false,
-        "winner_group_id": null, "winner_group_name": null, "winner": null }
+        "winner_group_name": null, "winner": null }
     ]
   }
 }
@@ -71,24 +72,23 @@ Request：無 body（確認對話框在前端，AC-010）。
 重新整理或加入後取得作答表。學生未加入組別（或已離開）：409 `NOT_IN_GROUP`；所屬活動仍在準備中：409
 `BUZZ_NOT_STARTED`。
 
-成功 200：`BuzzProgressView`，與推播 `buzz.progress` 的 payload 相同，另加 `own_group_id`：
+成功 200：`BuzzProgressView`，與推播 `buzz.progress` 的 payload 相同，另加 `status` 與 `own_group_name`：
 
 ```json
 {
   "activity_id": "…",
   "version": 3,
   "status": "IN_PROGRESS",
-  "own_group_id": "…",
+  "own_group_name": "第二組",
   "questions": [
-    { "number": 1, "kind": "GROUP", "blank_labels": [1, 2], "taken": true,
-      "winner_group_id": "…", "winner_group_name": "第一組" },
-    { "number": 2, "kind": "SINGLE", "blank_labels": [null], "taken": false,
-      "winner_group_id": null, "winner_group_name": null }
+    { "number": 1, "blank_labels": [1, 2], "taken": true, "winner_group_name": "第一組" },
+    { "number": 2, "blank_labels": [null], "taken": false, "winner_group_name": null }
   ]
 }
 ```
 
-**不含任何答案**（research R-25）；`blank_labels` 是畫輸入欄位所需的題目結構。
+**不含任何答案**（research R-25）。每題只有題號、子填空編號（畫輸入欄位所需的題目結構）、是否已被搶答與搶到的組別
+名稱；「本組搶答成功」由前端比對 `winner_group_name` 與 `own_group_name` 得出（001 規定同一活動的組別名稱不重複）。
 
 ### POST `/api/buzz/answers`（FR-005 ~ FR-011）
 
@@ -153,14 +153,14 @@ Request（不接受任何時間欄位，research R-23）：
 | code | HTTP | message | `details` |
 |------|------|---------|-----------|
 | `QUESTIONS_NOT_IMPORTED` | 409 | 請先匯入題目，再開始搶答。 | 空 |
-| `BUZZ_ALREADY_STARTED` | 409 | 這場活動的搶答已經開始或已結束，無法再次開始；如需重新搶答，請建立新活動。 | 空 |
-| `ACTIVITY_NOT_IN_PROGRESS` | 409 | 活動不在進行中，無法結束搶答。 | 空 |
+| `BUZZ_ALREADY_STARTED` | 409 | 這場活動的搶答已經開始或已結束，無法再次開始；如需重新搶答，請建立新活動。 | 「目前階段：進行中」或「目前階段：已結束」 |
+| `ACTIVITY_NOT_IN_PROGRESS` | 409 | 活動不在進行中，無法結束搶答；請重新整理頁面確認目前階段。 | 空 |
 | `NOT_IN_GROUP` | 409 | 請先以活動代碼加入組別，再作答。 | 空 |
 | `BUZZ_NOT_STARTED` | 409 | 搶答尚未開始，請等老師開始搶答。 | 空 |
-| `BUZZ_ENDED` | 409 | 搶答已結束，無法再送出答案。 | 空 |
+| `BUZZ_ENDED` | 409 | 搶答已結束，無法再送出答案；請等待老師公布搶答結果。 | 空 |
 | `QUESTION_NOT_FOUND` | 404 | 這個活動沒有這一題，請重新整理作答畫面。 | `question_number` |
 | `INCOMPLETE_ANSWER` | 422 | 每個填空都必須填寫答案。 | 每個未填寫的子填空一筆，例如「（2）尚未填寫」 |
 | `INVALID_ANSWER` | 422 | 答案不符合規定，請修正後再送出。 | 例如「（1）超過 200 字」「這一題只有 2 個填空」 |
-| `ALREADY_SUBMITTED` | 409 | 本組已搶答成功這一題，答案不能修改。 | 空 |
+| `ALREADY_SUBMITTED` | 409 | 本組已搶答成功這一題，答案不能修改；請選擇其他題目作答。 | 空 |
 | `QUESTION_ALREADY_TAKEN` | 409 | 這一題已被搶答，請選擇其他題目。 | 「已被第二組搶答」 |
 | `RESULTS_NOT_AVAILABLE` | 409 | 搶答結束後才能查看結果。 | 空 |

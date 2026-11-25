@@ -35,7 +35,7 @@ StudentView -> Controller : GET /api/buzz/sheet
 Controller -> RoleGuard : 學生 session
 Controller -> Service : get_sheet(session)
 Service -> Board : to_progress_payload()
-Controller --> StudentView : 200 {題號、子填空編號、是否已被搶答、搶到的組別、own_group_id}
+Controller --> StudentView : 200 {題號、子填空編號、是否已被搶答、搶到的組別名稱、own_group_name}
 note right of StudentView
   不含任何答案（包括本組，research R-25）；
   請求不能指定組別，學生拿不到其他組的資料（AC-005）

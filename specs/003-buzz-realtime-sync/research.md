@@ -61,14 +61,14 @@
 | 事件 | 對象（`Audience`） | 內容 | 時機 |
 |------|--------------------|------|------|
 | `activity.state_changed`（001） | `Audience(activity_id)`：老師與該活動所有學生 | 001 的欄位，**新增** `results_available` | 開始搶答、結束搶答、因建立新活動而結束 |
-| `buzz.progress`（新增） | `Audience(activity_id, role=STUDENT)` | 每題的題號、題型、子填空編號、是否已被搶答、搶答成功的組別 id 與名稱；**不含任何答案** | 開始搶答、每次有組別搶答成功、學生連線時的初始快照 |
-| `buzz.board`（新增） | `Audience(role=TEACHER)` | `buzz.progress` 的內容，再加上搶答成功的答案、送出者暱稱與伺服器收到時間 | 同上；老師連線時的初始快照 |
+| `buzz.progress`（新增） | `Audience(activity_id, role=STUDENT)` | 每題的題號、子填空編號、是否已被搶答、搶答成功的組別名稱；**不含任何答案** | 開始搶答、每次有組別搶答成功、學生連線時的初始快照 |
+| `buzz.board`（新增） | `Audience(role=TEACHER)` | 所有組別（`group_id`、名稱）；每題的題號、題型、子填空編號、是否已被搶答、搶答成功的組別名稱，再加上搶答成功的答案、送出者暱稱與伺服器收到時間 | 同上；老師連線時的初始快照 |
 
 - **version 規則沿用 001**：`activity.state_changed` 使用 `Activity.version`；`buzz.progress`／`buzz.board` 使用
   `BuzzBoard.version`（開始搶答時為 1，每次搶答成功加 1）。用戶端以 `activity_id` 為鍵記錄已知的 version，
   只套用**較新**的事件，避免推播與 HTTP 回應的先後顛倒時畫面倒退。
 - 學生不分組使用同一份 `buzz.progress`：內容不含答案，對每一組都相同，「本組搶答成功」由前端比對
-  `winner_group_id` 與自己的組別得出。這也避免「推給某一組的內容不小心送到別組」的風險。
+  `winner_group_name` 與自己的組別名稱得出（001 規定同一活動的組別名稱不重複）。這也避免「推給某一組的內容不小心送到別組」的風險。
 - 連線初始快照（001 `RealtimeGateway.add_snapshot_provider`）：在 `main.py` 註冊；活動進行中或已結束時，學生
   收到 `buzz.progress`、老師收到 `buzz.board`，重新整理或斷線重連後畫面立即正確（FR-003、AC-022）。
 - `activity.state_changed` 的 `results_available`：活動為「已結束」且曾經開始搶答（`started_at` 不為空）時為
@@ -83,8 +83,10 @@
 
 - **學生在搶答進行中拿不到任何答案內容，包括自己組的答案**（plan 輸入的要求）。spec 的 FR-013、AC-013 原本寫
   「學生看到本組的答案」，已配合調整為「看到本組搶答成功」（spec Clarifications 2026-11-25 plan 補充）。
-  學生端只會收到：題號、題型與子填空編號（畫作答欄位所需的題目結構，不是答案）、是否已被搶答、搶答成功的
-  組別 id 與名稱。
+  plan 輸入指定學生只能收到「題號、是否已被搶答、搶答成功的組別名稱」。實際 payload 每題只有這三項，另加
+  `blank_labels`（子填空編號：作答表要知道題組有幾個輸入欄位，屬於題目結構、不是答案）；外層的 `activity_id`、
+  `version` 只用於 R-24 的版本比對，作答表另加 `status` 與 `own_group_name`。題型（可由 `blank_labels` 看出）與
+  組別 id（以名稱比對即可）不提供（`/speckit-analyze` I2 修正）。
 - 三種內容由 `BuzzBoard` 的三個方法產生，欄位以白名單組成，不從完整資料刪減：
   `to_progress_payload()`（學生，進行中）、`to_board_payload()`（老師）、`to_result_payload()`（結束後，學生與
   老師都可看）。
@@ -99,7 +101,7 @@
 
 **決定**：
 
-- `Activity`（001）新增 `started_at: datetime | None` 與 `start()`：`PREPARING → IN_PROGRESS`、記錄 `started_at`、
+- `Activity`（001）新增 `started_at: datetime | None` 與 `start(now)`（`now` 為伺服器 `Clock.now()`）：`PREPARING → IN_PROGRESS`、記錄 `started_at`、
   `version + 1`；結束沿用 001 的 `end()`。新增 `results_available()`：`status == ENDED and started_at is not None`，
   並加入 `to_state_payload()`。
 - `ActivityService`（001）新增 `start_buzz(session)`、`end_buzz(session)`：檢查順序為老師角色 → 有目前活動
@@ -135,7 +137,7 @@
 | 錯誤碼 | HTTP | 情境 |
 |--------|------|------|
 | `QUESTIONS_NOT_IMPORTED` | 409 | 開始搶答時尚未匯入題目（AC-008） |
-| `BUZZ_ALREADY_STARTED` | 409 | 活動已進行中或已結束時再按開始（AC-009） |
+| `BUZZ_ALREADY_STARTED` | 409 | 活動已進行中或已結束時再按開始（AC-009）；`details` 為「目前階段：進行中」或「目前階段：已結束」（FR-001） |
 | `ACTIVITY_NOT_IN_PROGRESS` | 409 | 活動不在進行中時按結束 |
 | `NOT_IN_GROUP` | 409 | 學生未加入組別或已離開（AC-014） |
 | `BUZZ_NOT_STARTED` | 409 | 活動仍在準備中時送出 |
@@ -159,10 +161,12 @@
   `BuzzResultView` 搶答結果（已結束且 `results_available`）。作答表每題一列：題號、子填空輸入框（題組為（1）（2）…）、
   狀態（尚可作答／本組搶答成功／已被第 N 組搶答）；已被搶答的題目停用輸入與送出按鈕。
 - 老師：`BuzzControlPanel` 掛在 `TeacherConsoleView`（001），顯示「開始搶答」（準備中且已匯入題目時可按）、
-  「結束搶答」（進行中可按，需 `window.confirm` 確認）、作答總覽表（題號、搶答成功組別、送出者、答案、時間），
-  結束後同一張表即為結果。
-- 顯示邏輯放在 `view_state.js` 的純函式並以 `node --test` 測試：`answerSheetRows(progress, ownGroupId)`、
-  `buzzControlState(activity, questionSet, board)`、`resultRows(result)`，以及調整後的 `waitingViewReaction`。
+  「結束搶答」（進行中可按，需 `window.confirm` 確認）、作答總覽表（題號、搶答成功組別、送出者、答案、時間）與
+  各組作答狀況（每組搶到的題號，尚未搶到者顯示「尚未搶到題目」，AC-021），結束後同一張表即為結果。
+- 顯示邏輯放在 `view_state.js` 的純函式並以 `node --test` 測試：`shouldEndBuzz(confirmFn)`（AC-010：確認框取消時
+  不送出結束請求）、`answerSheetRows(progress, ownGroupName)`、
+  `buzzControlState(activity, questionSet, board)`、`boardRows(board)`、`groupSummaryRows(board)`、`resultRows(result)`，
+  以及調整後的 `waitingViewReaction`。
 - 套用推播前一律比對 version（R-24）；送出成功後以 HTTP 回應立即更新該題，等推播到達時因 version 不較新而略過。
 
 ## R-30 測試命名與圖表驗證

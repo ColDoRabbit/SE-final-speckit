@@ -31,7 +31,7 @@ else 老師
     ActivityService --> Controller : DomainError(NO_CURRENT_ACTIVITY)
   else 活動已進行中或已結束（AC-009）
     ActivityService --> Controller : DomainError(BUZZ_ALREADY_STARTED)
-    Controller --> Panel : 409，說明需建立新活動才能重新搶答
+    Controller --> Panel : 409，details「目前階段：進行中／已結束」，說明需建立新活動才能重新搶答
   else 準備中
     ActivityService -> QuestionRepository : find_by_activity(activity_id)
     alt 尚未匯入題目（AC-008）
@@ -65,7 +65,7 @@ else 確認
   ActivityService -> ActivityRepository : find_current_activity()
   alt 不在進行中
     ActivityService --> Controller : DomainError(ACTIVITY_NOT_IN_PROGRESS)
-    Controller --> Panel : 409「活動不在進行中，無法結束搶答。」
+    Controller --> Panel : 409「活動不在進行中，無法結束搶答；請重新整理頁面確認目前階段。」
   else 進行中
     ActivityService -> ActivityService : activity.end()（ENDED，version + 1）
     ActivityService -> Hub : publish(activity.state_changed, Audience(activity_id))

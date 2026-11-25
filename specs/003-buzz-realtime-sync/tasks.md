@@ -51,8 +51,10 @@ python -m pytest
 - [ ] T003 [P] 新增事件型別，檔案：src/quiz_app/realtime/events.py（FR-003、FR-013、FR-014；research R-24）：
   `EventType.BUZZ_PROGRESS = "buzz.progress"`、`EventType.BUZZ_BOARD = "buzz.board"`。
 - [ ] T004 [P] 建立搶答測試輔助，檔案：tests/support/buzz_helpers.py（Setup；憲章原則 III）。內容如下：
-  - `prepare_activity(container, clock, questions=…, groups=…)`：建立活動、以 002 的學習單產生器與 `GuidedNotesParser`
-    建立 `QuestionSet` 並存入 `QuestionRepository`（不經 Google、不經匯入 API），回傳活動。
+  - `prepare_activity(container, clock, questions=None, groups=("第一組", "第二組", "第三組"))`：建立活動、以 002 的學習單
+    產生器與 `GuidedNotesParser` 建立 `QuestionSet` 並存入 `QuestionRepository`（不經 Google、不經匯入 API），回傳活動。
+    `questions` 預設為 6 題：`[group(1, 2), group(2, 2), single(3), single(4), single(5), single(6)]`；併發測試傳入 20 題單題，
+    `groups` 可傳入 6 組。
   - `join_student(client, container, activity, group_name, nickname)`：建立學生 token 並以 001 的 `/api/join` 加入，回傳 token。
   - `start_buzz(client, teacher_token)`、`submit(client, token, number, answers)`：呼叫 003 的 API。
   - `async_client(app)`：回傳 `httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test")`，供併發測試使用。
@@ -70,7 +72,7 @@ python -m pytest
 ### 測試（先寫、確認失敗）
 
 - [ ] T005 [P] 撰寫 `Activity` 擴充的單元測試，檔案：tests/unit/test_003_activity_start.py（FR-001、FR-004；data-model）：
-  `start()` 使 `PREPARING → IN_PROGRESS`、記錄 `started_at`（等於傳入的伺服器時間）、`version + 1`；`results_available()`
+  `start(now)` 使 `PREPARING → IN_PROGRESS`、記錄 `started_at`（等於傳入的伺服器時間 `now`）、`version + 1`；`results_available()`
   在「準備中」「進行中」「準備中就結束」為 `False`，在「開始後才結束」為 `True`；`to_state_payload()` 含 `results_available`。
 - [ ] T006 [P] 撰寫 `BuzzBoard` 單元測試，檔案：tests/unit/test_003_buzz_board.py（FR-008 ~ FR-010、FR-012 ~ FR-015、FR-017；
   data-model）。案例：
@@ -78,8 +80,11 @@ python -m pytest
   - `record`：第一筆保存、`version + 1`、`winner_of` 回傳該筆；同組再送 `ALREADY_SUBMITTED`；其他組送 `QUESTION_ALREADY_TAKEN`，
     `details` 含搶到的組別名稱；被拒絕時 `version` 不變；`next_sequence()` 為成功筆數 + 1。
   - `to_progress_payload()` 的鍵**完全等於** `{activity_id, version, questions}`，每題的鍵完全等於
-    `{number, kind, blank_labels, taken, winner_group_id, winner_group_name}`（白名單，不含答案、暱稱、session）。
-  - `to_board_payload()` 每題多 `winner`（`to_board_entry()`：組別、暱稱、答案、`received_at`、`sequence`），不含 `session_token`。
+    `{number, blank_labels, taken, winner_group_name}`（白名單，不含答案、題型、組別 id、暱稱、session；research R-25）。
+  - `to_board_payload()` 的鍵完全等於 `{activity_id, version, groups, questions}`；`groups` 為所有組別的
+    `{group_id, name}`（依建立順序，含尚未搶到題目的組別）；每題的鍵完全等於
+    `{number, kind, blank_labels, taken, winner_group_name, winner}`；`winner` 為 `to_board_entry()`（組別、暱稱、答案、
+    `received_at`、`sequence`）或 `None`，不含 `session_token`。
   - `results()` 依題目順序、未被搶答者 `winner is None`；`to_result_payload()` 符合 contracts 的 `BuzzResultView`。
 - [ ] T007 [P] 撰寫答案驗證單元測試，檔案：tests/unit/test_003_validate_answers.py（FR-007；AC-004、AC-015；data-model 驗證規則）：
   單題與題組的正常案例（回傳去除前後空白的 `BlankAnswer`，label 對應 `blank_labels`）；「答案數少於子填空數，或某個答案去除
@@ -124,7 +129,8 @@ python -m pytest
 ### 測試（先寫、確認失敗）
 
 - [ ] T015 [P] [US1] 撰寫 `ActivityService` 開始與結束的單元測試，檔案：tests/unit/test_003_activity_service.py（FR-001 ~ FR-003；
-  AC-008、AC-009）：檢查順序（沒有活動 `NO_CURRENT_ACTIVITY` → 不在準備中 `BUZZ_ALREADY_STARTED` → 沒有題目
+  AC-008、AC-009）：檢查順序（沒有活動 `NO_CURRENT_ACTIVITY` → 不在準備中 `BUZZ_ALREADY_STARTED`，`details` 為
+  「目前階段：進行中」或「目前階段：已結束」 → 沒有題目
   `QUESTIONS_NOT_IMPORTED`），被拒絕時活動與 version 不變；成功時以題目清單建立 `BuzzBoard`（`blank_labels` 來自 002
   `Blank.label`、組別依建立順序）並存入 `BuzzRepository`；以假的 publisher 驗證發布 `activity.state_changed`
   （`Audience(activity_id)`）、`buzz.progress`（`Audience(activity_id, STUDENT)`）、`buzz.board`（`Audience(role=TEACHER)`）；
@@ -134,13 +140,23 @@ python -m pytest
   - AC-001：學生 WebSocket 在開始後收到 `activity.state_changed`（IN_PROGRESS）與 `buzz.progress`（含所有題號）。
   - AC-006：結束後學生 WebSocket 收到 ENDED 且 `results_available: true`（「無法再送出」由 T025 驗證）。
   - AC-008：沒有匯入題目 → 409 `QUESTIONS_NOT_IMPORTED`，活動仍為準備中。
-  - AC-009：進行中再開始、結束後再開始 → 409 `BUZZ_ALREADY_STARTED`；準備中結束 → 409 `ACTIVITY_NOT_IN_PROGRESS`。
+  - AC-009：進行中再開始、結束後再開始 → 409 `BUZZ_ALREADY_STARTED`，`details` 分別為「目前階段：進行中」「目前階段：已結束」
+    （FR-001：說明目前的階段）；準備中結束 → 409 `ACTIVITY_NOT_IN_PROGRESS`。
   - AC-011：學生 token 呼叫開始與結束 → 403，沒有 token → 401，活動不變。
 - [ ] T017 [P] [US1] 撰寫契約測試，檔案：tests/contract/test_003_buzz_contract.py（contracts/http-api.md）：開始與結束的回應為
   `{activity: ActivityStateView}`（鍵含 `results_available`）；各錯誤回應符合 `{error: {code, message, details}}`。
+  另建立參數化測試 `test_003_unauthorized_requests_rejected`（憲章原則 IV：每個受保護的端點都要有拒絕未授權請求的測試），
+  以 `PROTECTED_ENDPOINTS` 清單列出（方法、路徑、需要的角色、合法 body）；本任務先列入 `POST /api/teacher/buzz/start` 與
+  `POST /api/teacher/buzz/end`，其餘端點由 T027、T036、T044 在建立時加入。每個端點測兩種情況：沒帶 token → 401
+  `UNAUTHENTICATED`；用錯角色的 token（老師端點用學生 token、學生端點用老師 token）→ 403 `FORBIDDEN`。兩種情況都在
+  搶答進行中且已有組別搶答成功時送出：以 API 開始搶答後，因送出答案的端點要到 T030 才建立，直接以
+  `container.buzz_repository.find_by_activity(activity_id).record(Submission(…))` 寫入一筆含標記字串的作答（後續 Phase
+  也沿用同一做法）。回應經 `find_answer_leaks(…, markers)` 掃描為空；請求前後活動的 `status` 與 `version`、作答總覽的
+  `version` 與作答筆數都不變。
 - [ ] T018 [P] [US1] 撰寫 `buzzControlState` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-001、FR-002；research R-29）：
   準備中且已匯入題目 → 可開始；準備中未匯入 → 不可開始並提示「請先匯入題目」；進行中 → 可結束、不可開始；已結束或沒有活動 →
-  兩者都不可按。
+  兩者都不可按。另測 `shouldEndBuzz(confirmFn)`（AC-010）：`confirmFn` 回傳 `false` 時為 `false`（不送出結束請求），回傳
+  `true` 時為 `true`，且確認訊息為「結束後學生無法再送出答案，確定要結束搶答嗎？」。
 
 ### 實作
 
@@ -151,11 +167,12 @@ python -m pytest
 - [ ] T020 [US1] 老師端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py、src/quiz_app/main.py（FR-001、
   FR-002；contracts）：`APIRouter`；`POST /api/teacher/buzz/start`、`POST /api/teacher/buzz/end`（`teacher_session` 相依，
   `async def`），回傳 `{activity: ActivityStateView}`；在 `create_app` 掛載 router。
-- [ ] T021 [P] [US1] 實作 `buzzControlState(activity, questionSet, board)`，檔案：src/quiz_app/static/js/view_state.js（R-29）。
+- [ ] T021 [P] [US1] 實作 `buzzControlState(activity, questionSet, board)` 與 `shouldEndBuzz(confirmFn)`（以固定的確認訊息呼叫
+  `confirmFn`，回傳是否送出結束請求），檔案：src/quiz_app/static/js/view_state.js（R-29；AC-010）。
 - [ ] T022 [US1] 老師的開始與結束介面，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/teacher.html、
   src/quiz_app/static/css/app.css、src/quiz_app/static/js/teacher_console_view.js（FR-001、FR-002；AC-010）：
-  `mountBuzzControlPanel(root, api)`；「開始搶答」「結束搶答」依 `buzzControlState` 啟用；結束前以 `window.confirm`
-  「結束後學生無法再送出答案，確定要結束搶答嗎？」確認，取消時不送出請求（AC-010）；失敗時以 `showError` 顯示；
+  `mountBuzzControlPanel(root, api)`；「開始搶答」「結束搶答」依 `buzzControlState` 啟用；按下結束時以
+  `shouldEndBuzz(window.confirm)` 決定是否送出請求，取消時不送出（AC-010）；失敗時以 `showError` 顯示；
   `activity.state_changed` 時更新面板，準備中時題目匯入面板照常顯示。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果；手動執行 quickstart 情境 1、2、10、11。
@@ -174,7 +191,7 @@ python -m pytest
   AC-014）：未加入或已離開 → `NOT_IN_GROUP`；準備中 → `BUZZ_NOT_STARTED`；已結束 → `BUZZ_ENDED`；題號不存在 →
   `QUESTION_NOT_FOUND`；驗證錯誤原樣傳出；任何錯誤都不產生作答紀錄、不發布事件；成功時 `received_at == clock.now()`、
   `sequence` 遞增、`group_name` 與 `nickname` 正確，發布 `buzz.progress`（學生）與 `buzz.board`（老師）各一次；`get_sheet`
-  回傳 `own_group_id` 與 progress 內容，不含答案。
+  回傳 `own_group_name`、`status` 與 progress 內容，不含答案。
 - [ ] T024 [P] [US2] 撰寫不可分割性測試，檔案：tests/unit/test_003_atomicity.py（FR-008；research R-23）：
   `inspect.iscoroutinefunction` 對 `BuzzService.submit`、`BuzzBoard.record`、`InputValidator.validate_answers` 皆為 `False`；
   `buzz_controller` 的送出端點為 coroutine（`async def`，避免被丟到執行緒池）。
@@ -183,10 +200,11 @@ python -m pytest
   - AC-002：第一組、第二組先後送出第 1 題 → 第一組 200 `OWN_GROUP_WON`、第二組 409 `QUESTION_ALREADY_TAKEN`。
   - AC-004：題組只填一個子填空 → 422 `INCOMPLETE_ANSWER`，`details` 指出（2）。
   - AC-006：結束搶答後送出 → 409 `BUZZ_ENDED`，沒有作答紀錄。
-  - AC-013：同組另一名學生的 WebSocket 收到 `buzz.progress`，第 3 題的 `winner_group_id` 為本組。
+  - AC-013：同組另一名學生的 WebSocket 收到 `buzz.progress`，第 3 題的 `winner_group_name` 為本組名稱。
   - AC-014：未加入、已離開的學生送出 → 409 `NOT_IN_GROUP`。
   - AC-015：只有空白 → 422 `INCOMPLETE_ANSWER`；201 字 → 422 `INVALID_ANSWER`；該題仍未被搶答。
-  - AC-016：`GET /api/buzz/sheet` 只有題號、題型、子填空編號與狀態，不含學習單產生器填入的任何題目敘述。
+  - AC-016：`GET /api/buzz/sheet` 每題只有題號、子填空編號、是否已被搶答與搶到的組別名稱，不含學習單產生器填入的任何
+    題目敘述。
   - AC-017：本組已搶到再送 → 409 `ALREADY_SUBMITTED`，原答案不變（以老師總覽驗證）。
   - AC-028：先送第 6 題再送第 2 題，兩題都成功。
   - AC-029：第二組送出第 1 題被拒，`details` 含「第一組」；第二組學生的 `buzz.progress` 中第 1 題為 `taken` 且
@@ -199,10 +217,12 @@ python -m pytest
     `GET /api/buzz/sheet` 的搶答成功組別都等於回 200 的那一組（AC-003、SC-002）。
   - 同一組 3 名學生同時送出同一題：恰好一個 200、其餘為 409 `ALREADY_SUBMITTED`，該題只有一筆作答（AC-012）。
 - [ ] T027 [US2] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`POST /api/buzz/answers` 成功回應的鍵**完全等於**
-  `{question_number, status, version}`；`GET /api/buzz/sheet` 符合 `BuzzProgressView`（含 `own_group_id`、`status`）；
+  `{question_number, status, version}`；`GET /api/buzz/sheet` 符合 `BuzzProgressView`（每題的鍵完全等於 `{number, blank_labels, taken, winner_group_name}`，另含
+  `own_group_name`、`status`）；
   檢查順序：老師 token 且 body 錯誤時回 403、活動準備中且題號不存在時回 `BUZZ_NOT_STARTED`。
+  `PROTECTED_ENDPOINTS`（T017）加入 `GET /api/buzz/sheet` 與 `POST /api/buzz/answers`（學生角色）。
 - [ ] T028 [US2] 撰寫 `answerSheetRows` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-013；research R-29）：
-  每題的狀態為「尚可作答」「本組搶答成功」或「已被第二組搶答」（比對 `winner_group_id` 與本組）；已被搶答者不可送出；
+  每題的狀態為「尚可作答」「本組搶答成功」或「已被第二組搶答」（比對 `winner_group_name` 與本組名稱）；已被搶答者不可送出；
   題組輸入欄位為（1）（2）…、單題一個欄位；輸入資料中不含任何答案欄位。
 
 ### 實作
@@ -215,7 +235,7 @@ python -m pytest
   FR-011；contracts）：`SubmitAnswerRequest(question_number: int, answers: list[str])`（不含任何時間欄位）；`GET /api/buzz/sheet`、
   `POST /api/buzz/answers`（`student_session` 相依、`async def`、直接呼叫同步的 `submit`）；成功回應只含
   `{question_number, status: "OWN_GROUP_WON", version}`；`AppContainer` 新增 `buzz_service`。
-- [ ] T031 [P] [US2] 實作 `answerSheetRows(progress, ownGroupId)`，檔案：src/quiz_app/static/js/view_state.js（R-29）。
+- [ ] T031 [P] [US2] 實作 `answerSheetRows(progress, ownGroupName)`，檔案：src/quiz_app/static/js/view_state.js（R-29）。
 - [ ] T032 [US2] 學生作答表，檔案：src/quiz_app/static/js/answer_sheet_view.js、src/quiz_app/static/student.html、
   src/quiz_app/static/css/app.css、src/quiz_app/static/js/group_waiting_view.js（FR-006、FR-011 ~ FR-013；AC-001、AC-016）：
   `mountAnswerSheetView(root, api)`；進行中時 `GroupWaitingView` 切換為作答表並 `GET /api/buzz/sheet`；每題一列（題號、子填空
@@ -237,9 +257,10 @@ python -m pytest
   - AC-018：第一組學生 WebSocket 收到的所有訊息經 `find_answer_leaks` 掃描為空（包含第二組搶到的題目）。
   - 學生的 `GET /api/buzz/sheet`、送出成功與失敗的回應、`GET /api/sessions/me`、錯誤回應都沒有答案欄位或標記字串
     （包括本組自己的答案）。
-  - AC-005：搶答進行中 `GET /api/buzz/results` → 409 `RESULTS_NOT_AVAILABLE`；請求加任何組別參數都不影響回應內容。
+  - AC-005：學生的 API 都不接受組別參數；請求加上其他組的 `group_id`／`group_name` 參數時，回應內容與不加時完全相同
+    （結果 API 在搶答中回 409 的部分由 T042 驗證，因為結果端點於 Phase 7 才建立）。
   - AC-019：學生 `GET /api/teacher/buzz/board` → 403，回應沒有答案。
-  - 對照組：搶答結束後 `GET /api/buzz/results` 含標記字串（證明掃描方法有效）。
+  - 對照組：同一份作答總覽的 `BuzzBoard.to_result_payload()` 含標記字串，證明掃描方法有效（不依賴 Phase 7 的結果端點）。
 - [ ] T034 [US3] 依 T033 的結果修正任何洩漏（若有），檔案：src/quiz_app/domain/buzz.py、src/quiz_app/services/buzz_service.py
   （FR-012）。
 
@@ -257,11 +278,13 @@ python -m pytest
 
 - [ ] T035 [P] [US4] 撰寫 US4 整合測試，檔案：tests/integration/test_003_us4_board.py（FR-014；AC-020、AC-021）：AC-020：學生送出後
   老師 WebSocket 收到 `buzz.board`，該題有組別、暱稱、答案、`received_at`、`sequence`，不含 `session_token`；AC-021：
-  `GET /api/teacher/buzz/board` 與最新推播內容相同；最近一場活動尚未開始時為 `{"board": null}`。
+  `GET /api/teacher/buzz/board` 與最新推播內容相同，且 `groups` 列出所有組別（含尚未搶到題目的第三組）；最近一場活動
+  尚未開始時為 `{"board": null}`。
 - [ ] T036 [US4] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`GET /api/teacher/buzz/board` 符合契約範例的欄位
-  （含 `board.activity.results_available`）。
+  （含 `board.activity.results_available`）。`PROTECTED_ENDPOINTS`（T017）加入 `GET /api/teacher/buzz/board`（老師角色）。
 - [ ] T037 [US4] 撰寫 `boardRows` 的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-014）：每題的題號、搶到的組別、送出者、
-  答案（題組以「（1）葉綠體；（2）二氧化碳」呈現）與時間；未被搶答者顯示「尚未被搶答」。
+  答案（題組以「（1）葉綠體；（2）二氧化碳」呈現）與時間；未被搶答者顯示「尚未被搶答」。另測 `groupSummaryRows(board)`
+  （AC-021）：依 `groups` 順序每組一列，列出該組搶到的題號（依題號排序）；沒有搶到任何題目的組別顯示「尚未搶到題目」。
 
 ### 實作
 
@@ -269,10 +292,10 @@ python -m pytest
   `ActivityRepository.find_latest_activity()` 找最近一場活動，回傳其 `BuzzBoard.to_board_payload()` 與活動狀態，沒有時為 `None`。
 - [ ] T039 [US4] 老師總覽端點，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py（FR-014）：
   `GET /api/teacher/buzz/board`。
-- [ ] T040 [P] [US4] 實作 `boardRows(board)`，檔案：src/quiz_app/static/js/view_state.js。
+- [ ] T040 [P] [US4] 實作 `boardRows(board)` 與 `groupSummaryRows(board)`，檔案：src/quiz_app/static/js/view_state.js（FR-014；AC-021）。
 - [ ] T041 [US4] 老師總覽表，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/teacher.html、
   src/quiz_app/static/css/app.css（FR-014；AC-020、AC-021）：載入時 `GET /api/teacher/buzz/board`；處理 `buzz.board` 推播並比對
-  version；表格依 `boardRows` 呈現。
+  version；作答總覽表依 `boardRows` 呈現，各組作答狀況依 `groupSummaryRows` 呈現。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果；手動執行 quickstart 情境 4。
 
@@ -286,8 +309,10 @@ python -m pytest
 
 ### 測試（先寫、確認失敗）
 
-- [ ] T042 [P] [US5] 撰寫 US5 整合測試，檔案：tests/integration/test_003_us5_sync_results.py（FR-003、FR-004、FR-015、FR-016、
-  FR-018；AC-007、AC-022 ~ AC-027）：
+- [ ] T042 [P] [US5] 撰寫 US5 整合測試，檔案：tests/integration/test_003_us5_sync_results.py（FR-003、FR-004、FR-012、FR-015、
+  FR-016、FR-018；AC-005、AC-007、AC-022 ~ AC-027）：
+  - AC-005（承接 T033）：搶答進行中學生 `GET /api/buzz/results` → 409 `RESULTS_NOT_AVAILABLE`，回應經 `find_answer_leaks`
+    掃描為空；搶答結束後同一請求為 200 且含 T033 使用的標記字串（以 HTTP 驗證對照組）。
   - AC-007：結束後學生 `GET /api/buzz/results` 為 200，每題有搶到的組別與答案，未被搶答者 `winner_group_name` 與 `answers` 為 `null`。
   - AC-022：進行中重新連線，學生依序收到 `activity.state_changed` 與 `buzz.progress`，老師收到 `buzz.board`；`GET /api/buzz/sheet` 一致。
   - AC-023：進行中才加入的學生 `GET /api/buzz/sheet` 看到目前各題狀態。
@@ -301,7 +326,9 @@ python -m pytest
   `results_available: true` 時回傳 `"show_results"`，`false` 或缺少時維持 001 的 `"show_ended_and_return"`（001 既有案例不變）；
   `resultRows(result)` 的呈現。
 - [ ] T044 [US5] 補充契約測試，檔案：tests/contract/test_003_buzz_contract.py：`GET /api/buzz/results` 符合 `BuzzResultView`；
-  `buzz.progress`、`buzz.board` 推播的欄位符合 contracts/websocket.md。
+  `buzz.progress`、`buzz.board` 推播的欄位符合 contracts/websocket.md。`PROTECTED_ENDPOINTS`（T017）加入
+  `GET /api/buzz/results`（學生角色），此時清單涵蓋 contracts/http-api.md 的全部 6 個端點，並加一個斷言確認清單與
+  `app.routes` 中 `/api/teacher/buzz/` 與 `/api/buzz/` 開頭的路由完全一致（新增端點卻漏列時測試失敗）。
 
 ### 實作
 
@@ -341,7 +368,7 @@ python -m pytest
   AC-010）：情境 1 ~ 13 逐項記錄；可用 002 的假 gateway 預覽伺服器提供題目；無法手動精準重現的 AC-003、AC-012 註明由
   `test_003_concurrency.py` 涵蓋。
 - [ ] T055 最終回報：執行 `python -m pytest`，在 specs/003-buzz-realtime-sync/checklists/test-report.md 記錄指令、通過／失敗數量、
-  AC 與測試函式的對應表（每條 AC 至少一個測試；AC-010 以前端確認對話框與手動驗證涵蓋）（憲章原則 III、VI）。
+  AC 與測試函式的對應表（每條 AC 至少一個測試；AC-010 由 `shouldEndBuzz` 的 Node 測試與手動驗證涵蓋）（憲章原則 III、VI）。
 
 **Checkpoint**: 執行 Phase 關卡指令並回報結果。
 
@@ -355,7 +382,8 @@ python -m pytest
 - **Foundational（Phase 2）**：依賴 Setup，**阻擋所有 user story**。T009 → T010；T011 完成後才能進行 T013。
 - **US1（Phase 3）**：依賴 Foundational。
 - **US2（Phase 4）**：依賴 US1（需要能開始搶答）。
-- **US3（Phase 5）**：依賴 US2（需要能送出答案）；結果的對照組依賴 US5 的結果端點前，以 `BuzzBoard.to_result_payload()` 驗證。
+- **US3（Phase 5）**：依賴 US2（需要能送出答案）。T033 不使用 Phase 7 才建立的結果端點：對照組以
+  `BuzzBoard.to_result_payload()` 驗證，結果端點在搶答中回 409 的部分由 T042 驗證。
 - **US4（Phase 6）**：依賴 US2。
 - **US5（Phase 7）**：依賴 US1、US2；老師結束後看結果依賴 US4 的總覽端點。
 - **Polish（Phase 8）**：依賴所有 user story；T052 必須在全部程式完成後執行。

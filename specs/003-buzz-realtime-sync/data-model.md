@@ -98,8 +98,8 @@ PREPARING ──start_buzz（老師、已匯入題目）──▶ IN_PROGRESS �
 | `winner_of(number) -> Submission \| None` | |
 | `next_sequence() -> int` | 目前成功筆數 + 1 |
 | `results() -> list[QuestionResult]` | 依題目順序（R-27） |
-| `to_progress_payload() -> dict` | **學生用**：`{activity_id, version, questions: [{number, kind, blank_labels, taken, winner_group_id, winner_group_name}]}`，白名單欄位、不含任何答案（R-25） |
-| `to_board_payload() -> dict` | **老師用**：progress 的內容＋每題 `winner`（`to_board_entry()`） |
+| `to_progress_payload() -> dict` | **學生用**：`{activity_id, version, questions: [{number, blank_labels, taken, winner_group_name}]}`，白名單欄位、不含任何答案（R-25） |
+| `to_board_payload() -> dict` | **老師用**：`{activity_id, version, groups: [{group_id, name}], questions: [{number, kind, blank_labels, taken, winner_group_name, winner}]}`，`groups` 依建立順序（含尚未搶到題目的組別，供「各組作答狀況」，AC-021），`winner` 為 `to_board_entry()` 或 `None` |
 | `to_result_payload() -> dict` | 結束後：`{activity_id, questions: [QuestionResult.to_payload()]}` |
 
 ## 儲存：BuzzRepository（`repositories/buzz_repository.py`）

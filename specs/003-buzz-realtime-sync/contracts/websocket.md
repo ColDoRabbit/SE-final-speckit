@@ -28,22 +28,23 @@
     "activity_id": "…",
     "version": 4,
     "questions": [
-      { "number": 1, "kind": "GROUP", "blank_labels": [1, 2], "taken": true,
-        "winner_group_id": "…", "winner_group_name": "第一組" }
+      { "number": 1, "blank_labels": [1, 2], "taken": true, "winner_group_name": "第一組" }
     ]
   }
 }
 ```
 
 - 推播對象：`Audience(activity_id, role=STUDENT)`；所有組別收到相同內容。
-- **只含題號、題型、子填空編號、是否已被搶答、搶答成功的組別 id 與名稱；不含任何答案、暱稱或 session**
+- 每題**只含題號、子填空編號、是否已被搶答、搶答成功的組別名稱**；外層另有同步用的 `activity_id` 與 `version`。
+  不含任何答案、題型、組別 id、暱稱或 session
   （spec FR-012、research R-25）。
 - 時機：開始搶答、每次有組別搶答成功；學生連線時，若所屬活動進行中或已結束，作為初始快照送出。
 
 ### `buzz.board`（新增；老師）
 
 - 推播對象：`Audience(role=TEACHER)`。
-- 內容：`buzz.progress` 的 payload，每題再加 `winner`（組別、暱稱、答案、伺服器收到時間、`sequence`），與
+- 內容：`groups`（該活動所有組別的 `group_id` 與 `name`，依建立順序，含尚未搶到題目的組別）；每題的題號、題型、
+  子填空編號、是否已被搶答、搶到的組別名稱，再加 `winner`（組別、暱稱、答案、伺服器收到時間、`sequence`），與
   `GET /api/teacher/buzz/board` 的 `board` 相同（不含 `activity` 欄位）。
 - 時機與 `buzz.progress` 相同；老師連線時作為初始快照送出。
 
