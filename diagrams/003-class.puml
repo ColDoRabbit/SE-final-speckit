@@ -10,7 +10,7 @@ title 子功能 003：搶答流程與即時同步 — 類別圖
 package "domain" {
   class Activity <<001 擴充>> {
     + started_at: datetime | None
-    + start(): None
+    + start(now: datetime): None
     + results_available(): bool
   }
   note right of Activity

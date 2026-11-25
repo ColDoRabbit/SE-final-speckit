@@ -10,7 +10,7 @@
 | 新增 | 型別 | 說明 |
 |------|------|------|
 | `started_at` | `datetime \| None` | 開始搶答的伺服器時間；未開始為 `None` |
-| `start()` | `-> None` | `PREPARING → IN_PROGRESS`，記錄 `started_at`、`version + 1`；呼叫前由服務檢查階段（FR-001） |
+| `start(now)` | `(now: datetime) -> None` | `PREPARING → IN_PROGRESS`，`started_at = now`（伺服器 `Clock.now()`）、`version + 1`；呼叫前由服務檢查階段（FR-001） |
 | `results_available()` | `-> bool` | `status == ENDED and started_at is not None`（FR-004） |
 
 `to_state_payload()` 新增 `"results_available": bool`。結束沿用 001 的 `end()`。
