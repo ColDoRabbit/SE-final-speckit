@@ -78,3 +78,14 @@ Body 以 UTF-8 BOM 開頭，內容示例：
 
 另沿用 `NO_CURRENT_ACTIVITY`、`RESULTS_NOT_AVAILABLE`、`GOOGLE_NOT_CONFIGURED`、`SHEET_NOT_FOUND`、
 `UNAUTHENTICATED`、`FORBIDDEN`。CSV 若資料不一致同樣回 `EXPORT_DATA_MISMATCH`，不得產生看似成功但內容不完整的檔案。
+
+### 沿用 `RESULTS_NOT_AVAILABLE` 時的 details
+
+POST 與 CSV 的檢查順序 3 失敗時，message 沿用 003 的「搶答結束後才能查看結果。」，不新增錯誤碼；`details`
+固定一筆、`field` 為 `status`，依最近一場活動的階段說明原因與修正方式（憲章原則 I；FR-001、FR-010）：
+
+| 最近一場活動 | details message | AC／FR |
+|--------------|-----------------|--------|
+| 準備中（含已建立新活動取代原本那場） | 最近一場活動仍在準備中，尚未開始搶答，沒有可匯出的結果；請開始並結束搶答後再匯出。建立新活動後，先前活動的結果不能再匯出。 | FR-001 |
+| 進行中 | 搶答仍在進行中；請先按「結束搶答」，再寫回或下載結果。 | AC-005、FR-010 |
+| 已結束但從未開始搶答 | 這場活動沒有開始搶答就結束了，沒有可匯出的結果；請建立新活動、匯入題目並完成搶答後再匯出。 | FR-001 |

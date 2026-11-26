@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from quiz_app.domain.buzz import QuestionResult
-from quiz_app.domain.enums import Role
+from quiz_app.domain.enums import ActivityStatus, Role
 from quiz_app.domain.errors import DomainError, ErrorCode, ValidationError
 from quiz_app.domain.exports import ExportSummary
 from quiz_app.domain.models import Activity, Session
@@ -48,7 +48,7 @@ class ResultExportService:
         if activity is None:
             raise DomainError.of(ErrorCode.NO_CURRENT_ACTIVITY)
         if not activity.results_available():
-            raise DomainError.of(ErrorCode.RESULTS_NOT_AVAILABLE)
+            raise _results_not_available(activity)
 
         question_set = self._question_repository.find_by_activity(activity.activity_id)
         board = self._buzz_repository.find_by_activity(activity.activity_id)
@@ -141,6 +141,27 @@ class ResultExportService:
             answers = {answer.label: answer.text for answer in winner.answers}
             writes.extend(CellWrite(blank.cell, answers[blank.label]) for blank in question.blanks)
         return writes
+
+
+# 拒絕匯出時依最近一場活動的階段補充說明（contracts/http-api.md）；
+# 沿用 RESULTS_NOT_AVAILABLE，不新增錯誤碼。
+# ENDED 只會在「準備中就結束、從未開始搶答」時進到這裡（Activity.results_available）。
+_NOT_AVAILABLE_DETAILS: dict[ActivityStatus, str] = {
+    ActivityStatus.PREPARING: (
+        "最近一場活動仍在準備中，尚未開始搶答，沒有可匯出的結果；請開始並結束搶答後再匯出。"
+        "建立新活動後，先前活動的結果不能再匯出。"
+    ),
+    ActivityStatus.IN_PROGRESS: "搶答仍在進行中；請先按「結束搶答」，再寫回或下載結果。",
+    ActivityStatus.ENDED: (
+        "這場活動沒有開始搶答就結束了，沒有可匯出的結果；"
+        "請建立新活動、匯入題目並完成搶答後再匯出。"
+    ),
+}
+
+
+def _results_not_available(activity: Activity) -> DomainError:
+    detail = ValidationError("status", _NOT_AVAILABLE_DETAILS[activity.status])
+    return DomainError.of(ErrorCode.RESULTS_NOT_AVAILABLE, [detail])
 
 
 def _mismatch(message: str, question_number: int | None = None) -> DomainError:

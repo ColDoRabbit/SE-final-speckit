@@ -36,16 +36,22 @@ def test_004_export_context_returns_aligned_latest_results(container, clock, fak
 
 
 @pytest.mark.parametrize(
-    ("status", "started"),
+    ("status", "started", "expected_detail"),
     [
-        (ActivityStatus.PREPARING, False),
-        (ActivityStatus.IN_PROGRESS, True),
-        (ActivityStatus.ENDED, False),  # FR-001：準備中就結束，從未開始搶答
+        (ActivityStatus.PREPARING, False, "仍在準備中，尚未開始搶答"),
+        (ActivityStatus.IN_PROGRESS, True, "請先按「結束搶答」"),
+        # FR-001：準備中就結束，從未開始搶答
+        (ActivityStatus.ENDED, False, "沒有開始搶答就結束了"),
     ],
     ids=["preparing", "in_progress", "ended_before_start"],
 )
 def test_004_export_context_rejects_activity_without_results(
-    container: Any, clock: Any, fake_gateway: Any, status: ActivityStatus, started: bool
+    container: Any,
+    clock: Any,
+    fake_gateway: Any,
+    status: ActivityStatus,
+    started: bool,
+    expected_detail: str,
 ) -> None:
     scenario = prepare_export_scenario(
         container, clock, status=status, started=started, with_winners=False
@@ -55,6 +61,10 @@ def test_004_export_context_rejects_activity_without_results(
         _service(container, fake_gateway).export_context(scenario.teacher)
 
     assert caught.value.code is ErrorCode.RESULTS_NOT_AVAILABLE
+    # review #6：沿用錯誤碼，在 details 依階段說明原因與修正方式
+    [detail] = caught.value.details
+    assert detail.field == "status"
+    assert expected_detail in detail.message
     assert fake_gateway.write_count == 0
 
 

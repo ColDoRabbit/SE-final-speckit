@@ -45,6 +45,8 @@ def test_004_ac_005_in_progress_activity_is_rejected_without_write(
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "RESULTS_NOT_AVAILABLE"
+    # AC-005：說明必須先結束搶答
+    assert "請先按「結束搶答」" in response.json()["error"]["details"][0]["message"]
     assert fake_gateway.write_count == 0
 
 
@@ -83,8 +85,11 @@ def _replaced_by_new_activity(container: Any, clock: Any) -> str:
     ids=["export", "csv"],
 )
 @pytest.mark.parametrize(
-    "arrange",
-    [_ended_before_start, _replaced_by_new_activity],
+    ("arrange", "expected_detail"),
+    [
+        (_ended_before_start, "沒有開始搶答就結束了"),
+        (_replaced_by_new_activity, "建立新活動後，先前活動的結果不能再匯出"),
+    ],
     ids=["ended_before_start", "replaced_by_new_activity"],
 )
 def test_004_fr_001_activity_without_exportable_results_is_rejected(
@@ -93,6 +98,7 @@ def test_004_fr_001_activity_without_exportable_results_is_rejected(
     clock: Any,
     fake_gateway: Any,
     arrange: Callable[[Any, Any], str],
+    expected_detail: str,
     method: str,
     path: str,
 ) -> None:
@@ -101,7 +107,10 @@ def test_004_fr_001_activity_without_exportable_results_is_rejected(
     response = client.request(method, path, headers=bearer(token))
 
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == "RESULTS_NOT_AVAILABLE"
+    error = response.json()["error"]
+    assert error["code"] == "RESULTS_NOT_AVAILABLE"
+    assert error["details"][0]["field"] == "status"
+    assert expected_detail in error["details"][0]["message"]
     assert fake_gateway.write_count == 0
     assert "CPU" not in response.text
 
