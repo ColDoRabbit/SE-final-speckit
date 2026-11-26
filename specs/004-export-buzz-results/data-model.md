@@ -77,6 +77,7 @@
 | `content` | `str` | 不含 BOM 的 Unicode CSV 文字；controller 回應時編碼為 `utf-8-sig` |
 
 固定欄位為 `題號`、`搶答成功組別`、`答案`。不含 activity id、使用者 session 或 Google 位置。
+組別與答案欄位以 `=`、`+`、`-`、`@`、Tab、CR 或 `'` 開頭時前加 `'`（FR-012；research R-33）。
 
 ## 對應演算法與不變量
 

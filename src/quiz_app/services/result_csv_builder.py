@@ -10,6 +10,18 @@ from quiz_app.domain.exports import CsvDocument
 from quiz_app.domain.questions import QuestionKind
 from quiz_app.services.result_export_service import ExportContext
 
+# 公式注入防護（FR-012；research R-33）：以這些字元開頭的欄位會被試算表軟體當成公式或特殊輸入，
+# 因此在前面加上 `'`。`'` 本身也列入，讓「去掉開頭一個 `'`」可以把任何欄位還原成原始文字。
+FORMULA_PREFIX = "'"
+FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r", FORMULA_PREFIX)
+
+
+def neutralize_formula(value: str) -> str:
+    """以公式觸發字元開頭的欄位前加 `'`；其餘原樣回傳。"""
+    if value.startswith(FORMULA_TRIGGERS):
+        return FORMULA_PREFIX + value
+    return value
+
 
 class ResultCsvBuilder:
     """輸出每題一列；CSV quoting 一律交由標準函式庫處理。"""
@@ -23,8 +35,8 @@ class ResultCsvBuilder:
             writer.writerow(
                 [
                     result.question.number,
-                    "" if winner is None else winner.group_name,
-                    self._answer_text(result),
+                    "" if winner is None else neutralize_formula(winner.group_name),
+                    neutralize_formula(self._answer_text(result)),
                 ]
             )
         return CsvDocument(
