@@ -457,3 +457,25 @@ test("resultRows：每題搶到的組別與答案，沒有組別搶答的題目�
 test("resultRows：沒有結果時回傳空陣列", () => {
   assert.deepEqual(resultRows(null), []);
 });
+
+// ---------- 子功能 004：resultExportState（FR-001、FR-002） ----------
+
+import { resultExportState } from "../../src/quiz_app/static/js/view_state.js";
+
+test("resultExportState：只有結果可用時顯示並允許匯出", () => {
+  assert.deepEqual(resultExportState({ results_available: true }), {
+    visible: true,
+    canExport: true,
+  });
+  assert.deepEqual(resultExportState({ results_available: false }), {
+    visible: false,
+    canExport: false,
+  });
+});
+
+test("resultExportState：處理中停用按鈕", () => {
+  assert.deepEqual(resultExportState({ results_available: true }, true), {
+    visible: true,
+    canExport: false,
+  });
+});

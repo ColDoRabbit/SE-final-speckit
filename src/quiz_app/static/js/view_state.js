@@ -131,6 +131,14 @@ export function shouldEndBuzz(confirmFn) {
   return Boolean(confirmFn(END_BUZZ_CONFIRM_MESSAGE));
 }
 
+// ---------- 子功能 004：結果匯出 ----------
+
+/** 老師的匯出面板只在最近一場活動已產生結果時顯示；權限仍由伺服器判定。 */
+export function resultExportState(activity, busy = false) {
+  const visible = activity?.results_available === true;
+  return { visible, canExport: visible && !busy };
+}
+
 /**
  * 學生作答表的每一列（FR-006、FR-013；research R-29）。
  * progress 為 GET /api/buzz/sheet 或 buzz.progress 的內容；ownGroupName 為本組名稱。

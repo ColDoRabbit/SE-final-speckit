@@ -48,6 +48,9 @@ PROTECTED_ENDPOINTS = [
     Endpoint("GET", "/api/teacher/buzz/board", Role.TEACHER),
     # T044（US5）
     Endpoint("GET", "/api/buzz/results", Role.STUDENT),
+    # 子功能 004：老師寫回搶答結果
+    Endpoint("POST", "/api/teacher/buzz/results/export", Role.TEACHER),
+    Endpoint("GET", "/api/teacher/buzz/results.csv", Role.TEACHER),
 ]
 PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "taken", "winner_group_name"}
 
@@ -370,4 +373,4 @@ def test_003_protected_endpoints_cover_every_buzz_route(app: Any) -> None:
         for method in operations
     }
     assert routes == {(endpoint.method, endpoint.path) for endpoint in PROTECTED_ENDPOINTS}
-    assert len(routes) == 6
+    assert len(routes) == len(PROTECTED_ENDPOINTS)

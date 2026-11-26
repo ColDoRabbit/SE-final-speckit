@@ -47,4 +47,19 @@ def test_write_cells_is_recorded() -> None:
     snapshot = _fetch(gateway, None)
     writes = [CellWrite(CellPosition(5, 4), "答案")]
     asyncio.run(gateway.write_cells(snapshot.source, writes))  # type: ignore[attr-defined]
+    assert gateway.write_count == 1
     assert gateway.writes == [(snapshot.source, writes)]  # type: ignore[attr-defined]
+
+
+def test_write_failure_is_counted_without_recording_writes() -> None:
+    gateway = _gateway()
+    snapshot = _fetch(gateway, None)
+    writes = [CellWrite(CellPosition(5, 4), "答案")]
+    gateway.write_fail_with = ErrorCode.SHEET_UNAVAILABLE
+
+    with pytest.raises(DomainError) as caught:
+        asyncio.run(gateway.write_cells(snapshot.source, writes))  # type: ignore[attr-defined]
+
+    assert caught.value.code is ErrorCode.SHEET_UNAVAILABLE
+    assert gateway.write_count == 1
+    assert gateway.writes == []

@@ -37,8 +37,10 @@ class FakeGuidedNotesGateway:
         self.writable = writable
         self.email = email
         self.fail_with: ErrorCode | None = None
+        self.write_fail_with: ErrorCode | None = None
         self.on_fetch: Callable[[], None] | None = None
         self.fetch_count = 0
+        self.write_count = 0
         self.writes: list[tuple[SheetSource, list[CellWrite]]] = []
 
     @classmethod
@@ -75,6 +77,12 @@ class FakeGuidedNotesGateway:
         return self.email
 
     async def write_cells(self, source: SheetSource, writes: list[CellWrite]) -> None:
+        self.write_count += 1
+        if self.write_fail_with is not None:
+            if self.write_fail_with is ErrorCode.SHEET_WRITE_DENIED:
+                detail = f"請把試算表分享給「{self.email}」，並設為「編輯者」。"
+                raise DomainError.of(self.write_fail_with, [ValidationError("sheet_url", detail)])
+            raise DomainError.of(self.write_fail_with)
         self.writes.append((source, list(writes)))
 
     def _choose(self, worksheet_id: int | None) -> tuple[int, str, SheetGrid] | None:

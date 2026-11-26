@@ -420,8 +420,9 @@ def test_write_cells_permission_denied(harness: _Harness) -> None:
     harness.session.post_result = _Response(403, {"error": {}})
     with pytest.raises(DomainError) as caught:
         _write(harness, [CellWrite(CellPosition(1, 1), "x")])
-    assert caught.value.code is ErrorCode.SHEET_ACCESS_DENIED
+    assert caught.value.code is ErrorCode.SHEET_WRITE_DENIED
     assert EMAIL in caught.value.details[0].message
+    assert "編輯者" in caught.value.details[0].message
 
 
 @pytest.mark.parametrize("failure", [_Response(500, {"error": {}}), requests.Timeout("slow")])
@@ -429,7 +430,15 @@ def test_write_cells_unavailable(harness: _Harness, failure: Any) -> None:
     harness.session.post_result = failure
     with pytest.raises(DomainError) as caught:
         _write(harness, [CellWrite(CellPosition(1, 1), "x")])
-    assert caught.value.code is ErrorCode.SHEET_UNAVAILABLE
+    assert caught.value.code is ErrorCode.SHEET_WRITE_UNAVAILABLE
+
+
+def test_read_permission_and_unavailable_errors_keep_existing_codes(harness: _Harness) -> None:
+    harness.session.meta = _Response(403, {"error": {}})
+    assert harness.error().code is ErrorCode.SHEET_ACCESS_DENIED
+
+    harness.session.meta = requests.Timeout("slow")
+    assert harness.error().code is ErrorCode.SHEET_UNAVAILABLE
 
 
 def test_write_cells_not_configured(tmp_path: Path) -> None:

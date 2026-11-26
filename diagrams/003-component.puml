@@ -7,6 +7,7 @@
 skinparam defaultFontName "Microsoft JhengHei"
 skinparam componentStyle rectangle
 title 子功能 003：搶答流程與即時同步 — 組件圖
+scale max 4000 width
 
 actor "老師" as Teacher
 actor "學生" as Student

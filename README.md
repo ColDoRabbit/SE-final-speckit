@@ -2,7 +2,7 @@
 
 國立中央大學軟體工程期末專題。只在本機執行的課堂搶答系統，以 GitHub Spec Kit 的規格驅動流程開發。
 
-目前完成三個子功能。
+目前完成四個子功能。
 
 **子功能 001：使用者角色與組別**
 
@@ -32,11 +32,20 @@
 - 結束後，學生畫面切換為搶答結果（每題搶到的組別與答案）；老師在建立新活動前都看得到結果。
 - 階段切換與作答狀況以 WebSocket 即時同步；重新整理或重新連線後畫面依伺服器目前的狀態還原。
 
+**子功能 004：匯出搶答結果**
+
+- 搶答結束後，老師可以確認後把成功答案寫回原 Guided Notes 的匯入時位置；單題寫一格、題組逐格寫入，
+  未搶答題目不會改動。重複寫回會覆寫相同位置，不會新增列或工作表。
+- 寫回當下服務帳戶必須是試算表「編輯者」。若匯入後才授權，無須重新匯入即可重試。
+- 老師也可下載 UTF-8 CSV；每題一列，包含題號、搶答成功組別與答案，未搶答題留空。
+- 寫回依賴匯入時記錄的位置。若匯入後曾插入／刪除列欄、移動題目或更換工作表，請建立新活動、重新匯入後再搶答。
+
 所有資料只存在伺服器記憶體中，伺服器重新啟動後清空。
 
 規格、設計與驗證文件位於 [specs/001-user-roles-groups/](specs/001-user-roles-groups/)、
 [specs/002-guided-notes-import/](specs/002-guided-notes-import/)、
-[specs/003-buzz-realtime-sync/](specs/003-buzz-realtime-sync/)，設計圖位於 [diagrams/](diagrams/)。
+[specs/003-buzz-realtime-sync/](specs/003-buzz-realtime-sync/)、
+[specs/004-export-buzz-results/](specs/004-export-buzz-results/)，設計圖位於 [diagrams/](diagrams/)。
 
 ## 先決條件
 
@@ -160,6 +169,8 @@ python scripts/verify_diagrams.py
 [specs/002-guided-notes-import/quickstart.md](specs/002-guided-notes-import/quickstart.md)。
 搶答流程的情境（開始、作答、搶答判定、結束與結果）請見
 [specs/003-buzz-realtime-sync/quickstart.md](specs/003-buzz-realtime-sync/quickstart.md)。
+寫回 Guided Notes 與 CSV 下載情境請見
+[specs/004-export-buzz-results/quickstart.md](specs/004-export-buzz-results/quickstart.md)。
 
 自動化測試不需要 Google 帳戶：所有測試都以假的 `GuidedNotesGateway` 提供模擬試算表，不連線 Google。
 

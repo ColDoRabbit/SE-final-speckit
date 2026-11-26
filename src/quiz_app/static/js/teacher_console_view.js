@@ -2,10 +2,11 @@
 // AC-018、AC-022、AC-026、AC-027、AC-029；子功能 002 的題目匯入面板）。
 // 畫面只負責呈現；權限、活動狀態與人數一律以伺服器回應為準（憲章原則 IV）。
 
-import { request, showError } from "./api_client.js";
+import { download, request, showError } from "./api_client.js";
 import { mountBuzzControlPanel } from "./buzz_control_panel.js";
 import { mountQuestionImportPanel } from "./question_import_panel.js";
 import { createRealtimeClient } from "./realtime_client.js";
+import { mountResultExportPanel } from "./result_export_panel.js";
 import { clearToken, getToken, init } from "./tab_identity.js";
 import { teacherPageState } from "./view_state.js";
 
@@ -27,6 +28,7 @@ const elements = {
   error: document.getElementById("error"),
   questionsSection: document.getElementById("questions-section"),
   buzzSection: document.getElementById("buzz-section"),
+  resultExportSection: document.getElementById("result-export-section"),
 };
 
 let currentActivity = null;
@@ -34,6 +36,11 @@ let currentActivity = null;
 // 模組載入時就綁定匯入表單與搶答按鈕（與建立活動表單相同理由）。
 // 搶答面板依題目清單判斷能否開始（子功能 003 FR-001），因此由匯入面板通知清單變化。
 const buzzPanel = mountBuzzControlPanel(elements.buzzSection, { request, showError }, applyActivityState);
+const resultExportPanel = mountResultExportPanel(elements.resultExportSection, {
+  download,
+  request,
+  showError,
+});
 const questionPanel = mountQuestionImportPanel(
   elements.questionsSection,
   { request, showError },
@@ -62,6 +69,7 @@ function applyActivityState(state) {
   // 活動開始後停用匯入、結束後隱藏面板（子功能 002 FR-002）。
   questionPanel.setActivity(currentActivity);
   buzzPanel.setActivity(currentActivity);
+  resultExportPanel.setActivity(currentActivity);
 }
 
 function renderRoster(groups) {
@@ -115,6 +123,7 @@ function renderActivity(activity) {
   // 換成另一個活動時，面板會重新載入該活動的題目清單（子功能 002 FR-016、FR-019）。
   questionPanel.setActivity(activity);
   buzzPanel.setActivity(activity);
+  resultExportPanel.setActivity(activity);
   loadRoster(activity.activity_id);
 }
 
@@ -124,6 +133,7 @@ async function showLatestResults() {
   const board = result.ok ? result.data.board : null;
   if (currentActivity === null && board && board.activity.results_available) {
     buzzPanel.setActivity(board.activity);
+    resultExportPanel.setActivity(board.activity);
   }
 }
 
@@ -132,6 +142,7 @@ function renderEmpty() {
   elements.activitySection.hidden = true;
   questionPanel.setActivity(null);
   buzzPanel.setActivity(null);
+  resultExportPanel.setActivity(null);
   showLatestResults();
   elements.createTitle.textContent = "建立活動";
   elements.createSection.hidden = false;
@@ -142,6 +153,7 @@ function renderForbidden() {
   elements.activitySection.remove();
   elements.questionsSection.remove();
   elements.buzzSection.remove();
+  elements.resultExportSection.remove();
   elements.createSection.remove();
   elements.forbidden.hidden = false;
 }

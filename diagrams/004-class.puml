@@ -1,0 +1,142 @@
+@startuml 004-class
+' 子功能 004：匯出搶答結果 — 類別圖
+' 對應需求：FR-001 ~ FR-012；<<001>>～<<003>> 為既有類別
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+title 子功能 004：匯出搶答結果 — 類別圖
+
+package "domain" {
+  class Session <<001>>
+  class Activity <<001／003>>
+  class QuestionSet <<002>> {
+    + activity_id: str
+    + source: SheetSource
+    + questions: list<Question>
+    + writable: bool
+    + service_account_email: str | None
+  }
+  class SheetSource <<002>>
+  class Question <<002>> {
+    + number: int
+    + blanks: list<Blank>
+  }
+  class Blank <<002>> {
+    + label: int | None
+    + cell: CellPosition
+    + uses_fallback: bool
+  }
+  class CellPosition <<002>>
+  class CellWrite <<002>> {
+    + cell: CellPosition
+    + text: str
+  }
+  class QuestionResult <<003>> {
+    + question: BuzzQuestion
+    + winner: Submission | None
+  }
+  class BlankAnswer <<003>> {
+    + label: int | None
+    + text: str
+  }
+  class BuzzBoard <<003>> {
+    + results(): list<QuestionResult>
+  }
+
+  class ExportSummary {
+    + activity_id: str
+    + spreadsheet_title: str
+    + worksheet_title: str
+    + written_question_count: int
+    + written_cell_count: int
+    + to_payload(): dict[str, object]
+  }
+
+  class CsvDocument {
+    + filename: str
+    + content: str
+  }
+
+  enum ErrorCode <<001 擴充>> {
+    EXPORT_DATA_MISMATCH
+    SHEET_WRITE_DENIED
+    SHEET_WRITE_UNAVAILABLE
+  }
+  class DomainError <<001>>
+  class ValidationError <<001>>
+}
+
+package "services" {
+  class ResultExportService {
+    + export_to_sheet(session: Session): ExportSummary
+    + export_context(session: Session): ExportContext
+    - build_writes(question_set: QuestionSet, results: list<QuestionResult>): list<CellWrite>
+  }
+
+  class ExportContext {
+    + activity: Activity
+    + question_set: QuestionSet
+    + results: list<QuestionResult>
+  }
+
+  class ResultCsvBuilder {
+    + build(context: ExportContext): CsvDocument
+  }
+
+}
+
+package "repositories（僅記憶體）" {
+  class ActivityRepository <<001／003>>
+  class QuestionRepository <<002>>
+  class BuzzRepository <<003>>
+}
+
+package "integrations" {
+  interface GuidedNotesGateway <<002>> {
+    + service_account_email(): str
+    + write_cells(source: SheetSource, writes: list<CellWrite>): None
+  }
+  class GoogleSheetsGateway <<002 擴充>>
+}
+
+QuestionSet *-- SheetSource
+QuestionSet "1" *-- "1..*" Question
+Question "1" *-- "1..*" Blank
+Blank --> CellPosition
+CellWrite --> CellPosition
+QuestionResult "1" o-- "0..1" Submission
+Submission "1" *-- "1..*" BlankAnswer
+ExportContext --> Activity
+ExportContext --> QuestionSet
+ExportContext "1" o-- "1..*" QuestionResult
+ExportSummary ..> QuestionSet : 顯示目標名稱
+CsvDocument ..> QuestionResult : 每題一列
+DomainError --> ErrorCode
+DomainError o-- ValidationError
+
+ResultExportService --> Session : 再次確認 TEACHER
+ResultExportService --> ActivityRepository : 已結束且曾開始
+ResultExportService --> QuestionRepository : 來源、題目、Blank.cell
+ResultExportService --> BuzzRepository : BuzzBoard.results()
+ResultExportService --> GuidedNotesGateway : write_cells
+ResultExportService ..> ExportContext : 建立
+ResultExportService ..> CellWrite : 建立
+ResultExportService ..> ExportSummary : 回傳
+ResultCsvBuilder ..> CsvDocument : 建立
+ResultCsvBuilder --> ExportContext
+GuidedNotesGateway <|.. GoogleSheetsGateway
+
+note right of ResultExportService
+  export_context 在每次要求時檢查角色、活動階段及資料完整性（FR-001、FR-009）；
+  build_writes 以（題號、label）對應 Blank.cell，先完成全部驗證再呼叫 gateway；
+  winner 為空時不建立 CellWrite（FR-003～FR-005）。
+end note
+
+note right of ResultCsvBuilder
+  依 QuestionSet.questions 順序每題一列；
+  題組答案依 label 排序，未搶答欄位留空；
+  使用標準 CSV 跳脫與 UTF-8（FR-011、FR-012）；
+  以 = + - @、Tab、CR、' 開頭的欄位前加 '，
+  防止公式注入（research R-33）。
+end note
+
+@enduml

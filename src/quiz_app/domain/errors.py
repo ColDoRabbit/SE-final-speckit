@@ -19,7 +19,7 @@ class ValidationError:
 
 
 class ErrorCode(StrEnum):
-    """錯誤碼：001 的 15 個與 WebSocket 的 UNKNOWN_MESSAGE、002 的 13 個、003 的 12 個。"""
+    """錯誤碼：001 的 15 個、WebSocket 1 個、002 的 13 個、003 的 12 個、004 的 3 個。"""
 
     UNAUTHENTICATED = "UNAUTHENTICATED"
     FORBIDDEN = "FORBIDDEN"
@@ -64,6 +64,10 @@ class ErrorCode(StrEnum):
     ALREADY_SUBMITTED = "ALREADY_SUBMITTED"
     QUESTION_ALREADY_TAKEN = "QUESTION_ALREADY_TAKEN"
     RESULTS_NOT_AVAILABLE = "RESULTS_NOT_AVAILABLE"
+    # 子功能 004：匯出搶答結果
+    EXPORT_DATA_MISMATCH = "EXPORT_DATA_MISMATCH"
+    SHEET_WRITE_DENIED = "SHEET_WRITE_DENIED"
+    SHEET_WRITE_UNAVAILABLE = "SHEET_WRITE_UNAVAILABLE"
 
 
 _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
@@ -134,6 +138,13 @@ _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
     ),
     ErrorCode.QUESTION_ALREADY_TAKEN: (409, "這一題已被搶答，請選擇其他題目。"),
     ErrorCode.RESULTS_NOT_AVAILABLE: (409, "搶答結束後才能查看結果。"),
+    # 子功能 004（specs/004-export-buzz-results/contracts/http-api.md，逐字相同）
+    ErrorCode.EXPORT_DATA_MISMATCH: (
+        409,
+        "匯入題目與搶答結果無法完整對應，未寫入試算表；請建立新活動、重新匯入題目後再搶答。",
+    ),
+    ErrorCode.SHEET_WRITE_DENIED: (422, "系統沒有權限寫入這份試算表。"),
+    ErrorCode.SHEET_WRITE_UNAVAILABLE: (502, "暫時無法寫入試算表，請稍後再試。"),
 }
 
 

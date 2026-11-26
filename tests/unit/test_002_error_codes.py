@@ -88,8 +88,11 @@ def test_001_codes_are_kept(code: str) -> None:
 
 # 子功能 003 新增的錯誤碼數量（逐一檢查見 test_003_error_codes.py）。
 CODES_ADDED_BY_003 = 12
+CODES_ADDED_BY_004 = 3
 
 
 def test_total_number_of_codes() -> None:
-    """001＋002＋003 的錯誤碼總數。"""
-    assert len(ErrorCode) == len(NEW_CODES) + len(EXISTING_001_CODES) + CODES_ADDED_BY_003
+    """001～004 的錯誤碼總數。"""
+    assert len(ErrorCode) == (
+        len(NEW_CODES) + len(EXISTING_001_CODES) + CODES_ADDED_BY_003 + CODES_ADDED_BY_004
+    )

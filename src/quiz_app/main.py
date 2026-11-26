@@ -20,6 +20,7 @@ from quiz_app.api import (
     buzz_controller,
     join_controller,
     question_controller,
+    result_export_controller,
 )
 from quiz_app.api.error_handlers import register_error_handlers
 from quiz_app.domain.enums import Role
@@ -45,6 +46,7 @@ from quiz_app.services.guided_notes_parser import GuidedNotesParser
 from quiz_app.services.input_validator import InputValidator
 from quiz_app.services.membership_service import MembershipService
 from quiz_app.services.question_import_service import QuestionImportService
+from quiz_app.services.result_export_service import ResultExportService
 from quiz_app.services.role_guard import RoleGuard
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -76,6 +78,7 @@ class AppContainer:
     question_import_service: QuestionImportService
     buzz_repository: BuzzRepository  # 子功能 003：各活動的作答總覽
     buzz_service: BuzzService
+    result_export_service: ResultExportService
 
 
 def build_container(
@@ -126,6 +129,9 @@ def build_container(
         buzz_repository=buzz_repository,
         buzz_service=BuzzService(
             membership_service, activity_repository, buzz_repository, input_validator, clock, hub
+        ),
+        result_export_service=ResultExportService(
+            activity_repository, question_repository, buzz_repository, gateway
         ),
     )
     _register_realtime_handlers(container)
@@ -226,6 +232,7 @@ def create_app(
     app.include_router(join_controller.router)
     app.include_router(question_controller.router)
     app.include_router(buzz_controller.router)
+    app.include_router(result_export_controller.router)
 
     for path, file_name in _PAGES.items():
 

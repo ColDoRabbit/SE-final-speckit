@@ -1,0 +1,76 @@
+@startuml 004-component
+' 子功能 004：匯出搶答結果 — 組件圖
+' 對應需求：FR-001 ~ FR-012
+' 與 001～003 一致：沿用角色、活動、題目集、搶答結果、RoleGuard 與 GuidedNotesGateway
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam componentStyle rectangle
+title 子功能 004：匯出搶答結果 — 組件圖
+
+actor "老師" as Teacher
+actor "學生" as Student
+
+package "瀏覽器分頁（static/，僅負責呈現）" as Frontend {
+  component "TeacherConsoleView <<001／003 擴充>>\n老師管理畫面" as TeacherConsoleView
+  component "ResultExportPanel\n確認寫回、成功摘要、下載 CSV" as ResultExportPanel
+  component "ApiClient <<001>>\nHTTP 用戶端" as ApiClient
+  component "ViewState <<001 擴充>>\n匯出按鈕與訊息狀態" as ViewState
+}
+
+package "伺服器（127.0.0.1，唯一權威）" as Server {
+  package "api（HTTP）" {
+    component "ResultExportController\n寫回與 CSV 下載端點" as ResultExportController
+    component "RoleGuard <<001>>\n每次要求檢查老師身分" as RoleGuard
+  }
+  package "services" {
+    component "ResultExportService\n階段檢查、答案與位置對應、寫回" as ResultExportService
+    component "ResultCsvBuilder\n依題目順序產生 CSV" as ResultCsvBuilder
+  }
+  package "repositories（僅記憶體）" {
+    database "ActivityRepository <<001／003>>\n目前活動與階段" as ActivityRepository
+    database "QuestionRepository <<002>>\n來源、題目與已記錄填空位置" as QuestionRepository
+    database "BuzzRepository <<003>>\n每題搶答成功答案" as BuzzRepository
+  }
+  package "integrations" {
+    interface "GuidedNotesGateway <<002>>\nwrite_cells(source, writes)" as GuidedNotesGateway
+    component "GoogleSheetsGateway <<002 擴充>>\n批次寫入與權限錯誤" as GoogleSheetsGateway
+  }
+}
+
+cloud "原本的 Google 試算表\n（服務帳戶需編輯者）" as GoogleSheets
+
+Teacher --> TeacherConsoleView
+Student ..> ResultExportController : 直接要求時仍由伺服器拒絕
+TeacherConsoleView --> ResultExportPanel
+ResultExportPanel --> ViewState : 是否可匯出、成功／錯誤訊息
+ResultExportPanel --> ApiClient : 確認後寫回、下載 CSV
+ApiClient --> ResultExportController
+
+ResultExportController --> RoleGuard : 老師身分（FR-001、FR-009、FR-010）
+ResultExportController --> ResultExportService
+ResultExportController --> ResultCsvBuilder
+
+ResultExportService --> ActivityRepository : 必須已結束且曾開始（FR-001）
+ResultExportService --> QuestionRepository : 已記錄來源與填空位置（FR-003）
+ResultExportService --> BuzzRepository : 題號、標籤、成功答案（FR-004）
+ResultExportService --> GuidedNotesGateway : 只寫已搶答題目（FR-005）
+GuidedNotesGateway <|.. GoogleSheetsGateway
+GoogleSheetsGateway --> GoogleSheets : 批次覆寫相同位置（FR-006、FR-007）
+
+ResultCsvBuilder --> ActivityRepository : 必須已結束（FR-010）
+ResultCsvBuilder --> QuestionRepository : 題目順序（FR-011）
+ResultCsvBuilder --> BuzzRepository : 組別與答案（FR-011）
+
+note bottom of ResultExportPanel
+  寫回前使用瀏覽器確認對話框（FR-002）：
+  取消時不發出要求；確認內容提醒會修改原試算表、
+  重複寫回會覆寫，版面改動後應重新建立活動並匯入。
+end note
+
+note bottom of ResultExportService
+  以（題號、子填空標籤）唯一對應 002 的 Blank.cell；
+  不重新讀取試算表、不寫死位置、不為未搶答題目建立寫入。
+  對應不完整或重複時，整次拒絕且不呼叫 gateway（FR-003～FR-005）。
+end note
+
+@enduml
