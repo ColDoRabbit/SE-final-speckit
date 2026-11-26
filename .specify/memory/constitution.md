@@ -1,26 +1,20 @@
 <!--
 Sync Impact Report
 ==================
-- 版本變更：1.0.0 → 1.0.1
-- 變更類型：PATCH。只細化原則 VIII 既有「產物生成」規則的執行方式，不新增或移除原則；
-  4096 px 上限是讓「所有 .puml 完整轉為 PNG」得以成立的補充說明（被裁切的 PNG 本就不完整）。
-- 修改的原則：
-  - VIII. PlantUML 設計優先（名稱不變）
-    - CLI 指令加入 `-charset UTF-8`
-    - 未安裝 Graphviz 時允許 `!pragma layout smetana` 或 `!pragma layout elk`
-    - PNG 寬高不得超過 4096 px，超過需調整版面
+- 版本變更：1.0.1 → 1.0.2
+- 變更類型：PATCH。只將專案正式名稱定為「Vibe Coding 課堂搶答系統」（取代暫用名稱
+  「NCU 軟體工程期末專題」），不修改任何原則內容，也不新增或移除章節。
+- 修改的原則：無（原則 I～VIII 內容不變）
 - 新增章節：無
 - 移除章節：無
-- 延後處理 / 後續待辦：
-  - 專案正式名稱尚未定案，暫用「NCU 軟體工程期末專題」；定案後以 PATCH 版本更新（沿用 1.0.0 待辦）。
-- 受影響的既有產出（不屬本指令範圍，另行同步）：
-  - specs/001-user-roles-groups/plan.md 的 Complexity Tracking 兩列（-charset、ELK）已不再是例外，應移除
-  - specs/001-user-roles-groups/quickstart.md、tasks.md 的圖表指令已使用 -charset UTF-8，與本版一致
+- 延後處理 / 後續待辦：無（1.0.0 起的「專案正式名稱尚未定案」待辦已完成）
+- 受影響的既有產出（不屬本指令範圍，已於同一 PR 另行同步）：
+  - src/quiz_app/__init__.py 的模組說明、pyproject.toml 的 description 改為正式名稱
 - 相依模板（本指令不修改，於執行期讀取本憲章）：
   - .specify/templates/plan-template.md、spec-template.md、tasks-template.md：無需調整
 -->
 
-# NCU 軟體工程期末專題 Constitution
+# Vibe Coding 課堂搶答系統 Constitution
 
 本專案為國立中央大學（NCU）軟體工程課程之學生期末專題。系統僅於本機執行與展示，
 不對外部署。本憲章規範所有規格、規劃、任務與實作活動，效力高於其他開發慣例。
@@ -178,4 +172,4 @@ Sync Impact Report
   需確認測試關卡（原則 III）、機敏資料（原則 II）與圖表一致性（原則 VIII）皆已符合。
   任何例外 MUST 於 plan 的複雜度追蹤段落中記錄理由。
 
-**Version**: 1.0.1 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-24
+**Version**: 1.0.2 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-26

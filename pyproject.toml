@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quiz_app"
 version = "0.1.0"
-description = "NCU 軟體工程期末專題：課堂搶答系統（子功能 001：使用者角色與組別）"
+description = "Vibe Coding 課堂搶答系統"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110",

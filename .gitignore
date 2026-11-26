@@ -24,3 +24,6 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Claude Code 本機預覽設定（每台機器不同，不進版控；.claude/skills/ 仍納入版控）
+.claude/launch.json
