@@ -251,7 +251,7 @@ class GoogleSheetsGateway:
             ],
         }
         url = f"{SHEETS_API}/{source.spreadsheet_id}/values:batchUpdate"
-        timeout = self._timeout(self._monotonic() + TOTAL_TIMEOUT_SECONDS)
+        timeout = self._timeout(self._monotonic() + TOTAL_TIMEOUT_SECONDS, writing=True)
         self._send(lambda: session.post(url, json=body, timeout=timeout), email, writing=True)
 
     @staticmethod
@@ -270,17 +270,20 @@ class GoogleSheetsGateway:
             raise DomainError.of(ErrorCode.GOOGLE_NOT_CONFIGURED) from None
         except (requests.RequestException, TransportError) as error:
             logger.warning("無法連線到 Google 試算表（%s）", type(error).__name__)
-            raise DomainError.of(ErrorCode.SHEET_UNAVAILABLE) from None
+            code = ErrorCode.SHEET_WRITE_UNAVAILABLE if writing else ErrorCode.SHEET_UNAVAILABLE
+            raise DomainError.of(code) from None
         if response.status_code != 200:
             raise self._status_error(response.status_code, email, writing)
         return response
 
-    def _timeout(self, deadline: float) -> tuple[float, float]:
-        """依總時限計算這次請求的 (連線, 讀取) 逾時；沒有剩餘時間時拋出 SHEET_UNAVAILABLE。"""
+    def _timeout(self, deadline: float, *, writing: bool = False) -> tuple[float, float]:
+        """計算 (連線, 讀取) 逾時；總時限耗盡時依讀取／寫入回傳專用錯誤。"""
         remaining = deadline - self._monotonic()
         if remaining <= 0:
-            logger.warning("讀取 Google 試算表超過 %s 秒總時限", TOTAL_TIMEOUT_SECONDS)
-            raise DomainError.of(ErrorCode.SHEET_UNAVAILABLE)
+            action = "寫入" if writing else "讀取"
+            logger.warning("%s Google 試算表超過 %s 秒總時限", action, TOTAL_TIMEOUT_SECONDS)
+            code = ErrorCode.SHEET_WRITE_UNAVAILABLE if writing else ErrorCode.SHEET_UNAVAILABLE
+            raise DomainError.of(code)
         return (min(CONNECT_TIMEOUT_SECONDS, remaining), remaining)
 
     def _get_json(
@@ -321,9 +324,11 @@ class GoogleSheetsGateway:
                 else "權限至少為「檢視者」（之後匯出答案需要「編輯者」）。"
             )
             hint = f"請把試算表分享給「{email}」，{permission}"
+            code = ErrorCode.SHEET_WRITE_DENIED if writing else ErrorCode.SHEET_ACCESS_DENIED
             return DomainError.of(
-                ErrorCode.SHEET_ACCESS_DENIED, [ValidationError("sheet_url", hint)]
+                code, [ValidationError("sheet_url", hint)]
             )
         if status == 401:
             return DomainError.of(ErrorCode.GOOGLE_NOT_CONFIGURED)
-        return DomainError.of(ErrorCode.SHEET_UNAVAILABLE)
+        code = ErrorCode.SHEET_WRITE_UNAVAILABLE if writing else ErrorCode.SHEET_UNAVAILABLE
+        return DomainError.of(code)

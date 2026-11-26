@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   EXPORT_SHEET_CONFIRM_MESSAGE,
   confirmAndExportSheet,
+  resultExportReaction,
   shouldExportSheet,
 } from "../../src/quiz_app/static/js/result_export_panel.js";
 
@@ -25,6 +26,19 @@ test("test_004_ac_008：取消確認時不得送出寫回", () => {
   assert.equal(result, null);
   assert.equal(requestCount, 0);
   assert.deepEqual(asked, [EXPORT_SHEET_CONFIRM_MESSAGE]);
+});
+
+test("權限失敗保留 server details 且不留下舊成功摘要", () => {
+  const error = {
+    code: "SHEET_WRITE_DENIED",
+    message: "系統沒有權限寫入這份試算表。",
+    details: [{ field: "sheet_url", message: "請分享給服務帳戶並設為編輯者。" }],
+  };
+
+  assert.deepEqual(resultExportReaction({ ok: false, error }), {
+    successText: null,
+    error,
+  });
 });
 
 test("寫回確認文字包含三項必要提醒", () => {

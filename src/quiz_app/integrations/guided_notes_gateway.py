@@ -28,5 +28,9 @@ class GuidedNotesGateway(Protocol):
         ...
 
     async def write_cells(self, source: SheetSource, writes: list[CellWrite]) -> None:
-        """把文字寫入指定儲存格（預留給後續匯出子功能）。"""
+        """把文字寫入指定儲存格。
+
+        當下沒有編輯權限時拋出 `SHEET_WRITE_DENIED`，網路、逾時或 Google 暫時故障時拋出
+        `SHEET_WRITE_UNAVAILABLE`；憑證無效仍使用 `GOOGLE_NOT_CONFIGURED`。
+        """
         ...

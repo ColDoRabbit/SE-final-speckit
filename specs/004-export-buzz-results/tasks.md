@@ -90,19 +90,21 @@
 
 ### Tests for User Story 2
 
-- [ ] T022 [P] [US2] 在 `tests/integration/test_004_us2_access_and_errors.py` 先寫 AC-004～AC-006、AC-010、AC-011：角色／階段／錯配／403 全部無副作用，`writable=false` 但實際可寫時成功（FR-001、FR-007～FR-009；SC-003）
-- [ ] T023 [P] [US2] 在 `tests/unit/test_002_google_sheets_gateway.py` 先寫 writing=True 的 403→`SHEET_WRITE_DENIED`、連線／逾時／5xx→`SHEET_WRITE_UNAVAILABLE`，並確認讀取仍使用 002 舊錯誤碼（FR-007、FR-008；AC-004）
-- [ ] T024 [P] [US2] 在 `tests/contract/test_004_result_export_contract.py` 加 401、403、409、422、502 統一 error schema 與學生回應不得含試算表／答案資料的契約測試（FR-001、FR-008、FR-009、FR-010；AC-004～AC-006、AC-010）
+- [X] T022 [P] [US2] 在 `tests/integration/test_004_us2_access_and_errors.py` 先寫 AC-004～AC-006、AC-010、AC-011：角色／階段／錯配／403 全部無副作用，`writable=false` 但實際可寫時成功（FR-001、FR-007～FR-009；SC-003）
+- [X] T023 [P] [US2] 在 `tests/unit/test_002_google_sheets_gateway.py` 先寫 writing=True 的 403→`SHEET_WRITE_DENIED`、連線／逾時／5xx→`SHEET_WRITE_UNAVAILABLE`，並確認讀取仍使用 002 舊錯誤碼（FR-007、FR-008；AC-004）
+- [X] T024 [P] [US2] 在 `tests/contract/test_004_result_export_contract.py` 加 401、403、409、422、502 統一 error schema 與學生回應不得含試算表／答案資料的契約測試（FR-001、FR-008、FR-009、FR-010；AC-004～AC-006、AC-010）
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] 在 `src/quiz_app/integrations/google_sheets_gateway.py` 依 `writing=True` 將 403、網路／逾時與非預期狀態分流到寫入專用錯誤；只記 HTTP status／例外型別，不記 Google body 或憑證（FR-007、FR-008）
-- [ ] T026 [US2] 在 `src/quiz_app/integrations/guided_notes_gateway.py` 更新 `write_cells` 的 DomainError 契約註解；在 `tests/support/fake_guided_notes_gateway.py` 讓權限失敗 details 使用當下服務帳戶與「編輯者」指示（FR-007、FR-008；AC-004）
-- [ ] T027 [US2] 在 `src/quiz_app/services/result_export_service.py` 補齊每次請求的角色／階段／資料檢查順序與繁中 `ValidationError` details，確認程式碼沒有以 `question_set.writable` return（FR-001、FR-007、FR-009）
-- [ ] T028 [US2] 在 `src/quiz_app/static/js/result_export_panel.js` 顯示 server 的 permission／retry details，失敗後恢復按鈕且不得顯示舊成功摘要（FR-007、FR-008；AC-004、AC-011；SC-006）
-- [ ] T029 [US2] 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 US2 checkpoint 記錄完整通過數，獨立驗收 AC-004～AC-006、AC-010、AC-011
+- [X] T025 [US2] 在 `src/quiz_app/integrations/google_sheets_gateway.py` 依 `writing=True` 將 403、網路／逾時與非預期狀態分流到寫入專用錯誤；只記 HTTP status／例外型別，不記 Google body 或憑證（FR-007、FR-008）
+- [X] T026 [US2] 在 `src/quiz_app/integrations/guided_notes_gateway.py` 更新 `write_cells` 的 DomainError 契約註解；在 `tests/support/fake_guided_notes_gateway.py` 讓權限失敗 details 使用當下服務帳戶與「編輯者」指示（FR-007、FR-008；AC-004）
+- [X] T027 [US2] 在 `src/quiz_app/services/result_export_service.py` 補齊每次請求的角色／階段／資料檢查順序與繁中 `ValidationError` details，確認程式碼沒有以 `question_set.writable` return（FR-001、FR-007、FR-009）
+- [X] T028 [US2] 在 `src/quiz_app/static/js/result_export_panel.js` 顯示 server 的 permission／retry details，失敗後恢復按鈕且不得顯示舊成功摘要（FR-007、FR-008；AC-004、AC-011；SC-006）
+- [X] T029 [US2] 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 US2 checkpoint 記錄完整通過數，獨立驗收 AC-004～AC-006、AC-010、AC-011
 
 **Checkpoint**：US1 寫回仍正常，所有負向路徑由伺服器權威拒絕且不誤報成功。
+
+**US2 結果（2026-11-26）**：`.venv/bin/python -m pytest` → 644 passed、0 failed、1 warning（11.28 秒）；`ruff check src tests scripts` 與 `mypy` 均通過。
 
 ---
 

@@ -15,6 +15,20 @@ export function confirmAndExportSheet(confirmFn, requestFn) {
   return shouldExportSheet(confirmFn) ? requestFn() : null;
 }
 
+/** 將 server 結果轉成單一顯示狀態；錯誤 details 原樣交給共用錯誤元件顯示。 */
+export function resultExportReaction(result) {
+  if (!result.ok) {
+    return { successText: null, error: result.error };
+  }
+  const summary = result.data.summary;
+  return {
+    successText:
+      `寫回完成：${summary.spreadsheet_title}／${summary.worksheet_title}，` +
+      `成功 ${summary.written_question_count} 題、${summary.written_cell_count} 個儲存格。`,
+    error: null,
+  };
+}
+
 export function mountResultExportPanel(root, api) {
   const el = {
     exportButton: root.querySelector("#result-export-sheet"),
@@ -49,14 +63,12 @@ export function mountResultExportPanel(root, api) {
     const result = await pending;
     busy = false;
     render();
-    if (!result.ok) {
-      api.showError(el.error, result.error);
+    const reaction = resultExportReaction(result);
+    if (reaction.error !== null) {
+      api.showError(el.error, reaction.error);
       return;
     }
-    const summary = result.data.summary;
-    el.success.textContent =
-      `寫回完成：${summary.spreadsheet_title}／${summary.worksheet_title}，` +
-      `成功 ${summary.written_question_count} 題、${summary.written_cell_count} 個儲存格。`;
+    el.success.textContent = reaction.successText;
     el.success.hidden = false;
   }
 

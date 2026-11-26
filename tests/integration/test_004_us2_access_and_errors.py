@@ -1,0 +1,89 @@
+"""US2：角色、活動階段、資料完整性與當下寫入權限（AC-004～006、010～011）。"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi.testclient import TestClient
+from support.buzz_helpers import bearer
+from support.export_helpers import prepare_export_scenario
+
+from quiz_app.domain.buzz import BuzzQuestion
+from quiz_app.domain.enums import ActivityStatus
+from quiz_app.domain.errors import ErrorCode
+
+
+def _export(client: TestClient, token: str) -> Any:
+    return client.post("/api/teacher/buzz/results/export", headers=bearer(token))
+
+
+def test_004_ac_004_write_permission_denied_has_instructions_and_no_side_effect(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any
+) -> None:
+    scenario = prepare_export_scenario(container, clock)
+    fake_gateway.write_fail_with = ErrorCode.SHEET_WRITE_DENIED
+
+    response = _export(client, scenario.teacher.token)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "SHEET_WRITE_DENIED"
+    detail = response.json()["error"]["details"][0]["message"]
+    assert fake_gateway.email in detail
+    assert "編輯者" in detail
+    assert fake_gateway.write_count == 1
+    assert fake_gateway.writes == []
+
+
+def test_004_ac_005_student_is_forbidden_without_leaking_results(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any, student_token: str
+) -> None:
+    prepare_export_scenario(container, clock)
+
+    response = _export(client, student_token)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert fake_gateway.write_count == 0
+    for secret in ("Guided Notes", "學習單", "CPU", "AB6"):
+        assert secret not in response.text
+
+
+def test_004_ac_006_in_progress_activity_is_rejected_without_write(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any
+) -> None:
+    scenario = prepare_export_scenario(container, clock, status=ActivityStatus.IN_PROGRESS)
+
+    response = _export(client, scenario.teacher.token)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "RESULTS_NOT_AVAILABLE"
+    assert fake_gateway.write_count == 0
+
+
+def test_004_ac_010_mismatched_question_data_is_rejected_before_write(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any
+) -> None:
+    scenario = prepare_export_scenario(container, clock)
+    scenario.board.questions[0] = BuzzQuestion(
+        number=1,
+        kind=scenario.board.questions[0].kind,
+        blank_labels=[9],
+    )
+
+    response = _export(client, scenario.teacher.token)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EXPORT_DATA_MISMATCH"
+    assert fake_gateway.write_count == 0
+
+
+def test_004_ac_011_stale_not_writable_snapshot_does_not_block_retry(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any
+) -> None:
+    scenario = prepare_export_scenario(container, clock, writable=False)
+
+    response = _export(client, scenario.teacher.token)
+
+    assert response.status_code == 200
+    assert fake_gateway.write_count == 1
+    assert len(fake_gateway.writes) == 1
