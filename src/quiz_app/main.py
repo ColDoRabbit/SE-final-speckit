@@ -20,6 +20,7 @@ from quiz_app.api import (
     buzz_controller,
     join_controller,
     question_controller,
+    result_export_controller,
 )
 from quiz_app.api.error_handlers import register_error_handlers
 from quiz_app.domain.enums import Role
@@ -231,6 +232,7 @@ def create_app(
     app.include_router(join_controller.router)
     app.include_router(question_controller.router)
     app.include_router(buzz_controller.router)
+    app.include_router(result_export_controller.router)
 
     for path, file_name in _PAGES.items():
 

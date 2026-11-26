@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from quiz_app.domain.buzz import QuestionResult
 from quiz_app.domain.enums import Role
 from quiz_app.domain.errors import DomainError, ErrorCode, ValidationError
+from quiz_app.domain.exports import ExportSummary
 from quiz_app.domain.models import Activity, Session
 from quiz_app.domain.questions import CellPosition, CellWrite, QuestionSet
 from quiz_app.integrations.guided_notes_gateway import GuidedNotesGateway
@@ -64,6 +65,21 @@ class ResultExportService:
         results = board.results()
         self._build_writes(question_set, results)
         return ExportContext(activity, question_set, results)
+
+    async def export_to_sheet(self, session: Session) -> ExportSummary:
+        """把成功答案批次寫回；空結果成功但不發出 Google 請求。"""
+        context = self.export_context(session)
+        writes = self._build_writes(context.question_set, context.results)
+        if writes:
+            await self._gateway.write_cells(context.question_set.source, writes)
+        source = context.question_set.source
+        return ExportSummary(
+            activity_id=context.activity.activity_id,
+            spreadsheet_title=source.spreadsheet_title,
+            worksheet_title=source.worksheet_title,
+            written_question_count=sum(result.winner is not None for result in context.results),
+            written_cell_count=len(writes),
+        )
 
     @staticmethod
     def _build_writes(

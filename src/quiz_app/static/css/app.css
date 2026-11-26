@@ -169,6 +169,10 @@ button.secondary {
   margin-top: 24px;
 }
 
+#result-export-section {
+  margin-top: 24px;
+}
+
 #questions-section form .hint {
   margin: 0;
 }

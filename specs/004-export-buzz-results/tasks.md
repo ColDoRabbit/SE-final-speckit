@@ -61,21 +61,23 @@
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] 在 `tests/integration/test_004_us1_sheet_export.py` 先寫名稱含 `test_004_ac_001`～`003`、`009` 的測試：使用匯入前已插入額外列且答案欄移到 AB 欄的資料，驗證 POST 成功摘要、單題／題組精確已記錄位置、未搶答與其他 cell 不變、3 次重複寫回相同 writes（FR-003～FR-006；AC-001～AC-003、AC-009；SC-002、SC-004）
-- [ ] T013 [P] [US1] 在 `tests/contract/test_004_result_export_contract.py` 先寫 POST `/api/teacher/buzz/results/export` 的無 body、200 `{summary}` snake_case schema 與不得包含 URL／spreadsheet id／cell／答案契約（FR-008、FR-009；AC-001）
-- [ ] T014 [P] [US1] 在 `tests/frontend/result_export_panel.test.mjs` 先寫 AC-008：`window.confirm` 取消時 request 呼叫數為 0；確認文字同時包含「修改原試算表」「覆寫相同位置」「版面改動後重新建立活動並匯入」
+- [X] T012 [P] [US1] 在 `tests/integration/test_004_us1_sheet_export.py` 先寫名稱含 `test_004_ac_001`～`003`、`009` 的測試：使用匯入前已插入額外列且答案欄移到 AB 欄的資料，驗證 POST 成功摘要、單題／題組精確已記錄位置、未搶答與其他 cell 不變、3 次重複寫回相同 writes（FR-003～FR-006；AC-001～AC-003、AC-009；SC-002、SC-004）
+- [X] T013 [P] [US1] 在 `tests/contract/test_004_result_export_contract.py` 先寫 POST `/api/teacher/buzz/results/export` 的無 body、200 `{summary}` snake_case schema 與不得包含 URL／spreadsheet id／cell／答案契約（FR-008、FR-009；AC-001）
+- [X] T014 [P] [US1] 在 `tests/frontend/result_export_panel.test.mjs` 先寫 AC-008：`window.confirm` 取消時 request 呼叫數為 0；確認文字同時包含「修改原試算表」「覆寫相同位置」「版面改動後重新建立活動並匯入」
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] 在 `src/quiz_app/services/result_export_service.py` 實作 async `export_to_sheet(session)`：先建立完整 writes，再最多一次 await gateway；空 writes 不呼叫 gateway；成功回 `ExportSummary`（FR-004～FR-006、FR-008）
-- [ ] T016 [P] [US1] 在 `src/quiz_app/api/schemas.py` 新增 `ExportSummaryView` 與 `ExportSummaryResponse`，欄位精確符合 `contracts/http-api.md`（FR-008）
-- [ ] T017 [US1] 在 `src/quiz_app/api/result_export_controller.py` 實作受 `TeacherSession` 保護的 POST `/api/teacher/buzz/results/export`，只呼叫 service 並回 summary；在 `src/quiz_app/main.py` 掛載 router（FR-001、FR-008、FR-009）
-- [ ] T018 [P] [US1] 在 `src/quiz_app/static/js/view_state.js` 新增可測試的 `resultExportState(activity, busy)`，僅 `results_available === true` 顯示且 busy 時停用操作（FR-001、FR-002）
-- [ ] T019 [US1] 在 `src/quiz_app/static/js/result_export_panel.js` 實作確認、取消零 request、處理中防重複、成功題數／儲存格數／目標名稱與統一錯誤顯示（FR-002、FR-008）
-- [ ] T020 [US1] 在 `src/quiz_app/static/teacher.html` 新增匯出區塊，在 `src/quiz_app/static/js/teacher_console_view.js` 掛上 ResultExportPanel 並於匯出目標活動切換時同步狀態，在 `src/quiz_app/static/css/app.css` 沿用既有按鈕與 alert 樣式（FR-001、FR-002、FR-008；SC-006）
-- [ ] T021 [US1] 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 US1 checkpoint 記錄完整通過數，並以 Fake gateway 獨立驗收 AC-001～AC-003、AC-008、AC-009
+- [X] T015 [US1] 在 `src/quiz_app/services/result_export_service.py` 實作 async `export_to_sheet(session)`：先建立完整 writes，再最多一次 await gateway；空 writes 不呼叫 gateway；成功回 `ExportSummary`（FR-004～FR-006、FR-008）
+- [X] T016 [P] [US1] 在 `src/quiz_app/api/schemas.py` 新增 `ExportSummaryView` 與 `ExportSummaryResponse`，欄位精確符合 `contracts/http-api.md`（FR-008）
+- [X] T017 [US1] 在 `src/quiz_app/api/result_export_controller.py` 實作受 `TeacherSession` 保護的 POST `/api/teacher/buzz/results/export`，只呼叫 service 並回 summary；在 `src/quiz_app/main.py` 掛載 router（FR-001、FR-008、FR-009）
+- [X] T018 [P] [US1] 在 `src/quiz_app/static/js/view_state.js` 新增可測試的 `resultExportState(activity, busy)`，僅 `results_available === true` 顯示且 busy 時停用操作（FR-001、FR-002）
+- [X] T019 [US1] 在 `src/quiz_app/static/js/result_export_panel.js` 實作確認、取消零 request、處理中防重複、成功題數／儲存格數／目標名稱與統一錯誤顯示（FR-002、FR-008）
+- [X] T020 [US1] 在 `src/quiz_app/static/teacher.html` 新增匯出區塊，在 `src/quiz_app/static/js/teacher_console_view.js` 掛上 ResultExportPanel 並於匯出目標活動切換時同步狀態，在 `src/quiz_app/static/css/app.css` 沿用既有按鈕與 alert 樣式（FR-001、FR-002、FR-008；SC-006）
+- [X] T021 [US1] 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 US1 checkpoint 記錄完整通過數，並以 Fake gateway 獨立驗收 AC-001～AC-003、AC-008、AC-009
 
 **Checkpoint**：US1 可單獨示範完整寫回，是本功能 MVP。
+
+**US1 結果（2026-11-26）**：`python -m pytest` → 633 passed、0 failed、1 warning（10.94 秒）；`ruff check src tests scripts` 與 `mypy` 均通過。
 
 ---
 

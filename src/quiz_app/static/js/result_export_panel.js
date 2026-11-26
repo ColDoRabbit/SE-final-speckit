@@ -1,0 +1,77 @@
+// 子功能 004：老師確認後寫回 Guided Notes；伺服器仍是角色、階段與資料完整性的唯一權威。
+
+import { resultExportState } from "./view_state.js";
+
+const EXPORT_PATH = "/api/teacher/buzz/results/export";
+export const EXPORT_SHEET_CONFIRM_MESSAGE =
+  "這會修改原試算表；重複寫回會覆寫相同位置。若匯入後曾改動版面，請取消並重新建立活動、重新匯入後再搶答。確定要繼續嗎？";
+
+export function shouldExportSheet(confirmFn) {
+  return Boolean(confirmFn(EXPORT_SHEET_CONFIRM_MESSAGE));
+}
+
+/** 確認後才呼叫寫入 request；取消時回傳 null 且 requestFn 完全不執行。 */
+export function confirmAndExportSheet(confirmFn, requestFn) {
+  return shouldExportSheet(confirmFn) ? requestFn() : null;
+}
+
+export function mountResultExportPanel(root, api) {
+  const el = {
+    exportButton: root.querySelector("#result-export-sheet"),
+    error: root.querySelector("#result-export-error"),
+    success: root.querySelector("#result-export-success"),
+  };
+  let activity = null;
+  let busy = false;
+
+  function render() {
+    const state = resultExportState(activity, busy);
+    root.hidden = !state.visible;
+    el.exportButton.disabled = !state.canExport;
+    el.exportButton.textContent = busy ? "寫回中…" : "寫回 Guided Notes";
+  }
+
+  async function exportSheet() {
+    if (busy) {
+      return;
+    }
+    const pending = confirmAndExportSheet(
+      (message) => window.confirm(message),
+      () => api.request("POST", EXPORT_PATH),
+    );
+    if (pending === null) {
+      return;
+    }
+    busy = true;
+    el.success.hidden = true;
+    api.showError(el.error, null);
+    render();
+    const result = await pending;
+    busy = false;
+    render();
+    if (!result.ok) {
+      api.showError(el.error, result.error);
+      return;
+    }
+    const summary = result.data.summary;
+    el.success.textContent =
+      `寫回完成：${summary.spreadsheet_title}／${summary.worksheet_title}，` +
+      `成功 ${summary.written_question_count} 題、${summary.written_cell_count} 個儲存格。`;
+    el.success.hidden = false;
+  }
+
+  el.exportButton.addEventListener("click", exportSheet);
+  render();
+
+  return {
+    setActivity(next) {
+      const switched = (activity?.activity_id ?? null) !== (next?.activity_id ?? null);
+      activity = next;
+      if (switched) {
+        el.success.hidden = true;
+        api.showError(el.error, null);
+      }
+      render();
+    },
+  };
+}

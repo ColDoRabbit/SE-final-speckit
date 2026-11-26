@@ -231,6 +231,21 @@ class BuzzSheetResponse(BaseModel):
     questions: list[BuzzProgressQuestionView]
 
 
+# ---- 子功能 004：匯出搶答結果（specs/004-export-buzz-results/contracts/http-api.md） ----
+
+
+class ExportSummaryView(BaseModel):
+    activity_id: str
+    spreadsheet_title: str
+    worksheet_title: str
+    written_question_count: int
+    written_cell_count: int
+
+
+class ExportSummaryResponse(BaseModel):
+    summary: ExportSummaryView
+
+
 def activity_state_view(activity: Activity) -> ActivityStateView:
     """活動的狀態快照（與 activity.state_changed 的 payload 欄位相同）。"""
     return ActivityStateView(
