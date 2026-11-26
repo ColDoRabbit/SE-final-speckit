@@ -144,13 +144,15 @@
 - [X] T040 在 `scripts/verify_diagrams.py` 將 `"004"` 加入 `ACTIVE_FEATURES`，依 verifier 結果同步修正圖表與 source；執行 `java -Djava.awt.headless=true -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 全量重生 PNG，確認每張寬高都小於 4096 px（Setup；憲章 VIII）
 - [X] T041 [P] 在 `README.md` 補上搶答結束後寫回／CSV 操作、編輯者權限與「版面改動需新活動重匯」提醒；不得加入真實通行碼、金鑰路徑或帳戶內容（Setup；支援 FR-002、FR-007、FR-010）
 - [X] T042 執行 `python -m pytest`、`python -m ruff check .`、`python -m mypy`、`python scripts/verify_diagrams.py` 與 `git diff --check`，把結果寫入本文件 Final checkpoint；任何失敗不得交付（Setup；憲章 III、VII、VIII）
-- [ ] T043 依 `specs/004-export-buzz-results/quickstart.md` 以 Google 試算表複製品手動驗證 AC-001～AC-011 與 SC-002、SC-003、SC-006，將活動代碼、成功題數／格數與 CSV 行數記錄於本文件，不記錄答案、通行碼或金鑰
+- [X] T043 依 `specs/004-export-buzz-results/quickstart.md` 以 Google 試算表複製品手動驗證 AC-001～AC-011 與 SC-002、SC-003、SC-006，將活動代碼、成功題數／格數與 CSV 行數記錄於本文件，不記錄答案、通行碼或金鑰
 
 **Final Checkpoint**：自動化品質關卡全綠，真實複製品完成一次寫回與 CSV 下載，004 可以交付示範。
 
 **自動化結果（2026-11-26）**：`.venv/bin/python -m pytest` → 654 passed、0 failed、1 warning（11.07 秒）；`ruff check .`、`mypy`、`verify_diagrams.py`、`git diff --check` 均通過。PlantUML 以暫存 Java 21 全量重生，所有 PNG 寬高皆小於 4096 px。T043 等待以 Google 試算表複製品進行真實手動驗證。
 
-**真實複製品部分驗證（2026-11-26）**：活動代碼 `448863`；成功題數 2、寫入儲存格 3、CSV 5 行（含標題列）。已確認進行中 POST 為 409、學生 POST 為 403、連續 3 次寫回摘要與位置一致，並從 Google Sheets 讀回確認題組 2 格、單題 1 格及未搶答題空白；原始範例未修改。T043 尚待在複製品上以 UI 暫時把服務帳戶改為檢視者再恢復編輯者，完成 AC-004／AC-011 的真實權限切換與畫面操作檢查後才能勾選。
+**真實複製品流程驗證（2026-11-26）**：活動代碼 `448863`；成功題數 2、寫入儲存格 3、CSV 5 行（含標題列）。已確認進行中 POST 為 409、學生 POST 為 403、連續 3 次寫回摘要與位置一致，並從 Google Sheets 讀回確認題組 2 格、單題 1 格及未搶答題空白；原始範例未修改。
+
+**真實權限切換完成（2026-11-26）**：另以個人雲端硬碟中的獨立副本執行活動 `730701`，匯入時 `writable=false`；檢視者權限寫回得到 422 `SHEET_WRITE_DENIED` 且含編輯者提示。將同一副本恢復為編輯者後，未重新匯入即成功寫回 1 題／1 格，並以 Google Sheets 畫面確認版面與寫入位置。共用資料夾及原始範例權限皆未變更，T043 完成。
 
 ---
 
