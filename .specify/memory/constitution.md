@@ -8,8 +8,8 @@ Sync Impact Report
 - 新增章節：無
 - 移除章節：無
 - 延後處理 / 後續待辦：無（1.0.0 起的「專案正式名稱尚未定案」待辦已完成）
-- 受影響的既有產出（不屬本指令範圍，另行同步）：
-  - src/quiz_app/__init__.py 的模組說明仍寫「NCU 軟體工程期末專題：課堂搶答系統」
+- 受影響的既有產出（不屬本指令範圍，已於同一 PR 另行同步）：
+  - src/quiz_app/__init__.py 的模組說明、pyproject.toml 的 description 改為正式名稱
 - 相依模板（本指令不修改，於執行期讀取本憲章）：
   - .specify/templates/plan-template.md、spec-template.md、tasks-template.md：無需調整
 -->
