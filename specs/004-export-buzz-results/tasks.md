@@ -117,19 +117,21 @@
 
 ### Tests for User Story 3
 
-- [ ] T030 [P] [US3] 在 `tests/unit/test_004_result_csv_builder.py` 先寫 header、QuestionSet 順序、單題、`（1）…；（2）…`、未搶答空欄，以及逗號／雙引號／換行經 `csv.reader` 可逆的測試（FR-011、FR-012）
-- [ ] T031 [P] [US3] 在 `tests/integration/test_004_us3_csv.py` 先寫 CSV endpoint 的 UTF-8 BOM、`text/csv; charset=utf-8`、attachment filename、`Cache-Control: no-store`、老師成功與學生／進行中拒絕（FR-009～FR-012；AC-006、AC-007）
-- [ ] T032 [P] [US3] 在 `tests/frontend/result_export_panel.test.mjs` 加帶 token download 成功／錯誤、busy 防重複與不把 token 放 query string 的測試（FR-009、FR-010；AC-006、AC-007）
+- [X] T030 [P] [US3] 在 `tests/unit/test_004_result_csv_builder.py` 先寫 header、QuestionSet 順序、單題、`（1）…；（2）…`、未搶答空欄，以及逗號／雙引號／換行經 `csv.reader` 可逆的測試（FR-011、FR-012）
+- [X] T031 [P] [US3] 在 `tests/integration/test_004_us3_csv.py` 先寫 CSV endpoint 的 UTF-8 BOM、`text/csv; charset=utf-8`、attachment filename、`Cache-Control: no-store`、老師成功與學生／進行中拒絕（FR-009～FR-012；AC-006、AC-007）
+- [X] T032 [P] [US3] 在 `tests/frontend/result_export_panel.test.mjs` 加帶 token download 成功／錯誤、busy 防重複與不把 token 放 query string 的測試（FR-009、FR-010；AC-006、AC-007）
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] 在 `src/quiz_app/services/result_csv_builder.py` 以 `io.StringIO(newline="")`、`csv.writer(lineterminator="\r\n")` 實作 `ResultCsvBuilder.build(context)`，依 blanks 順序組合答案並回 `CsvDocument`（FR-010～FR-012；R-33）
-- [ ] T034 [US3] 在 `src/quiz_app/api/result_export_controller.py` 實作 GET `/api/teacher/buzz/results.csv`：沿用 `export_context`、以 `utf-8-sig` bytes 回應並設定契約指定 headers（FR-009～FR-012；AC-006、AC-007）
-- [ ] T035 [US3] 在 `src/quiz_app/static/js/api_client.js` 新增 `download(path)`：Bearer header、成功 blob 與 Content-Disposition filename、失敗 JSON error；token 不得進入 URL（FR-009、FR-010；AC-006、AC-007）
-- [ ] T036 [US3] 在 `src/quiz_app/static/js/result_export_panel.js` 接上下載按鈕與錯誤／busy 狀態，在 `src/quiz_app/static/js/teacher_console_view.js` 傳入 download dependency（FR-010；AC-007；SC-006）
-- [ ] T037 [US3] 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 US3 checkpoint 記錄完整通過數，獨立驗收 AC-006、AC-007
+- [X] T033 [US3] 在 `src/quiz_app/services/result_csv_builder.py` 以 `io.StringIO(newline="")`、`csv.writer(lineterminator="\r\n")` 實作 `ResultCsvBuilder.build(context)`，依 blanks 順序組合答案並回 `CsvDocument`（FR-010～FR-012；R-33）
+- [X] T034 [US3] 在 `src/quiz_app/api/result_export_controller.py` 實作 GET `/api/teacher/buzz/results.csv`：沿用 `export_context`、以 `utf-8-sig` bytes 回應並設定契約指定 headers（FR-009～FR-012；AC-006、AC-007）
+- [X] T035 [US3] 在 `src/quiz_app/static/js/api_client.js` 新增 `download(path)`：Bearer header、成功 blob 與 Content-Disposition filename、失敗 JSON error；token 不得進入 URL（FR-009、FR-010；AC-006、AC-007）
+- [X] T036 [US3] 在 `src/quiz_app/static/js/result_export_panel.js` 接上下載按鈕與錯誤／busy 狀態，在 `src/quiz_app/static/js/teacher_console_view.js` 傳入 download dependency（FR-010；AC-007；SC-006）
+- [X] T037 [US3] 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 US3 checkpoint 記錄完整通過數，獨立驗收 AC-006、AC-007
 
 **Checkpoint**：三個 user stories 都可獨立操作，CSV 下載不依賴 Google 編輯權限。
+
+**US3 結果（2026-11-26）**：`.venv/bin/python -m pytest` → 650 passed、0 failed、1 warning（11.38 秒）；`ruff check src tests scripts` 與 `mypy` 均通過。
 
 ---
 

@@ -2,7 +2,7 @@
 // AC-018、AC-022、AC-026、AC-027、AC-029；子功能 002 的題目匯入面板）。
 // 畫面只負責呈現；權限、活動狀態與人數一律以伺服器回應為準（憲章原則 IV）。
 
-import { request, showError } from "./api_client.js";
+import { download, request, showError } from "./api_client.js";
 import { mountBuzzControlPanel } from "./buzz_control_panel.js";
 import { mountQuestionImportPanel } from "./question_import_panel.js";
 import { createRealtimeClient } from "./realtime_client.js";
@@ -36,7 +36,11 @@ let currentActivity = null;
 // 模組載入時就綁定匯入表單與搶答按鈕（與建立活動表單相同理由）。
 // 搶答面板依題目清單判斷能否開始（子功能 003 FR-001），因此由匯入面板通知清單變化。
 const buzzPanel = mountBuzzControlPanel(elements.buzzSection, { request, showError }, applyActivityState);
-const resultExportPanel = mountResultExportPanel(elements.resultExportSection, { request, showError });
+const resultExportPanel = mountResultExportPanel(elements.resultExportSection, {
+  download,
+  request,
+  showError,
+});
 const questionPanel = mountQuestionImportPanel(
   elements.questionsSection,
   { request, showError },

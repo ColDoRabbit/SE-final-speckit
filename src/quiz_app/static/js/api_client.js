@@ -57,6 +57,56 @@ export async function request(method, path, body = undefined) {
   return { ok: false, status: response.status, data: null, error: parsed?.error ?? BAD_RESPONSE_ERROR };
 }
 
+function downloadFilename(response) {
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="([^"]+)"/i.exec(disposition);
+  return match?.[1] ?? "download.csv";
+}
+
+/** 以 Bearer header 下載檔案；token 不放入 query string。 */
+export async function download(
+  path,
+  {
+    fetchFn = globalThis.fetch,
+    token = getToken(),
+    documentRef = globalThis.document,
+    urlApi = globalThis.URL,
+  } = {},
+) {
+  const headers = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  let response;
+  try {
+    response = await fetchFn(path, { method: "GET", headers });
+  } catch {
+    return { ok: false, status: 0, error: NETWORK_ERROR };
+  }
+  if (!response.ok) {
+    try {
+      const parsed = await response.json();
+      return {
+        ok: false,
+        status: response.status,
+        error: parsed?.error ?? BAD_RESPONSE_ERROR,
+      };
+    } catch {
+      return { ok: false, status: response.status, error: BAD_RESPONSE_ERROR };
+    }
+  }
+
+  const blob = await response.blob();
+  const filename = downloadFilename(response);
+  const objectUrl = urlApi.createObjectURL(blob);
+  const anchor = documentRef.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.click();
+  urlApi.revokeObjectURL(objectUrl);
+  return { ok: true, status: response.status, filename, error: null };
+}
+
 /** 在指定元素中顯示錯誤訊息；有 details 時逐項列出。 */
 export function showError(element, error) {
   element.replaceChildren();

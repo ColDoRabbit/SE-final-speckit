@@ -6,6 +6,7 @@ import {
   EXPORT_SHEET_CONFIRM_MESSAGE,
   confirmAndExportSheet,
   resultExportReaction,
+  mountResultExportPanel,
   shouldExportSheet,
 } from "../../src/quiz_app/static/js/result_export_panel.js";
 
@@ -26,6 +27,42 @@ test("test_004_ac_008：取消確認時不得送出寫回", () => {
   assert.equal(result, null);
   assert.equal(requestCount, 0);
   assert.deepEqual(asked, [EXPORT_SHEET_CONFIRM_MESSAGE]);
+});
+
+test("CSV 下載處理中會阻止重複請求", async () => {
+  const nodes = new Map(
+    ["#result-export-sheet", "#result-download-csv", "#result-export-error", "#result-export-success"]
+      .map((selector) => [selector, {
+        hidden: true,
+        disabled: false,
+        textContent: "",
+        listener: null,
+        addEventListener(_type, listener) { this.listener = listener; },
+      }]),
+  );
+  const root = { hidden: true, querySelector: (selector) => nodes.get(selector) };
+  let resolveDownload;
+  let downloadCount = 0;
+  const pending = new Promise((resolve) => { resolveDownload = resolve; });
+  const panel = mountResultExportPanel(root, {
+    request: () => Promise.resolve({ ok: true }),
+    download: () => {
+      downloadCount += 1;
+      return pending;
+    },
+    showError: () => {},
+  });
+  panel.setActivity({ activity_id: "ended", results_available: true });
+
+  const button = nodes.get("#result-download-csv");
+  const first = button.listener();
+  const second = button.listener();
+  assert.equal(downloadCount, 1);
+  assert.equal(button.disabled, true);
+
+  resolveDownload({ ok: true, filename: "buzz-results-989197.csv" });
+  await Promise.all([first, second]);
+  assert.equal(button.disabled, false);
 });
 
 test("權限失敗保留 server details 且不留下舊成功摘要", () => {

@@ -3,6 +3,7 @@
 import { resultExportState } from "./view_state.js";
 
 const EXPORT_PATH = "/api/teacher/buzz/results/export";
+const CSV_PATH = "/api/teacher/buzz/results.csv";
 export const EXPORT_SHEET_CONFIRM_MESSAGE =
   "這會修改原試算表；重複寫回會覆寫相同位置。若匯入後曾改動版面，請取消並重新建立活動、重新匯入後再搶答。確定要繼續嗎？";
 
@@ -32,6 +33,7 @@ export function resultExportReaction(result) {
 export function mountResultExportPanel(root, api) {
   const el = {
     exportButton: root.querySelector("#result-export-sheet"),
+    downloadButton: root.querySelector("#result-download-csv"),
     error: root.querySelector("#result-export-error"),
     success: root.querySelector("#result-export-success"),
   };
@@ -42,7 +44,9 @@ export function mountResultExportPanel(root, api) {
     const state = resultExportState(activity, busy);
     root.hidden = !state.visible;
     el.exportButton.disabled = !state.canExport;
+    el.downloadButton.disabled = !state.canExport;
     el.exportButton.textContent = busy ? "寫回中…" : "寫回 Guided Notes";
+    el.downloadButton.textContent = busy ? "處理中…" : "下載 CSV";
   }
 
   async function exportSheet() {
@@ -72,7 +76,27 @@ export function mountResultExportPanel(root, api) {
     el.success.hidden = false;
   }
 
+  async function downloadCsv() {
+    if (busy) {
+      return;
+    }
+    busy = true;
+    el.success.hidden = true;
+    api.showError(el.error, null);
+    render();
+    const result = await api.download(CSV_PATH);
+    busy = false;
+    render();
+    if (!result.ok) {
+      api.showError(el.error, result.error);
+      return;
+    }
+    el.success.textContent = `CSV 已下載：${result.filename}`;
+    el.success.hidden = false;
+  }
+
   el.exportButton.addEventListener("click", exportSheet);
+  el.downloadButton.addEventListener("click", downloadCsv);
   render();
 
   return {

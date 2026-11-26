@@ -50,6 +50,7 @@ PROTECTED_ENDPOINTS = [
     Endpoint("GET", "/api/buzz/results", Role.STUDENT),
     # 子功能 004：老師寫回搶答結果
     Endpoint("POST", "/api/teacher/buzz/results/export", Role.TEACHER),
+    Endpoint("GET", "/api/teacher/buzz/results.csv", Role.TEACHER),
 ]
 PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "taken", "winner_group_name"}
 
