@@ -59,7 +59,17 @@ def test_004_export_requires_authentication(client: TestClient) -> None:
     _assert_error(client.post("/api/teacher/buzz/results/export"), 401, "UNAUTHENTICATED")
 
 
-def test_004_ac_005_student_export_error_has_no_result_data(
+def test_004_ac_005_ongoing_export_uses_error_contract(
+    client: TestClient, container: Any, clock: Any
+) -> None:
+    scenario = prepare_export_scenario(container, clock, status=ActivityStatus.IN_PROGRESS)
+    response = client.post(
+        "/api/teacher/buzz/results/export", headers=bearer(scenario.teacher.token)
+    )
+    _assert_error(response, 409, "RESULTS_NOT_AVAILABLE")
+
+
+def test_004_ac_006_student_export_error_has_no_result_data(
     client: TestClient, container: Any, clock: Any, student_token: str
 ) -> None:
     prepare_export_scenario(container, clock)
@@ -71,16 +81,6 @@ def test_004_ac_005_student_export_error_has_no_result_data(
     _assert_error(response, 403, "FORBIDDEN")
     for forbidden in ("Guided Notes", "學習單", "CPU", "AB6", "spreadsheet"):
         assert forbidden not in response.text
-
-
-def test_004_ac_006_ongoing_export_uses_error_contract(
-    client: TestClient, container: Any, clock: Any
-) -> None:
-    scenario = prepare_export_scenario(container, clock, status=ActivityStatus.IN_PROGRESS)
-    response = client.post(
-        "/api/teacher/buzz/results/export", headers=bearer(scenario.teacher.token)
-    )
-    _assert_error(response, 409, "RESULTS_NOT_AVAILABLE")
 
 
 def test_004_ac_004_permission_error_uses_error_contract(

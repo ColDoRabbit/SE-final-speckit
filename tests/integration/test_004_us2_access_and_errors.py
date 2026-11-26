@@ -1,9 +1,11 @@
-"""US2：角色、活動階段、資料完整性與當下寫入權限（AC-004～006、010～011）。"""
+"""US2：角色、活動階段、資料完整性與當下寫入權限（AC-004～006、010～011；FR-001）。"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from support.buzz_helpers import bearer
 from support.export_helpers import prepare_export_scenario
@@ -34,7 +36,19 @@ def test_004_ac_004_write_permission_denied_has_instructions_and_no_side_effect(
     assert fake_gateway.writes == []
 
 
-def test_004_ac_005_student_is_forbidden_without_leaking_results(
+def test_004_ac_005_in_progress_activity_is_rejected_without_write(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any
+) -> None:
+    scenario = prepare_export_scenario(container, clock, status=ActivityStatus.IN_PROGRESS)
+
+    response = _export(client, scenario.teacher.token)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "RESULTS_NOT_AVAILABLE"
+    assert fake_gateway.write_count == 0
+
+
+def test_004_ac_006_student_is_forbidden_without_leaking_results(
     client: TestClient, container: Any, clock: Any, fake_gateway: Any, student_token: str
 ) -> None:
     prepare_export_scenario(container, clock)
@@ -48,16 +62,48 @@ def test_004_ac_005_student_is_forbidden_without_leaking_results(
         assert secret not in response.text
 
 
-def test_004_ac_006_in_progress_activity_is_rejected_without_write(
-    client: TestClient, container: Any, clock: Any, fake_gateway: Any
-) -> None:
-    scenario = prepare_export_scenario(container, clock, status=ActivityStatus.IN_PROGRESS)
+def _ended_before_start(container: Any, clock: Any) -> str:
+    """準備中就結束：活動已結束，但從未開始搶答，因此沒有搶答結果。"""
+    scenario = prepare_export_scenario(container, clock, started=False, with_winners=False)
+    return scenario.teacher.token
 
-    response = _export(client, scenario.teacher.token)
+
+def _replaced_by_new_activity(container: Any, clock: Any) -> str:
+    """舊活動已結束且有結果，但老師之後建立了新活動；匯出目標是最近一場（新活動）。"""
+    scenario = prepare_export_scenario(container, clock)
+    container.activity_service.create_activity(
+        scenario.teacher, ["第一組", "第二組"], confirm_end_current=False
+    )
+    return scenario.teacher.token
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("POST", "/api/teacher/buzz/results/export"), ("GET", "/api/teacher/buzz/results.csv")],
+    ids=["export", "csv"],
+)
+@pytest.mark.parametrize(
+    "arrange",
+    [_ended_before_start, _replaced_by_new_activity],
+    ids=["ended_before_start", "replaced_by_new_activity"],
+)
+def test_004_fr_001_activity_without_exportable_results_is_rejected(
+    client: TestClient,
+    container: Any,
+    clock: Any,
+    fake_gateway: Any,
+    arrange: Callable[[Any, Any], str],
+    method: str,
+    path: str,
+) -> None:
+    token = arrange(container, clock)
+
+    response = client.request(method, path, headers=bearer(token))
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "RESULTS_NOT_AVAILABLE"
     assert fake_gateway.write_count == 0
+    assert "CPU" not in response.text
 
 
 def test_004_ac_010_mismatched_question_data_is_rejected_before_write(

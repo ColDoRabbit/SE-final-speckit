@@ -35,11 +35,21 @@ def test_004_export_context_returns_aligned_latest_results(container, clock, fak
     assert fake_gateway.write_count == 0
 
 
-@pytest.mark.parametrize("status", [ActivityStatus.PREPARING, ActivityStatus.IN_PROGRESS])
-def test_004_export_context_rejects_unfinished_activity(
-    container: Any, clock: Any, fake_gateway: Any, status: ActivityStatus
+@pytest.mark.parametrize(
+    ("status", "started"),
+    [
+        (ActivityStatus.PREPARING, False),
+        (ActivityStatus.IN_PROGRESS, True),
+        (ActivityStatus.ENDED, False),  # FR-001：準備中就結束，從未開始搶答
+    ],
+    ids=["preparing", "in_progress", "ended_before_start"],
+)
+def test_004_export_context_rejects_activity_without_results(
+    container: Any, clock: Any, fake_gateway: Any, status: ActivityStatus, started: bool
 ) -> None:
-    scenario = prepare_export_scenario(container, clock, status=status)
+    scenario = prepare_export_scenario(
+        container, clock, status=status, started=started, with_winners=False
+    )
 
     with pytest.raises(DomainError) as caught:
         _service(container, fake_gateway).export_context(scenario.teacher)

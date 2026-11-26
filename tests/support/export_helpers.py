@@ -50,8 +50,12 @@ def prepare_export_scenario(
     status: ActivityStatus = ActivityStatus.ENDED,
     writable: bool = True,
     with_winners: bool = True,
+    started: bool = True,
 ) -> ExportScenario:
-    """建立單題、兩格題組與未搶答題；位置刻意放在插入列後的 AB 欄。"""
+    """建立單題、兩格題組與未搶答題；位置刻意放在插入列後的 AB 欄。
+
+    `started=False` 搭配 `ActivityStatus.ENDED` 代表準備中就結束、從未開始搶答（FR-001）。
+    """
     teacher = container.session_store.create(Role.TEACHER)
     groups = [
         BuzzGroup(group_id=str(uuid.uuid4()), name="第一組"),
@@ -64,7 +68,7 @@ def prepare_export_scenario(
         version=3,
         created_at=clock.now(),
         groups=[],
-        started_at=clock.now() if status is not ActivityStatus.PREPARING else None,
+        started_at=clock.now() if started and status is not ActivityStatus.PREPARING else None,
     )
     questions = [
         Question(1, QuestionKind.SINGLE, [Blank(None, CellPosition(6, 28), False)]),

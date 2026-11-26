@@ -1,4 +1,4 @@
-"""US3：老師下載 UTF-8 CSV，學生與錯誤階段不得下載（AC-006、AC-007）。"""
+"""US3：老師下載 UTF-8 CSV，學生與錯誤階段不得下載（AC-006、AC-007、FR-010）。"""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def test_004_ac_006_student_cannot_download_csv(
     assert "CPU" not in response.text
 
 
-def test_004_ac_006_in_progress_activity_cannot_download_csv(
+def test_004_fr_010_in_progress_activity_cannot_download_csv(
     client: TestClient, container: Any, clock: Any
 ) -> None:
     scenario = prepare_export_scenario(container, clock, status=ActivityStatus.IN_PROGRESS)
