@@ -74,9 +74,7 @@ def test_004_ac_006_student_export_error_has_no_result_data(
 ) -> None:
     prepare_export_scenario(container, clock)
 
-    response = client.post(
-        "/api/teacher/buzz/results/export", headers=bearer(student_token)
-    )
+    response = client.post("/api/teacher/buzz/results/export", headers=bearer(student_token))
 
     _assert_error(response, 403, "FORBIDDEN")
     for forbidden in ("Guided Notes", "學習單", "CPU", "AB6", "spreadsheet"):
@@ -103,4 +101,3 @@ def test_004_write_unavailable_uses_error_contract(
         "/api/teacher/buzz/results/export", headers=bearer(scenario.teacher.token)
     )
     _assert_error(response, 502, "SHEET_WRITE_UNAVAILABLE")
-

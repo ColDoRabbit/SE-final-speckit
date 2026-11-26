@@ -325,9 +325,7 @@ class GoogleSheetsGateway:
             )
             hint = f"請把試算表分享給「{email}」，{permission}"
             code = ErrorCode.SHEET_WRITE_DENIED if writing else ErrorCode.SHEET_ACCESS_DENIED
-            return DomainError.of(
-                code, [ValidationError("sheet_url", hint)]
-            )
+            return DomainError.of(code, [ValidationError("sheet_url", hint)])
         if status == 401:
             return DomainError.of(ErrorCode.GOOGLE_NOT_CONFIGURED)
         code = ErrorCode.SHEET_WRITE_UNAVAILABLE if writing else ErrorCode.SHEET_UNAVAILABLE

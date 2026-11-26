@@ -134,7 +134,9 @@ end note
 note right of ResultCsvBuilder
   依 QuestionSet.questions 順序每題一列；
   題組答案依 label 排序，未搶答欄位留空；
-  使用標準 CSV 跳脫與 UTF-8（FR-011、FR-012）。
+  使用標準 CSV 跳脫與 UTF-8（FR-011、FR-012）；
+  以 = + - @、Tab、CR、' 開頭的欄位前加 '，
+  防止公式注入（research R-33）。
 end note
 
 @enduml

@@ -81,9 +81,7 @@ class FakeGuidedNotesGateway:
         if self.write_fail_with is not None:
             if self.write_fail_with is ErrorCode.SHEET_WRITE_DENIED:
                 detail = f"請把試算表分享給「{self.email}」，並設為「編輯者」。"
-                raise DomainError.of(
-                    self.write_fail_with, [ValidationError("sheet_url", detail)]
-                )
+                raise DomainError.of(self.write_fail_with, [ValidationError("sheet_url", detail)])
             raise DomainError.of(self.write_fail_with)
         self.writes.append((source, list(writes)))
 

@@ -82,9 +82,7 @@ class ResultExportService:
         )
 
     @staticmethod
-    def _build_writes(
-        question_set: QuestionSet, results: list[QuestionResult]
-    ) -> list[CellWrite]:
+    def _build_writes(question_set: QuestionSet, results: list[QuestionResult]) -> list[CellWrite]:
         """完成全部唯一對應後回傳 writes；任何錯誤都在外部寫入前發生。"""
         question_numbers = [question.number for question in question_set.questions]
         result_numbers = [result.question.number for result in results]
@@ -153,8 +151,7 @@ _NOT_AVAILABLE_DETAILS: dict[ActivityStatus, str] = {
     ),
     ActivityStatus.IN_PROGRESS: "搶答仍在進行中；請先按「結束搶答」，再寫回或下載結果。",
     ActivityStatus.ENDED: (
-        "這場活動沒有開始搶答就結束了，沒有可匯出的結果；"
-        "請建立新活動、匯入題目並完成搶答後再匯出。"
+        "這場活動沒有開始搶答就結束了，沒有可匯出的結果；請建立新活動、匯入題目並完成搶答後再匯出。"
     ),
 }
 

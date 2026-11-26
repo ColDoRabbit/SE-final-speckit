@@ -52,6 +52,4 @@ class ResultCsvBuilder:
         answers = {answer.label: answer.text for answer in winner.answers}
         if result.question.kind is QuestionKind.SINGLE:
             return answers[None]
-        return "；".join(
-            f"（{label}）{answers[label]}" for label in result.question.blank_labels
-        )
+        return "；".join(f"（{label}）{answers[label]}" for label in result.question.blank_labels)

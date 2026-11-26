@@ -17,4 +17,3 @@ def test_004_export_error_codes_match_contract() -> None:
         error = DomainError.of(code)
         assert error.http_status == status
         assert error.message == message
-

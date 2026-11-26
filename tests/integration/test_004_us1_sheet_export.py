@@ -73,4 +73,3 @@ def test_004_ac_009_three_exports_overwrite_the_same_positions(
     assert fake_gateway.write_count == 3
     first = fake_gateway.writes[0]
     assert fake_gateway.writes == [first, first, first]
-

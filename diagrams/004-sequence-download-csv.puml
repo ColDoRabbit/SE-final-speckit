@@ -38,7 +38,7 @@ else 老師
     Buzz --> Service : 每題結果
     Service --> Controller : ExportContext
     Controller -> CsvBuilder : build(context)
-    CsvBuilder -> CsvBuilder : 每題一列、題組依 label 排序、標準 CSV 跳脫
+    CsvBuilder -> CsvBuilder : 每題一列、題組依 label 排序、標準 CSV 跳脫、\n公式開頭欄位前加 '
     CsvBuilder --> Controller : CsvDocument（UTF-8）
     Controller --> Panel : attachment：CSV 檔案
     Panel --> Teacher : 瀏覽器開始下載（AC-007）
