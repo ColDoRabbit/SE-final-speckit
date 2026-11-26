@@ -12,7 +12,7 @@ macOS／Linux：
 source .venv/bin/activate
 python -m pytest
 python -m ruff check .
-python -m mypy src tests scripts
+python -m mypy
 python scripts/verify_diagrams.py
 ```
 
@@ -22,7 +22,7 @@ Windows PowerShell：
 .venv\Scripts\Activate.ps1
 python -m pytest
 python -m ruff check .
-python -m mypy src tests scripts
+python -m mypy
 python scripts/verify_diagrams.py
 ```
 

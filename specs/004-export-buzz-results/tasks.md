@@ -21,12 +21,14 @@
 
 **Purpose**：建立 004 測試資料與可觀察的假 Google 寫入，先不修改正式匯出流程。
 
-- [ ] T001 在 `tests/support/fake_guided_notes_gateway.py` 新增 `write_fail_with`、`write_count` 與「失敗時不得加入 writes」行為，並在 `tests/unit/test_002_fake_gateway.py` 加回歸測試（Setup；支援 FR-005、FR-007、FR-008）
-- [ ] T002 [P] 在 `tests/support/export_helpers.py` 建立可重用的老師 session、已結束／進行中活動、QuestionSet、BuzzBoard winner 與單題／題組／未搶答測試資料工廠（Setup；支援 FR-001、FR-003～FR-005、FR-010～FR-012）
-- [ ] T003 [P] 在 `tests/unit/test_004_export_helpers.py` 加 helper 自我檢查，確認工廠產生相同 activity id、已記錄位置與完整 label（Setup；支援 FR-003、FR-004）
-- [ ] T004 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 Phase 1 checkpoint 記錄通過／失敗數；有任何失敗 MUST 先修正，不得進入 Phase 2（Setup；憲章 III）
+- [X] T001 在 `tests/support/fake_guided_notes_gateway.py` 新增 `write_fail_with`、`write_count` 與「失敗時不得加入 writes」行為，並在 `tests/unit/test_002_fake_gateway.py` 加回歸測試（Setup；支援 FR-005、FR-007、FR-008）
+- [X] T002 [P] 在 `tests/support/export_helpers.py` 建立可重用的老師 session、已結束／進行中活動、QuestionSet、BuzzBoard winner 與單題／題組／未搶答測試資料工廠（Setup；支援 FR-001、FR-003～FR-005、FR-010～FR-012）
+- [X] T003 [P] 在 `tests/unit/test_004_export_helpers.py` 加 helper 自我檢查，確認工廠產生相同 activity id、已記錄位置與完整 label（Setup；支援 FR-003、FR-004）
+- [X] T004 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 Phase 1 checkpoint 記錄通過／失敗數；有任何失敗 MUST 先修正，不得進入 Phase 2（Setup；憲章 III）
 
 **Checkpoint**：測試 fixture 可建立完整 004 情境，Fake gateway 可證明「有沒有真正嘗試寫入」。
+
+**Phase 1 結果（2026-11-26）**：`python -m pytest` → 612 passed、0 failed、1 warning（10.24 秒）；可進入 Phase 2。
 
 ---
 
@@ -133,7 +135,7 @@
 - [ ] T039 [P] 在 `tests/integration/test_004_no_secrets_in_logs.py` 檢查 permission、network、mismatch 錯誤的 log／response 不含 token、JSON key、完整 Google body 或內部堆疊（憲章 II、FR-008）
 - [ ] T040 在 `scripts/verify_diagrams.py` 將 `"004"` 加入 `ACTIVE_FEATURES`，依 verifier 結果同步修正圖表與 source；執行 `java -Djava.awt.headless=true -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 全量重生 PNG，確認每張寬高都小於 4096 px（Setup；憲章 VIII）
 - [ ] T041 [P] 在 `README.md` 補上搶答結束後寫回／CSV 操作、編輯者權限與「版面改動需新活動重匯」提醒；不得加入真實通行碼、金鑰路徑或帳戶內容（Setup；支援 FR-002、FR-007、FR-010）
-- [ ] T042 執行 `python -m pytest`、`python -m ruff check .`、`python -m mypy src tests scripts`、`python scripts/verify_diagrams.py` 與 `git diff --check`，把結果寫入本文件 Final checkpoint；任何失敗不得交付（Setup；憲章 III、VII、VIII）
+- [ ] T042 執行 `python -m pytest`、`python -m ruff check .`、`python -m mypy`、`python scripts/verify_diagrams.py` 與 `git diff --check`，把結果寫入本文件 Final checkpoint；任何失敗不得交付（Setup；憲章 III、VII、VIII）
 - [ ] T043 依 `specs/004-export-buzz-results/quickstart.md` 以 Google 試算表複製品手動驗證 AC-001～AC-011 與 SC-002、SC-003、SC-006，將活動代碼、成功題數／格數與 CSV 行數記錄於本文件，不記錄答案、通行碼或金鑰
 
 **Final Checkpoint**：自動化品質關卡全綠，真實複製品完成一次寫回與 CSV 下載，004 可以交付示範。
