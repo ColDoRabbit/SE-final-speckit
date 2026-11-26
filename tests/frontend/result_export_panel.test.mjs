@@ -65,6 +65,35 @@ test("CSV 下載處理中會阻止重複請求", async () => {
   assert.equal(button.disabled, false);
 });
 
+test("下載過程拋出例外時也會解除處理中狀態並顯示錯誤", async () => {
+  const nodes = new Map(
+    ["#result-export-sheet", "#result-download-csv", "#result-export-error", "#result-export-success"]
+      .map((selector) => [selector, {
+        hidden: true,
+        disabled: false,
+        textContent: "",
+        listener: null,
+        addEventListener(_type, listener) { this.listener = listener; },
+      }]),
+  );
+  const root = { hidden: true, querySelector: (selector) => nodes.get(selector) };
+  const shown = [];
+  const panel = mountResultExportPanel(root, {
+    request: () => Promise.resolve({ ok: true }),
+    download: () => Promise.reject(new TypeError("unexpected")),
+    showError: (_element, error) => shown.push(error),
+  });
+  panel.setActivity({ activity_id: "ended", results_available: true });
+
+  const button = nodes.get("#result-download-csv");
+  await button.listener();
+
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, "下載 CSV");
+  assert.equal(shown.at(-1).code, "INTERNAL_ERROR");
+  assert.equal(nodes.get("#result-export-success").hidden, true);
+});
+
 test("權限失敗保留 server details 且不留下舊成功摘要", () => {
   const error = {
     code: "SHEET_WRITE_DENIED",

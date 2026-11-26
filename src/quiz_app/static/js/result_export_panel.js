@@ -4,6 +4,13 @@ import { resultExportState } from "./view_state.js";
 
 const EXPORT_PATH = "/api/teacher/buzz/results/export";
 const CSV_PATH = "/api/teacher/buzz/results.csv";
+// download()／request() 本身不拋出例外；這是預期外錯誤的保底訊息，仍符合統一錯誤格式（憲章原則 I）。
+const UNEXPECTED_ERROR = {
+  code: "INTERNAL_ERROR",
+  message: "處理時發生預期外的錯誤，請重新整理頁面後再試。",
+  details: [],
+};
+
 export const EXPORT_SHEET_CONFIRM_MESSAGE =
   "這會修改原試算表；重複寫回會覆寫相同位置。若匯入後曾改動版面，請取消並重新建立活動、重新匯入後再搶答。確定要繼續嗎？";
 
@@ -64,9 +71,15 @@ export function mountResultExportPanel(root, api) {
     el.success.hidden = true;
     api.showError(el.error, null);
     render();
-    const result = await pending;
-    busy = false;
-    render();
+    let result;
+    try {
+      result = await pending;
+    } catch {
+      result = { ok: false, error: UNEXPECTED_ERROR };
+    } finally {
+      busy = false;
+      render();
+    }
     const reaction = resultExportReaction(result);
     if (reaction.error !== null) {
       api.showError(el.error, reaction.error);
@@ -84,9 +97,16 @@ export function mountResultExportPanel(root, api) {
     el.success.hidden = true;
     api.showError(el.error, null);
     render();
-    const result = await api.download(CSV_PATH);
-    busy = false;
-    render();
+    let result;
+    try {
+      result = await api.download(CSV_PATH);
+    } catch {
+      result = { ok: false, error: UNEXPECTED_ERROR };
+    } finally {
+      // 任何失敗都要解除處理中狀態，否則按鈕會一直停用（review nit）。
+      busy = false;
+      render();
+    }
     if (!result.ok) {
       api.showError(el.error, result.error);
       return;

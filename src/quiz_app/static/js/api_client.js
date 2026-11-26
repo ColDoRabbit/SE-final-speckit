@@ -63,7 +63,13 @@ function downloadFilename(response) {
   return match?.[1] ?? "download.csv";
 }
 
-/** 以 Bearer header 下載檔案；token 不放入 query string。 */
+// 觸發下載後延後釋放 blob URL：同步 revoke 時部分瀏覽器（如 Firefox、Safari）會取消下載。
+export const REVOKE_OBJECT_URL_DELAY_MS = 1000;
+
+/**
+ * 以 Bearer header 下載檔案；token 不放入 query string。
+ * 任何失敗（連線、讀取回應內容）都回傳統一錯誤，不拋出例外，讓呼叫端一定能解除處理中狀態。
+ */
 export async function download(
   path,
   {
@@ -71,6 +77,7 @@ export async function download(
     token = getToken(),
     documentRef = globalThis.document,
     urlApi = globalThis.URL,
+    scheduleFn = globalThis.setTimeout,
   } = {},
 ) {
   const headers = {};
@@ -96,14 +103,20 @@ export async function download(
     }
   }
 
-  const blob = await response.blob();
+  let blob;
+  try {
+    blob = await response.blob();
+  } catch {
+    // 回應內容讀到一半中斷（例如伺服器停止）：視為連線失敗，不建立檔案。
+    return { ok: false, status: response.status, error: NETWORK_ERROR };
+  }
   const filename = downloadFilename(response);
   const objectUrl = urlApi.createObjectURL(blob);
   const anchor = documentRef.createElement("a");
   anchor.href = objectUrl;
   anchor.download = filename;
   anchor.click();
-  urlApi.revokeObjectURL(objectUrl);
+  scheduleFn(() => urlApi.revokeObjectURL(objectUrl), REVOKE_OBJECT_URL_DELAY_MS);
   return { ok: true, status: response.status, filename, error: null };
 }
 
