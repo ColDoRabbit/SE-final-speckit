@@ -1,0 +1,82 @@
+@startuml 004-sequence-export-sheet
+' 子功能 004：寫回 Guided Notes — 時序圖
+' 對應需求：FR-001 ~ FR-009；AC-001 ~ AC-006、AC-008 ~ AC-010
+skinparam defaultFontName "Microsoft JhengHei"
+title 子功能 004：寫回 Guided Notes — 時序圖
+
+actor 老師 as Teacher
+boundary "ResultExportPanel" as Panel
+control "ResultExportController" as Controller
+control "RoleGuard <<001>>" as Guard
+control "ResultExportService" as Service
+database "ActivityRepository <<001／003>>" as Activities
+database "QuestionRepository <<002>>" as Questions
+database "BuzzRepository <<003>>" as Buzz
+entity "QuestionSet／Question／Blank <<002>>" as QuestionSet
+entity "QuestionResult／BlankAnswer <<003>>" as Results
+control "GuidedNotesGateway <<002>>" as Gateway
+database "原 Google 試算表" as Sheet
+
+Teacher -> Panel : 按「寫回 Guided Notes」
+Panel -> Teacher : 確認將修改原試算表並覆寫相同位置
+
+alt 老師取消（AC-008）
+  Teacher --> Panel : 取消
+  note over Panel,Controller
+    不發出 HTTP 要求，試算表不變（FR-002）
+  end note
+else 老師確認
+  Teacher --> Panel : 確認
+  Panel -> Controller : POST 寫回要求
+  Controller -> Guard : require_teacher(session)
+
+  alt 學生或身分無效（AC-006）
+    Guard --> Controller : FORBIDDEN／UNAUTHENTICATED
+    Controller --> Panel : 拒絕，不含匯出資料
+  else 老師身分
+    Guard --> Controller : session
+    Controller -> Service : export_to_sheet(session)
+    Service -> Activities : 取得目前活動與階段
+
+    alt 尚未結束或未曾開始（AC-005）
+      Activities --> Service : 不可匯出的活動
+      Service --> Controller : RESULTS_NOT_AVAILABLE
+      Controller --> Panel : 請先結束搶答
+    else 搶答已結束
+      Activities --> Service : 已結束活動
+      Service -> Questions : find_by_activity(activity_id)
+      Questions --> Service : QuestionSet
+      Service -> Buzz : find_by_activity(activity_id)
+      Buzz --> Service : BuzzBoard.results()
+      Service -> QuestionSet : 逐題取得 Blank(label, cell)
+      Service -> Results : 逐題取得 winner.answers(label, text)
+      Service -> Service : 以（題號、label）建立全部 CellWrite
+
+      alt 對應缺少、重複或不完整（AC-010）
+        Service --> Controller : EXPORT_DATA_MISMATCH
+        note over Service,Gateway
+          驗證未完成，不呼叫 gateway，不猜測或部分寫入（FR-004）
+        end note
+        Controller --> Panel : 顯示資料不一致與修正方式
+      else 對應完整
+        Service -> Gateway : write_cells(source, writes)
+        Gateway -> Sheet : 批次覆寫已搶答題目的已記錄位置
+
+        alt 沒有編輯權限（AC-004）
+          Sheet --> Gateway : 403
+          Gateway --> Service : SHEET_WRITE_DENIED＋服務帳戶提示
+          Service --> Controller : 寫入失敗
+          Controller --> Panel : 顯示如何授予編輯者
+        else 寫入成功（AC-001～AC-003、AC-009）
+          Sheet --> Gateway : 成功
+          Gateway --> Service : 完成
+          Service --> Controller : ExportSummary（題數、儲存格數）
+          Controller --> Panel : 寫回成功摘要
+          Panel --> Teacher : 顯示完成
+        end
+      end
+    end
+  end
+end
+
+@enduml

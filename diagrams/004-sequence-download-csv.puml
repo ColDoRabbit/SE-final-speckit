@@ -1,0 +1,48 @@
+@startuml 004-sequence-download-csv
+' 子功能 004：下載結果 CSV — 時序圖
+' 對應需求：FR-009 ~ FR-012；AC-006、AC-007
+skinparam defaultFontName "Microsoft JhengHei"
+title 子功能 004：下載結果 CSV — 時序圖
+
+actor 老師 as Teacher
+boundary "ResultExportPanel" as Panel
+control "ResultExportController" as Controller
+control "RoleGuard <<001>>" as Guard
+control "ResultExportService" as Service
+control "ResultCsvBuilder" as CsvBuilder
+database "ActivityRepository <<001／003>>" as Activities
+database "QuestionRepository <<002>>" as Questions
+database "BuzzRepository <<003>>" as Buzz
+
+Teacher -> Panel : 按「下載結果 CSV」
+Panel -> Controller : GET CSV
+Controller -> Guard : require_teacher(session)
+
+alt 非老師（AC-006）
+  Guard --> Controller : FORBIDDEN／UNAUTHENTICATED
+  Controller --> Panel : 拒絕
+else 老師
+  Guard --> Controller : session
+  Controller -> Service : export_context(session)
+  Service -> Activities : 取得活動與階段
+
+  alt 搶答尚未結束
+    Activities --> Service : 不可匯出的活動
+    Service --> Controller : RESULTS_NOT_AVAILABLE
+    Controller --> Panel : 請先結束搶答
+  else 搶答已結束
+    Activities --> Service : 已結束活動
+    Service -> Questions : 題目集與題目順序
+    Questions --> Service : QuestionSet
+    Service -> Buzz : BuzzBoard.results()
+    Buzz --> Service : 每題結果
+    Service --> Controller : ExportContext
+    Controller -> CsvBuilder : build(context)
+    CsvBuilder -> CsvBuilder : 每題一列、題組依 label 排序、標準 CSV 跳脫
+    CsvBuilder --> Controller : CsvDocument（UTF-8）
+    Controller --> Panel : attachment：CSV 檔案
+    Panel --> Teacher : 瀏覽器開始下載（AC-007）
+  end
+end
+
+@enduml
