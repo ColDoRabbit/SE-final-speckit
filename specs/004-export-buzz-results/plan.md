@@ -179,8 +179,8 @@ tests/
 
 | Phase | 內容 | 對應 |
 |-------|------|------|
-| 1 Setup | 新錯誤碼、export 測試 helper、Fake gateway 寫入失敗模式 | 憲章 I、III |
-| 2 Foundation | `ExportSummary`、`CsvDocument`、`ExportContext`、`ResultExportService.export_context` 與完整對應驗證 | FR-001、FR-003～FR-005、FR-009；AC-003、AC-005、AC-010 |
+| 1 Setup | export 測試 helper、Fake gateway 寫入失敗模式及其回歸測試 | Setup；憲章 III |
+| 2 Foundation | 004 錯誤碼、`ExportSummary`、`CsvDocument`、`ExportContext`、`ResultExportService.export_context` 與完整對應驗證 | FR-001、FR-003～FR-005、FR-008、FR-009；AC-003、AC-005、AC-010 |
 | 3 US-01（P1） | Google 寫入錯誤分流、`export_to_sheet`、POST 端點、確認框、成功摘要與重複寫回 | FR-001～FR-008；AC-001～AC-003、AC-008、AC-009、AC-011 |
 | 4 US-02（P1） | 學生／階段／權限契約與 UI 錯誤；確認無寫入副作用 | FR-001、FR-007～FR-009；AC-004～AC-006、AC-010、AC-011 |
 | 5 US-03（P2） | `ResultCsvBuilder`、CSV endpoint、授權 blob 下載與格式測試 | FR-009～FR-012；AC-006、AC-007 |
