@@ -150,6 +150,8 @@
 
 **自動化結果（2026-11-26）**：`.venv/bin/python -m pytest` → 654 passed、0 failed、1 warning（11.07 秒）；`ruff check .`、`mypy`、`verify_diagrams.py`、`git diff --check` 均通過。PlantUML 以暫存 Java 21 全量重生，所有 PNG 寬高皆小於 4096 px。T043 等待以 Google 試算表複製品進行真實手動驗證。
 
+**真實複製品部分驗證（2026-11-26）**：活動代碼 `448863`；成功題數 2、寫入儲存格 3、CSV 5 行（含標題列）。已確認進行中 POST 為 409、學生 POST 為 403、連續 3 次寫回摘要與位置一致，並從 Google Sheets 讀回確認題組 2 格、單題 1 格及未搶答題空白；原始範例未修改。T043 尚待在複製品上以 UI 暫時把服務帳戶改為檢視者再恢復編輯者，完成 AC-004／AC-011 的真實權限切換與畫面操作檢查後才能勾選。
+
 ---
 
 ## Dependencies & Execution Order
