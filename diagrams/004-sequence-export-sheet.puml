@@ -67,6 +67,11 @@ else 老師確認
           Gateway --> Service : SHEET_WRITE_DENIED＋服務帳戶提示
           Service --> Controller : 寫入失敗
           Controller --> Panel : 顯示如何授予編輯者
+        else Google 暫時無法寫入
+          Sheet --> Gateway : 逾時／5xx
+          Gateway --> Service : SHEET_WRITE_UNAVAILABLE
+          Service --> Controller : 寫入失敗
+          Controller --> Panel : 顯示稍後重試
         else 寫入成功（AC-001～AC-003、AC-009）
           Sheet --> Gateway : 成功
           Gateway --> Service : 完成

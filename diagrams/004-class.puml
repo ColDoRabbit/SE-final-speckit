@@ -59,6 +59,7 @@ package "domain" {
   enum ErrorCode <<001 擴充>> {
     EXPORT_DATA_MISMATCH
     SHEET_WRITE_DENIED
+    SHEET_WRITE_UNAVAILABLE
   }
   class DomainError <<001>>
   class ValidationError <<001>>
@@ -81,7 +82,6 @@ package "services" {
     + build(context: ExportContext): CsvDocument
   }
 
-  class RoleGuard <<001>>
 }
 
 package "repositories（僅記憶體）" {
@@ -113,7 +113,7 @@ CsvDocument ..> QuestionResult : 每題一列
 DomainError --> ErrorCode
 DomainError o-- ValidationError
 
-ResultExportService --> RoleGuard : 老師身分
+ResultExportService --> Session : 再次確認 TEACHER
 ResultExportService --> ActivityRepository : 已結束且曾開始
 ResultExportService --> QuestionRepository : 來源、題目、Blank.cell
 ResultExportService --> BuzzRepository : BuzzBoard.results()
