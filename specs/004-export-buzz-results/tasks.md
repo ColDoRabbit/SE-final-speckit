@@ -38,15 +38,17 @@
 
 **⚠️ CRITICAL**：此階段完成前不可開始任何 user story endpoint 或 UI。
 
-- [ ] T005 [P] 在 `tests/unit/test_004_error_codes.py` 先寫 3 個錯誤碼契約測試；在 `tests/unit/test_004_result_export_service.py` 先寫 `export_context` 與 `build_writes` 失敗測試：題號、題型、blank label、answer label、winner activity/question、重複 cell 任一不一致皆為 `EXPORT_DATA_MISMATCH`，且 gateway 呼叫數為 0（FR-003～FR-005、FR-008、FR-009；AC-010）
-- [ ] T006 [P] 在 `src/quiz_app/domain/exports.py` 建立 frozen `ExportSummary` 與 `CsvDocument`：summary 僅含 `activity_id`、兩個目標名稱、非負題數／儲存格數；CSV filename 為 `buzz-results-{六位數 join_code}.csv`、content 為不含 BOM 的 Unicode 文字（FR-008、FR-010、FR-012）
-- [ ] T007 在 `src/quiz_app/domain/errors.py` 新增 `EXPORT_DATA_MISMATCH`、`SHEET_WRITE_DENIED`、`SHEET_WRITE_UNAVAILABLE` 與 `_ERROR_SPECS`，同步更新模組註解中的錯誤碼數量（FR-007、FR-008；AC-004、AC-010）
-- [ ] T008 在 `src/quiz_app/services/result_export_service.py` 建立 frozen `ExportContext` 與同步 `export_context(session)`：再次檢查 `session.role is TEACHER`、最新活動存在且 `status == ENDED and started_at is not None`、三個 repository 使用相同 activity id（FR-001、FR-009）
-- [ ] T009 在 `src/quiz_app/services/result_export_service.py` 實作純 `_build_writes(question_set, results)`：完整驗證後依 `Question.blanks` 順序回傳 `CellWrite`；winner 為空不產生 write；不得讀取 `QuestionSet.writable`（FR-003～FR-005、FR-007；R-31）
-- [ ] T010 在 `src/quiz_app/main.py` 的 `AppContainer`／`build_container` 組裝 `ResultExportService`，沿用同一組 Activity／Question／Buzz repositories 與 GuidedNotesGateway（FR-001、FR-003、FR-009）
-- [ ] T011 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 Phase 2 checkpoint 記錄完整通過數，確認 001～003 無回歸；有任何失敗不得進入 US1（Setup；憲章 III）
+- [X] T005 [P] 在 `tests/unit/test_004_error_codes.py` 先寫 3 個錯誤碼契約測試；在 `tests/unit/test_004_result_export_service.py` 先寫 `export_context` 與 `build_writes` 失敗測試：題號、題型、blank label、answer label、winner activity/question、重複 cell 任一不一致皆為 `EXPORT_DATA_MISMATCH`，且 gateway 呼叫數為 0（FR-003～FR-005、FR-008、FR-009；AC-010）
+- [X] T006 [P] 在 `src/quiz_app/domain/exports.py` 建立 frozen `ExportSummary` 與 `CsvDocument`：summary 僅含 `activity_id`、兩個目標名稱、非負題數／儲存格數；CSV filename 為 `buzz-results-{六位數 join_code}.csv`、content 為不含 BOM 的 Unicode 文字（FR-008、FR-010、FR-012）
+- [X] T007 在 `src/quiz_app/domain/errors.py` 新增 `EXPORT_DATA_MISMATCH`、`SHEET_WRITE_DENIED`、`SHEET_WRITE_UNAVAILABLE` 與 `_ERROR_SPECS`，同步更新模組註解中的錯誤碼數量（FR-007、FR-008；AC-004、AC-010）
+- [X] T008 在 `src/quiz_app/services/result_export_service.py` 建立 frozen `ExportContext` 與同步 `export_context(session)`：再次檢查 `session.role is TEACHER`、最新活動存在且 `status == ENDED and started_at is not None`、三個 repository 使用相同 activity id（FR-001、FR-009）
+- [X] T009 在 `src/quiz_app/services/result_export_service.py` 實作純 `_build_writes(question_set, results)`：完整驗證後依 `Question.blanks` 順序回傳 `CellWrite`；winner 為空不產生 write；不得讀取 `QuestionSet.writable`（FR-003～FR-005、FR-007；R-31）
+- [X] T010 在 `src/quiz_app/main.py` 的 `AppContainer`／`build_container` 組裝 `ResultExportService`，沿用同一組 Activity／Question／Buzz repositories 與 GuidedNotesGateway（FR-001、FR-003、FR-009）
+- [X] T011 執行 `python -m pytest`，在 `specs/004-export-buzz-results/tasks.md` 的 Phase 2 checkpoint 記錄完整通過數，確認 001～003 無回歸；有任何失敗不得進入 US1（Setup；憲章 III）
 
 **Checkpoint**：任何 user story 都能取得同一份、已驗證且不含錯配的 `ExportContext`；錯配時尚未發生外部副作用。
+
+**Phase 2 結果（2026-11-26）**：`python -m pytest` → 626 passed、0 failed、1 warning（10.34 秒）；`ruff check src tests scripts` 與 `mypy` 均通過，可進入 US1。
 
 ---
 
