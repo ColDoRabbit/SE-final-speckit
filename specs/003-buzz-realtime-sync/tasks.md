@@ -473,3 +473,183 @@ Task: "T008 撰寫儲存單元測試，檔案：tests/unit/test_003_repositories
 - 學生端的任何資料在搶答結束前都不得含答案；新增學生可見的欄位時，必須同時更新 T033 的掃描測試（research R-25）。
 - 若實作時發現圖表需要調整，必須同步更新 `.puml` 並以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"`
   重新產生 PNG（憲章原則 VIII）。
+
+---
+
+## Phase 9: 2026-11-29 需求修正（學生看不到其他組的作答狀況）
+
+**取代的既有任務**：T025～T033、T050（原任務的文字與勾選保留為歷史紀錄，行為以本 Phase 為準）。
+
+**來源**：spec Clarifications Session 2026-11-29；research R-37；plan「2026-11-29 需求修正」；contracts 與
+data-model 的 2026-11-29 修正；`diagrams/003-*.puml`（已更新並重新產生 PNG）。
+
+**Goal**: 搶答進行中，學生不能透過任何畫面、回應或推播得知其他組是否作答、某題是否已被搶答或由哪一組搶到；
+已被搶答的題目仍可送出，每組每題一次；伺服器保存每一筆有效作答與收到的順序，每題第一筆為搶答成功；老師總覽
+依收到順序列出所有作答；搶答結果與 004 的寫回、CSV 只用搶答成功的作答。
+
+**Independent Test**: 第二組送出第 1 題後，第一組學生沒有收到任何事件、作答表（含 `version`）完全不變，仍可
+送出第 1 題並得到與第二組相同的回應；學生在搶答結束前收到的所有推播與回應都沒有其他組的作答資訊；老師總覽
+依序列出兩組並只標示第二組搶答成功；結束後結果只含第二組。
+
+**現況**：本 Phase 開始前，`python -m pytest` 有 9 個預期中的失敗（3 個錯誤碼契約測試、6 個圖表一致性測試），
+原因是文件與類別圖已改為新設計、程式尚未修改；本 Phase 完成時必須全部通過。依憲章原則 III，開發者已同意
+在這 9 個預期中的失敗下開始本 Phase（2026-11-29）；Phase 9 完成且 `python -m pytest` 全部通過前，本分支
+（`fix/003-hide-other-groups-status`）不合併到 main。
+
+### 測試（先改、確認失敗）
+
+- [ ] T056 [P] [US3] 新增其他組作答資訊的掃描工具，檔案：tests/support/buzz_helpers.py、tests/unit/test_003_buzz_helpers.py
+  （FR-012、FR-013；SC-003；research R-37）：`find_status_leaks(data, other_group_names)` 遞迴掃描資料，回報出現的
+  `taken`、`winner_group_name`、`winner`、`submissions`、`is_winner` 欄位，以及任何等於或包含其他組組別名稱的字串，
+  路徑格式與 `find_answer_leaks` 相同（例如 `$.questions[0].winner_group_name`）；單元測試涵蓋：乾淨資料回傳空清單、
+  每種欄位都被找到、巢狀清單與字典、組別名稱出現在字串中也被找到。
+- [ ] T057 [P] [US2] 改寫 `BuzzBoard` 單元測試，檔案：tests/unit/test_003_buzz_board.py（FR-008 ~ FR-010、FR-013 ~ FR-015、
+  FR-017；AC-002、AC-029 ~ AC-031；data-model）：
+  - `record`：其他組送出已有作答的題目 → 保存並排在後面、`version + 1`，不拋出錯誤；同組再送同一題 →
+    `ALREADY_SUBMITTED`，不保存、`version` 不變。
+  - `winner_of(n)` 為該題第一筆，之後再保存其他組的作答也不改變；`submissions_of(n)` 的順序與 `sequence` 一致。
+  - `group_version(group_id)` 開始時為 1、本組每次送出加 1、**其他組送出時不變**。
+  - `next_sequence()` 計算所有有效作答（含未搶答成功者）。
+  - `to_progress_payload(group_id)` 的鍵**完全等於** `{activity_id, version, questions}`，每題的鍵**完全等於**
+    `{number, blank_labels, submitted}`；`version == group_version(group_id)`；同一份總覽對不同組產生不同內容，
+    且其中不出現其他組的資訊（以 T056 的 `find_status_leaks` 檢查）。
+  - `to_board_payload()` 每題保留 `taken`、`winner_group_name`、`winner`，新增 `submissions`（依 `sequence` 排序，
+    每筆含 `is_winner`，只有第一筆為 `true`），`winner` 等於第一筆去掉 `is_winner`。
+  - `results()`／`to_result_payload()` 只含每題第一筆，未搶答成功的作答（以標記字串檢查）不出現（AC-031）。
+- [ ] T058 [P] 更新錯誤碼測試，檔案：tests/unit/test_003_error_codes.py、tests/unit/test_002_error_codes.py
+  （FR-019；contracts/http-api.md；research R-28、R-37）：003 新增的錯誤碼清單移除 `QUESTION_ALREADY_TAKEN`，共 11 個，
+  與 contracts 錯誤碼表逐字相同；`ALREADY_SUBMITTED` 的訊息為「本組已送出這一題，答案不能修改；請選擇其他題目作答。」；
+  `test_002_error_codes.py` 的 `CODES_ADDED_BY_003` 改為 11。
+- [ ] T059 [P] [US2] 改寫服務層單元測試，檔案：tests/unit/test_003_buzz_service.py、tests/unit/test_003_activity_service.py
+  （FR-010、FR-011、FR-013；research R-24、R-37）：
+  - `submit` 成功時發布 `buzz.progress` 恰好一次，對象為 `Audience(activity_id, role=STUDENT, group_id=送出者的組別)`，
+    payload 為該組的 `to_progress_payload`；發布 `buzz.board`（老師）恰好一次；其他組送出已被搶答的題目也成功。
+  - 回應所需的 `version` 為送出者組別的 `group_version`。
+  - `get_sheet` 只含本組（`submitted`）且 `version` 為組別 version；`progress_events(session)` 對學生只回傳自己組別的
+    `buzz.progress`，對老師回傳 `buzz.board`。
+  - `start_buzz` 對活動的**每一組**各發布一次 `buzz.progress`（`Audience` 含該組 `group_id`），不再發布不帶 `group_id`
+    的學生事件。
+- [ ] T060 [P] [US2] 改寫 US2 整合測試，檔案：tests/integration/test_003_us2_submit.py（FR-005 ~ FR-013；AC-002、AC-004、
+  AC-012 ~ AC-017、AC-028、AC-029）：
+  - AC-002：第一組、第二組先後送出第 1 題 → 兩者都是 200 `{question_number: 1, status: "SUBMITTED", version: 2}`。
+  - AC-013：同組另一名學生的 WebSocket 收到 `buzz.progress`，第 3 題 `submitted == true`，payload 沒有
+    `winner_group_name`、`taken`。
+  - AC-015：只有空白或 201 字被拒後，該組這一題仍為 `submitted == false`。
+  - AC-016：`GET /api/buzz/sheet` 每題只有題號、子填空編號與 `submitted`。
+  - AC-017：本組已送出再送 → 409 `ALREADY_SUBMITTED`，訊息為新訊息，原答案不變（以老師總覽驗證）。
+  - AC-029：第一組送出第 1 題後，第二組送出前 `GET /api/buzz/sheet` 第 1 題仍為 `submitted == false`；第二組送出得到
+    200，回應與第一組送出時的回應相同；老師總覽第 1 題的 `submissions` 依序為第一組、第二組。
+  - 移除所有 `QUESTION_ALREADY_TAKEN`、`OWN_GROUP_WON` 與「已被第一組搶答」的斷言。
+- [ ] T061 [P] [US2] 改寫併發測試，檔案：tests/integration/test_003_concurrency.py（FR-008 ~ FR-010；AC-003、AC-012；SC-002；
+  research R-23）：6 組同時送出第 r 題、共 20 輪：每輪 6 個都是 200 且 `status == "SUBMITTED"`；老師總覽該題有 6 筆
+  `submissions`，`sequence` 互不重複且依序排列，只有第一筆 `is_winner`；結束搶答後 `GET /api/buzz/results` 的
+  搶答成功組別與第一筆相同。同一組 3 名學生同時送出同一題：恰好一個 200、其餘為 409 `ALREADY_SUBMITTED`，
+  該組在該題只有一筆作答（AC-012）。
+- [ ] T062 [P] [US3] 撰寫「學生在結束前收到的推播與回應都沒有其他組的作答資訊」測試，檔案：
+  tests/integration/test_003_us3_visibility.py（FR-011 ~ FR-013；AC-018、AC-023、AC-029；SC-003；research R-25、R-37）：
+  - **推播**：第一組、第三組學生從開始搶答起持續連線；第二組送出第 1 題後，第一組學生再送出第 2 題，第一組學生收到
+    的**下一則**訊息必須是自己組別第 2 題的 `buzz.progress`（證明第二組送出時沒有任何事件送到第一組）；第三組學生
+    以同樣方式確認沒有收到第二組造成的任何事件。
+  - **作答表**：第一組的 `GET /api/buzz/sheet` 在第二組送出前後完全相同（含 `version`）。
+  - **回應**：搶答成功的組與未搶答成功的組收到的送出回應，除 `question_number` 與組別 `version` 外完全相同。
+  - **全面掃描**：從開始搶答到結束前，每名學生收到的所有 WebSocket 訊息、`GET /api/buzz/sheet`、送出成功與失敗的
+    回應（含 `ALREADY_SUBMITTED`、`INCOMPLETE_ANSWER`）、`GET /api/sessions/me`、`GET /api/buzz/results` 的 409 回應，
+    以 `find_status_leaks`（其他組的組別名稱）與 `find_answer_leaks`（各組的答案標記）掃描皆為空。
+  - **中途加入**（AC-023）：第一、二組都送出第 1 題後，新學生加入第三組，作答表與連線快照第 1 題為
+    `submitted == false`，掃描皆為空。
+  - **對照組**：同一場活動的老師總覽含 `submissions` 與各組組別名稱，證明掃描方法有效。
+- [ ] T063 [P] [US4] 改寫老師總覽整合測試，檔案：tests/integration/test_003_us4_board.py（FR-014；AC-020、AC-021、AC-030）：
+  AC-030：第二組、第一組、第三組依序送出第 4 題 → `GET /api/teacher/buzz/board` 與老師的 `buzz.board` 推播中，第 4 題
+  `submissions` 依序為第二組、第一組、第三組（含答案），只有第二組 `is_winner`；AC-020：每筆有效作答都推播
+  `buzz.board`；AC-021：重新整理後仍取得同樣的 `submissions`。
+- [ ] T064 [P] [US5] 補充結果與重新整理的整合測試，檔案：tests/integration/test_003_us5_sync_results.py（FR-003、FR-015、
+  FR-016；AC-022、AC-023、AC-031）：AC-031：第一組、第二組依序送出第 1 題（答案含不同標記）→ 結束後學生
+  `GET /api/buzz/results` 與老師總覽的 `winner` 只有第一組，第二組的標記不出現在結果中；AC-022：進行中重新整理後
+  的連線快照只含自己組別的 `buzz.progress`。
+- [ ] T065 [P] 補充 004 的回歸測試，檔案：tests/support/export_helpers.py、tests/integration/test_004_us1_sheet_export.py、
+  tests/integration/test_004_us3_csv.py（003 FR-016、AC-031；004 FR-003、FR-011）：`prepare_export_scenario` 新增可選參數，
+  在搶答成功的作答之後再保存其他組對同一題的作答；寫回只送出搶答成功的答案（gateway 收到的 `CellWrite` 不含其他組的
+  標記），CSV 該題也只含搶答成功的組別與答案。
+- [ ] T066 [US2] 更新契約測試，檔案：tests/contract/test_003_buzz_contract.py（contracts/http-api.md、websocket.md）：
+  `POST /api/buzz/answers` 成功回應的鍵完全等於 `{question_number, status, version}` 且 `status == "SUBMITTED"`；
+  `GET /api/buzz/sheet` 每題的鍵完全等於 `{number, blank_labels, submitted}`，另含 `own_group_name`、`status`；
+  `buzz.progress` payload 每題的鍵相同；`GET /api/teacher/buzz/board` 每題含 `submissions`，每筆的鍵完全等於
+  `{group_id, group_name, nickname, answers, received_at, sequence, is_winner}`。
+- [ ] T067 [P] 更新成功標準測試，檔案：tests/integration/test_003_sc_005_rejections.py、tests/integration/test_003_sc_001_sync_scale.py
+  （SC-001、SC-004、SC-005）：SC-005 的參數移除「已被其他組搶答」，「本組已搶答成功」改為「本組已送出這一題」，並新增
+  斷言：送出其他組已搶答的題目會產生作答紀錄（不是被拒絕的情境）；SC-004：送出後推播在 5 秒內到達老師與**同組**
+  學生，其他組學生不收到。
+- [ ] T068 [P] [US2] 改寫前端純函式的 Node 測試，檔案：tests/frontend/view_state.test.mjs（FR-011、FR-013、FR-014、FR-016；
+  AC-013、AC-020、AC-030、AC-031；research R-29）：`answerSheetRows` 的狀態只有「未作答」「已送出」，只有已送出的題目
+  不可送出，輸出中不出現「本組搶答成功」或「已被」；送出成功訊息為「本組已送出，結果於搶答結束後公布」；
+  `mergeProgress` 以 `submitted` 合併且不倒退；`boardRows` 每題依收到順序列出所有作答，第一筆標示「搶答成功」；
+  `groupSummaryRows` 列出每組已送出的題號並標示搶答成功的題號；搶答結束後老師畫面只列每題的 `winner`。
+
+### 實作
+
+- [ ] T069 [US2] 修改作答總覽，檔案：src/quiz_app/domain/buzz.py（FR-008 ~ FR-010、FR-013 ~ FR-015、FR-017；data-model；
+  research R-23、R-37）：`_winners` 改為 `_submissions: dict[int, list[Submission]]`；`record` 只在同組已送出時拋出
+  `ALREADY_SUBMITTED`，否則加到該題清單最後並 `version + 1`（**同步、不含 `await`**）；`winner_of` 回傳第一筆；新增
+  `submissions_of`、`group_version`；`next_sequence` 計算所有有效作答；`results` 使用 `winner_of`；
+  `to_progress_payload(group_id)` 每題只有 `number`、`blank_labels`、`submitted`，`version` 為組別 version；
+  `to_board_payload` 每題新增 `submissions`（`to_board_entry()` 加 `is_winner`）。
+- [ ] T070 [P] 修改錯誤碼，檔案：src/quiz_app/domain/errors.py（FR-019；contracts）：移除 `QUESTION_ALREADY_TAKEN`；
+  `ALREADY_SUBMITTED` 的訊息改為「本組已送出這一題，答案不能修改；請選擇其他題目作答。」。
+- [ ] T071 [US2] 修改服務層，檔案：src/quiz_app/services/buzz_service.py、src/quiz_app/services/activity_service.py（FR-010、
+  FR-011、FR-013；research R-24、R-37）：`submit` 成功後以 `Audience(activity_id, role=STUDENT, group_id=送出者的組別)`
+  發布該組的 `buzz.progress`，再發布 `buzz.board`；`get_sheet` 與 `progress_events` 只產生學生自己組別的內容；
+  `start_buzz` 對每一組各發布一次 `buzz.progress`。
+- [ ] T072 [US2] 修改送出端點與回應模型，檔案：src/quiz_app/api/buzz_controller.py、src/quiz_app/api/schemas.py（FR-011；
+  contracts/http-api.md）：成功回應為 `{question_number, status: "SUBMITTED", version: 送出者組別的 group_version}`，
+  不論是否搶答成功都相同。
+- [ ] T073 [P] [US2] 修改畫面狀態純函式，檔案：src/quiz_app/static/js/view_state.js（FR-011、FR-013、FR-014、FR-016；
+  research R-29）：`answerSheetRows`、`mergeProgress` 改用 `submitted`；新增送出成功訊息常數；`boardRows` 列出所有作答
+  並標示搶答成功；`groupSummaryRows` 改為每組已送出與搶答成功的題號；`buzzControlState` 的進行中提示不再使用
+  「已被搶答」的說法；**不新增函式**：搶答結束後老師畫面沿用既有的 `resultRows`（由呼叫端把總覽每題的 `winner`
+  整理成與 `GET /api/buzz/results` 相同的格式，見 T075）。
+- [ ] T074 [US2] 修改學生作答表，檔案：src/quiz_app/static/js/answer_sheet_view.js、src/quiz_app/static/js/group_waiting_view.js
+  （FR-011、FR-013；AC-013、AC-029）：送出成功後把該題標為 `submitted: true` 並顯示「本組已送出，結果於搶答結束後公布」；
+  只有本組已送出的題目停用輸入與送出；不再顯示任何其他組的狀態。
+- [ ] T075 [US4] 修改老師總覽，檔案：src/quiz_app/static/js/buzz_control_panel.js、src/quiz_app/static/js/buzz_result_view.js
+  （FR-014、FR-016；AC-020、AC-021、AC-030、AC-031）：進行中每題依收到順序列出所有作答並標示「搶答成功」；搶答結束後
+  把總覽每題的 `winner` 整理成與學生結果（`GET /api/buzz/results`）相同的格式
+  `{number, kind, winner_group_name, answers}`，再以既有的 `resultRows` 產生表格，**不新增函式**，內容與學生的搶答
+  結果相同；確認 `buzz_result_view.js` 仍只使用結果資料。
+
+### 收尾
+
+- [ ] T076 執行 `python scripts/verify_diagrams.py`，直到輸出「圖表與程式一致」（憲章原則 VIII）：類別圖已依 research R-37
+  更新；若仍有差異，修正程式或更新 `.puml` 並以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"` 重新產生 PNG
+  （寬高 ≤ 4096 px）。
+- [ ] T077 執行 `ruff check .`、`ruff format --check .`、`mypy` 並修正所有問題（憲章原則 VII）。
+- [ ] T078 [P] 更新 README，檔案：README.md：子功能 003 的說明改為「搶答進行中，學生只看得到本組每一題是否已送出，看不到
+  其他組的作答狀況與任何答案；已被搶答的題目仍可送出，結果於搶答結束後公布」。
+- [ ] T079 依修正後的 quickstart 手動驗證，檔案：specs/003-buzz-realtime-sync/checklists/quickstart-validation.md（AC-013、
+  AC-018、AC-023、AC-029 ~ AC-031；SC-003）：新增「需求修正後驗證（2026-11-29）」一欄，記錄開發者實際操作情境 1 ~ 13
+  的結果，特別是情境 4、5、8、11；只填開發者提供的結果，未操作的標示「未驗證」。
+- [ ] T080 更新最終回報，檔案：specs/003-buzz-realtime-sync/checklists/test-report.md、specs/003-buzz-realtime-sync/checklists/requirements.md
+  （憲章原則 III、VI）：記錄 `python -m pytest` 的指令與通過／失敗數量；AC 對應表加入 AC-030、AC-031，更新 AC-002、AC-003、
+  AC-012、AC-013、AC-017、AC-018、AC-029 的測試名稱；錯誤碼數改為 11；requirements.md 的 Notes 補上 2026-11-29 修正與
+  AC-030、AC-031。
+
+**Checkpoint**: 執行 Phase 關卡指令並回報結果（必須全部通過，包含本 Phase 開始前的 9 個預期失敗）。
+
+### Phase 9 的相依與平行
+
+- 依賴 Phase 1 ~ 8 已完成的程式；測試先改並確認失敗（T056 ~ T068），再實作（T069 ~ T075），最後收尾（T076 ~ T080）。
+- T056 先於 T057、T062（兩者使用 `find_status_leaks`）。
+- 實作順序：T069 → T071 → T072；T070 可與 T069 平行；前端 T073 → T074、T075，可與後端平行。
+- 同一檔案的任務依編號循序進行：
+  - `src/quiz_app/domain/buzz.py`：T069
+  - `src/quiz_app/services/buzz_service.py`、`src/quiz_app/services/activity_service.py`：T071
+  - `src/quiz_app/api/schemas.py`、`src/quiz_app/api/buzz_controller.py`：T072
+  - `src/quiz_app/static/js/view_state.js`：T073 → T074、T075（兩者使用 T073 的函式）
+- 平行範例：
+
+```text
+Task: "T057 改寫 BuzzBoard 單元測試，檔案：tests/unit/test_003_buzz_board.py"
+Task: "T058 更新錯誤碼測試，檔案：tests/unit/test_003_error_codes.py、tests/unit/test_002_error_codes.py"
+Task: "T061 改寫併發測試，檔案：tests/integration/test_003_concurrency.py"
+Task: "T063 改寫老師總覽整合測試，檔案：tests/integration/test_003_us4_board.py"
+Task: "T068 改寫前端純函式的 Node 測試，檔案：tests/frontend/view_state.test.mjs"
+```
