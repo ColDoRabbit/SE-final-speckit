@@ -111,3 +111,49 @@ quickstart 情境 10 手動驗證（[quickstart-validation.md](quickstart-valida
   判定路徑以 `test_003_atomicity.py` 檢查同步、不含 `await`。
 - **原則 VIII（圖表）**：`verify_diagrams.py` 已啟用 003，類別圖雙向一致；組件圖 PNG 4036×997、類別圖
   2492×2493、三張時序圖皆未超過 4096 px。
+
+## 2026-11-29 需求修正後（tasks Phase 9、T080）
+
+**分支**：`fix/003-hide-other-groups-status`；依 spec Clarifications Session 2026-11-29、research R-37。上方
+2026-11-25 的紀錄保留為修正前的歷史紀錄，以本節為準。
+
+```text
+======================= 697 passed, 1 warning in 11.89s =======================
+```
+
+- **通過 697、失敗 0、略過 0**（Windows 11，Python 3.14.3）。Phase 9 開始前為 680 個測試，其中 9 個為預期中的
+  失敗（文件與類別圖已改為新設計、程式尚未修改，開發者已同意）；Phase 9 完成後全部通過，新增 17 個 pytest 測試。
+- **前端**：`node --test` 共 71 個（Phase 9 前 67 個）。
+- 各類 pytest 測試數：單元 439、整合 196、契約 61、前端 1（內含 71 個 Node 測試）。
+
+| 指令 | 結果 |
+|------|------|
+| `ruff check .` | All checks passed! |
+| `ruff format --check .` | 186 files already formatted |
+| `mypy`（strict） | Success: no issues found in 50 source files |
+| `python scripts/verify_diagrams.py`（`ACTIVE_FEATURES = ("001", "002", "003", "004")`） | 圖表與程式一致 |
+
+### 驗收準則對應的變更
+
+| AC | 內容（修正後） | 測試 | 檔案 |
+|----|----------------|------|------|
+| AC-002 | 兩組先後送出同一題都成功，第一組為搶答成功 | `ac_002_first_group_wins` | us2 |
+| AC-003 | 6 組同時送出都成功、只有一組搶答成功，老師總覽與結果一致 | `ac_003_six_groups_twenty_rounds_one_winner_each` | con |
+| AC-012 | 同組多人同時送出只採計一筆，其他人「本組已送出這一題」 | `ac_012_same_group_members_at_once` | con |
+| AC-013 | 同組成員 5 秒內看到該題「已送出」 | `ac_013_teammate_sees_own_group_submitted` | us2 |
+| AC-017 | 本組已送出再送被拒、答案不變 | `ac_017_own_group_cannot_change_answer` | us2 |
+| AC-018 | 學生收到的推播與回應沒有其他組的作答資訊；其他組送出時沒有任何推播 | `ac_018_student_receives_no_answers`、`ac_018_other_groups_submissions_do_not_change_the_sheet`（對照組 `control_group_proves_the_scan_works`） | us3 |
+| AC-023 | 中途加入只看到本組「未作答／已送出」 | `ac_023_late_joiner_sees_only_own_group`、`ac_023_late_joiner_sees_current_state` | us3、us5 |
+| AC-029 | 已被搶答的題目照常送出，回應與搶答成功者相同 | `ac_029_other_group_can_still_submit_a_won_question`、`ac_029_winner_and_loser_get_identical_responses` | us2、us3 |
+| AC-030 | 老師總覽依收到順序列出所有作答，只有第一筆搶答成功 | `ac_030_teacher_sees_every_submission_in_received_order`；`boardRows：每題依收到順序列出所有作答…` | us4、node |
+| AC-031 | 結果只含搶答成功的作答（含 004 的寫回與 CSV） | `ac_031_results_only_contain_the_winner`；`test_004_writes_only_the_winning_answers`、`test_004_csv_contains_only_the_winning_answers` | us5、004 |
+
+**31 條驗收準則都有至少一個自動化測試**。其他 AC 的測試名稱不變。
+
+- **原則 I（錯誤訊息）**：003 的錯誤碼改為 11 個（移除 `QUESTION_ALREADY_TAKEN`），`test_003_error_codes.py`
+  仍逐字比對契約；`ALREADY_SUBMITTED` 的訊息只提及本組。
+- **SC-003**：`find_status_leaks`（`tests/support/buzz_helpers.py`）掃描學生端資料中其他組的作答資訊；
+  SC-004 另檢查其他組學生不會收到送出者的推播（`test_003_sc_001_sync_scale.py`）。
+- **SC-005**：被拒情境改為 8 種（移除「已被其他組搶答」），並確認送出其他組已搶答的題目會產生作答紀錄。
+- **原則 VIII（圖表）**：003 的五張圖表已依 R-37 更新並重新產生 PNG（組件圖 4000×982、類別圖 2552×2529，
+  皆未超過 4096 px），`verify_diagrams.py` 雙向一致。

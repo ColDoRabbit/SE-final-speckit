@@ -181,7 +181,7 @@
   搶答成功的題號；尚未送出者顯示「尚未送出任何題目」，AC-021）。結束後改為只顯示每題搶答成功的作答，即搶答
   結果（FR-016）。
 - 顯示邏輯放在 `view_state.js` 的純函式並以 `node --test` 測試：`shouldEndBuzz(confirmFn)`（AC-010：確認框取消時
-  不送出結束請求）、`answerSheetRows(progress, ownGroupName)`、
+  不送出結束請求）、`answerSheetRows(progress)`（2026-11-29 起只需本組的作答表）、
   `buzzControlState(activity, questionSet, board)`、`boardRows(board)`、`groupSummaryRows(board)`、`resultRows(result)`，
   以及調整後的 `waitingViewReaction`。
 - 套用推播前一律比對 version（R-24）；送出成功後以 HTTP 回應立即更新該題，等推播到達時因 version 不較新而略過。
