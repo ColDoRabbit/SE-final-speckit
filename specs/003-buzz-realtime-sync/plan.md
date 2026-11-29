@@ -68,7 +68,7 @@
 | V. 不硬編碼位置 | 本子功能不讀寫試算表；結果以子填空編號對應 002 依內容定位的填空位置，供 004 寫回（R-27） | ✅（不適用） | ✅ |
 | VI. 可追溯性 | spec 的 FR／AC 已編號；contracts 的檢查順序表標註 AC；tasks 將標註 FR／AC | ✅ | ✅ |
 | VII. 程式碼風格 | 沿用 001：snake_case、型別標註、`mypy --strict`；JS camelCase；文件繁體中文、識別字英文 | ✅ | ✅ |
-| VIII. PlantUML 設計優先 | 以 `diagrams/003-*.puml` 為藍圖；送出通道改為 HTTP 等規劃調整已先更新 `.puml` 並重新產生 PNG（全部 < 4096 px）；003 圖表在程式完成前作為參考圖，Polish 階段啟用雙向驗證（R-30）。2026-11-29 修正同樣先更新 `.puml` 與 PNG；003 已啟用雙向驗證，因此在程式依新設計修改完成前，`verify_diagrams.py` 會回報類別圖與程式的差異（見下方「2026-11-29 需求修正」） | ✅ | ✅ |
+| VIII. PlantUML 設計優先 | 以 `diagrams/003-*.puml` 為藍圖；送出通道改為 HTTP 等規劃調整已先更新 `.puml` 並重新產生 PNG（全部 < 4096 px）；003 圖表在程式完成前作為參考圖，Polish 階段啟用雙向驗證（R-30）。2026-11-29 修正同樣先更新 `.puml` 與 PNG；003 已啟用雙向驗證，因此在程式依新設計修改完成前，`verify_diagrams.py` 會回報類別圖與程式的差異（見下方「2026-11-29 需求修正」）；Phase 9 完成後已一致 | ✅ | ✅ |
 
 **結果**：全部通過，沒有違規或例外。
 
@@ -112,7 +112,8 @@
 | `tests/` | 依 research R-23、R-25、R-37 修改判定、併發、可見性、錯誤碼、契約與前端測試；新增 AC-030、AC-031 的測試；004 中檢查錯誤碼總數的測試同步調整 |
 
 在程式改完之前，003 已啟用的 `verify_diagrams.py` 會回報類別圖與程式的差異（例如 `submissions_of`、
-`group_version` 尚未實作），屬預期情況，於實作完成時消除。
+`group_version` 尚未實作），屬預期情況，於實作完成時消除。**已消除**：tasks Phase 9 完成後，
+`verify_diagrams.py` 輸出「圖表與程式一致」，`python -m pytest` 697 passed。
 
 ### 圖表與程式對應
 
@@ -174,7 +175,7 @@ diagrams/
 只列出新增（＋）與修改（～）的檔案：
 
 ```text
-～ scripts/verify_diagrams.py          # Polish 階段：ACTIVE_FEATURES 加入 "003"
+～ scripts/verify_diagrams.py          # Polish 階段：ACTIVE_FEATURES 加入 "003"（目前為 001 ~ 004）
 
 src/quiz_app/
 ～ main.py                             # 組裝與連線快照

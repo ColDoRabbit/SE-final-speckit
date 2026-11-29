@@ -91,7 +91,8 @@ export function showWaiting(membership, onReturn) {
           showResults();
         }
       },
-      // 各題狀態（子功能 003）：只含題號、是否已被搶答與搶到的組別，不含答案。
+      // 本組各題狀態（子功能 003）：只含題號、子填空編號與本組是否已送出，不含答案與其他組的作答狀況
+      // （research R-37）。
       "buzz.progress": (payload) => answerSheet.applyProgress(payload),
       error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
     },

@@ -16,7 +16,7 @@ description: "子功能 003：搶答流程與即時同步 — 實作任務清單
 **Traceability**: 依憲章原則 VI，每個任務在描述最後以括號標註對應的 FR／AC／SC；純基礎建設任務標註 `Setup`
 或其支援的需求。
 
-**Organization**: US1＝老師開始與結束搶答（P1），US2＝學生代表組別作答（P1），US3＝結束前看不到其他組答案（P1），
+**Organization**: US1＝老師開始與結束搶答（P1），US2＝學生代表組別作答（P1），US3＝結束前看不到其他組的作答狀況（P1），
 US4＝老師即時掌握作答（P2），US5＝階段同步與搶答結果（P2）。
 
 ## Format: `[ID] [P?] [Story] Description`
@@ -246,7 +246,7 @@ python -m pytest
 
 ---
 
-## Phase 5: User Story 3 — 搶答結束前看不到其他組的答案（Priority: P1）
+## Phase 5: User Story 3 — 搶答結束前看不到其他組的作答狀況（Priority: P1）
 
 **Goal**: 學生端的任何回應與推播在搶答結束前都不含答案；學生拿不到老師總覽與結果。
 
@@ -470,7 +470,8 @@ Task: "T008 撰寫儲存單元測試，檔案：tests/unit/test_003_repositories
 - [P]：不同檔案且不依賴尚未完成的任務。
 - 每個任務都標註 FR／AC／SC，以便追溯（憲章原則 VI）。
 - 判定路徑（`BuzzService.submit` → `BuzzBoard.record`）不得加入 `await`；T024 會偵測（research R-23）。
-- 學生端的任何資料在搶答結束前都不得含答案；新增學生可見的欄位時，必須同時更新 T033 的掃描測試（research R-25）。
+- 學生端的任何資料在搶答結束前都不得含答案，也不得含其他組的作答狀況；新增學生可見的欄位時，必須同時更新
+  T033 的掃描測試、T056 的 `find_status_leaks` 與 T062 的可見性測試（research R-25、R-37）。
 - 若實作時發現圖表需要調整，必須同步更新 `.puml` 並以 `java -jar plantuml.jar -charset UTF-8 "./diagrams/*.puml"`
   重新產生 PNG（憲章原則 VIII）。
 
@@ -624,7 +625,7 @@ data-model 的 2026-11-29 修正；`diagrams/003-*.puml`（已更新並重新產
 - [X] T077 執行 `ruff check .`、`ruff format --check .`、`mypy` 並修正所有問題（憲章原則 VII）。
 - [X] T078 [P] 更新 README，檔案：README.md：子功能 003 的說明改為「搶答進行中，學生只看得到本組每一題是否已送出，看不到
   其他組的作答狀況與任何答案；已被搶答的題目仍可送出，結果於搶答結束後公布」。
-- [ ] T079 依修正後的 quickstart 手動驗證，檔案：specs/003-buzz-realtime-sync/checklists/quickstart-validation.md（AC-013、
+- [X] T079 依修正後的 quickstart 手動驗證，檔案：specs/003-buzz-realtime-sync/checklists/quickstart-validation.md（AC-013、
   AC-018、AC-023、AC-029 ~ AC-031；SC-003）：新增「需求修正後驗證（2026-11-29）」一欄，記錄開發者實際操作情境 1 ~ 13
   的結果，特別是情境 4、5、8、11；只填開發者提供的結果，未操作的標示「未驗證」。
 - [X] T080 更新最終回報，檔案：specs/003-buzz-realtime-sync/checklists/test-report.md、specs/003-buzz-realtime-sync/checklists/requirements.md
@@ -653,3 +654,14 @@ Task: "T061 改寫併發測試，檔案：tests/integration/test_003_concurrency
 Task: "T063 改寫老師總覽整合測試，檔案：tests/integration/test_003_us4_board.py"
 Task: "T068 改寫前端純函式的 Node 測試，檔案：tests/frontend/view_state.test.mjs"
 ```
+
+---
+
+## Phase 10: Convergence
+
+- [X] T081 Rename the US3 wording in the Organization paragraph and the Phase 5 title of specs/003-buzz-realtime-sync/tasks.md from「看不到其他組的答案」to「看不到其他組的作答狀況」per spec US-03 (partial)
+- [X] T082 Update the stale `ACTIVE_FEATURES` statements in specs/003-buzz-realtime-sync/research.md (R-30) and specs/003-buzz-realtime-sync/plan.md (source tree note for scripts/verify_diagrams.py) to the current `("001", "002", "003", "004")` per plan: research R-30 (partial)
+- [X] T083 Extend the Notes of specs/003-buzz-realtime-sync/tasks.md so that new student-visible fields also require updating `find_status_leaks` (T056) and the visibility tests (T062) per FR-012, FR-013 (partial)
+- [X] T084 State in specs/003-buzz-realtime-sync/contracts/http-api.md that `POST /api/teacher/buzz/start` publishes `buzz.progress` once per group (`Audience(activity_id, STUDENT, group_id)`) per FR-013, research R-37 (partial)
+- [X] T085 Update the stale comments in src/quiz_app/static/js/group_waiting_view.js and src/quiz_app/static/js/teacher_console_view.js that still describe「已被搶答／搶到的組別」for students and the old teacher overview per FR-013, FR-014 (contradicts)
+- [X] T086 Note in specs/003-buzz-realtime-sync/plan.md (section「2026-11-29 需求修正」and Constitution Check VIII) that the expected `verify_diagrams.py` differences were resolved when Phase 9 completed per plan: 2026-11-29 需求修正 (partial)

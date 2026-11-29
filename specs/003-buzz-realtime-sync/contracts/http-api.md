@@ -20,7 +20,8 @@ Request：無 body。依序檢查，遇到第一個錯誤就回傳；任何錯�
 | 4 | 已匯入題目 | 409 | `QUESTIONS_NOT_IMPORTED` | AC-008 |
 
 成功 200：`{ "activity": ActivityStateView }`（001 的 `ActivityStateView`，`status` 為 `IN_PROGRESS`，另含
-`results_available: false`）。副作用：推播 `activity.state_changed`、`buzz.progress`、`buzz.board`（見
+`results_available: false`）。副作用：推播 `activity.state_changed`、`buzz.progress`（依組別各推播一次，
+`Audience(activity_id, STUDENT, group_id)`，只含該組，research R-37）、`buzz.board`（見
 [websocket.md](./websocket.md)）。
 
 ### POST `/api/teacher/buzz/end`（FR-002 ~ FR-004）

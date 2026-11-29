@@ -191,8 +191,8 @@
 **決定**：
 
 - 測試檔與函式加上 `003` 前綴（`tests/integration/test_003_us2_submit.py`、`test_003_ac_003_...`），沿用 002 R-20。
-- `scripts/verify_diagrams.py` 的 `ACTIVE_FEATURES` 維持 `("001", "002")`；003 的類別圖在程式完成前作為參考圖
-  （002 R-20 的規則），Polish 階段再加入 `"003"`。003 修改 001 的類別（`Activity`、`ActivityService`、
+- `scripts/verify_diagrams.py` 的 `ACTIVE_FEATURES` 在 003 規劃時為 `("001", "002")`；003 的類別圖在程式完成前
+  作為參考圖（002 R-20 的規則），Polish 階段（T052）加入 `"003"`，004 完成後為 `("001", "002", "003", "004")`。003 修改 001 的類別（`Activity`、`ActivityService`、
   `ActivityRepository`、`InputValidator`、`EventType`、`ErrorCode`）時，新增的成員必須已記載在 003 類別圖，
   否則「程式 → 類別圖」方向會回報，因此每個 Phase 的關卡都能抓到圖表遺漏。
 
