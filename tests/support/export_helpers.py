@@ -51,10 +51,14 @@ def prepare_export_scenario(
     writable: bool = True,
     with_winners: bool = True,
     started: bool = True,
+    with_late_submissions: bool = False,
 ) -> ExportScenario:
     """建立單題、兩格題組與未搶答題；位置刻意放在插入列後的 AB 欄。
 
     `started=False` 搭配 `ActivityStatus.ENDED` 代表準備中就結束、從未開始搶答（FR-001）。
+    `with_late_submissions=True` 在搶答成功的作答之後，再保存第二組對第 1、2 題的作答（含
+    `LATE-MARKER`）；依 003 的 2026-11-29 修正，這些作答不是搶答成功，不得寫回或匯出
+    （003 FR-016、AC-031）。
     """
     teacher = container.session_store.create(Role.TEACHER)
     groups = [
@@ -109,6 +113,11 @@ def prepare_export_scenario(
             [BlankAnswer(1, "CPU"), BlankAnswer(2, "作業系統")],
             clock,
         )
+    if with_late_submissions:
+        late = [BlankAnswer(None, "LATE-MARKER-1")]
+        _record(board, activity.activity_id, groups[1], 1, late, clock)
+        late_group = [BlankAnswer(1, "LATE-MARKER-2a"), BlankAnswer(2, "LATE-MARKER-2b")]
+        _record(board, activity.activity_id, groups[1], 2, late_group, clock)
 
     container.activity_repository.save_activity(activity)
     container.question_repository.save(question_set)

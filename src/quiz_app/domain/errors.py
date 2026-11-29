@@ -19,7 +19,7 @@ class ValidationError:
 
 
 class ErrorCode(StrEnum):
-    """錯誤碼：001 的 15 個、WebSocket 1 個、002 的 13 個、003 的 12 個、004 的 3 個。"""
+    """錯誤碼：001 的 15 個、WebSocket 1 個、002 的 13 個、003 的 11 個、004 的 3 個。"""
 
     UNAUTHENTICATED = "UNAUTHENTICATED"
     FORBIDDEN = "FORBIDDEN"
@@ -62,7 +62,6 @@ class ErrorCode(StrEnum):
     INCOMPLETE_ANSWER = "INCOMPLETE_ANSWER"
     INVALID_ANSWER = "INVALID_ANSWER"
     ALREADY_SUBMITTED = "ALREADY_SUBMITTED"
-    QUESTION_ALREADY_TAKEN = "QUESTION_ALREADY_TAKEN"
     RESULTS_NOT_AVAILABLE = "RESULTS_NOT_AVAILABLE"
     # 子功能 004：匯出搶答結果
     EXPORT_DATA_MISMATCH = "EXPORT_DATA_MISMATCH"
@@ -134,9 +133,8 @@ _ERROR_SPECS: dict[ErrorCode, tuple[int, str]] = {
     ErrorCode.INVALID_ANSWER: (422, "答案不符合規定，請修正後再送出。"),
     ErrorCode.ALREADY_SUBMITTED: (
         409,
-        "本組已搶答成功這一題，答案不能修改；請選擇其他題目作答。",
+        "本組已送出這一題，答案不能修改；請選擇其他題目作答。",
     ),
-    ErrorCode.QUESTION_ALREADY_TAKEN: (409, "這一題已被搶答，請選擇其他題目。"),
     ErrorCode.RESULTS_NOT_AVAILABLE: (409, "搶答結束後才能查看結果。"),
     # 子功能 004（specs/004-export-buzz-results/contracts/http-api.md，逐字相同）
     ErrorCode.EXPORT_DATA_MISMATCH: (

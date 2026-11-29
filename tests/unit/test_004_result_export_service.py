@@ -137,7 +137,7 @@ def test_004_ac_010_rejects_every_mapping_mismatch_before_gateway(
     elif mismatch == "activity":
         winner = scenario.board.winner_of(1)
         assert winner is not None
-        scenario.board._winners[1] = replace(winner, activity_id="other-activity")
+        scenario.board._submissions[1][0] = replace(winner, activity_id="other-activity")
     elif mismatch == "cell":
         third = scenario.question_set.questions[2]
         first_cell = scenario.question_set.questions[0].blanks[0].cell

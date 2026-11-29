@@ -52,7 +52,18 @@ PROTECTED_ENDPOINTS = [
     Endpoint("POST", "/api/teacher/buzz/results/export", Role.TEACHER),
     Endpoint("GET", "/api/teacher/buzz/results.csv", Role.TEACHER),
 ]
-PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "taken", "winner_group_name"}
+# 2026-11-29（research R-37）：學生每題只有本組是否已送出，不含其他組的任何資訊。
+PROGRESS_QUESTION_KEYS = {"number", "blank_labels", "submitted"}
+BOARD_ENTRY_KEYS = {"group_id", "group_name", "nickname", "answers", "received_at", "sequence"}
+BOARD_QUESTION_KEYS = {
+    "number",
+    "kind",
+    "blank_labels",
+    "taken",
+    "winner_group_name",
+    "winner",
+    "submissions",
+}
 
 
 def _assert_error(response: Any, status: int, code: str) -> None:
@@ -170,7 +181,7 @@ def test_003_submit_answer_success_shape(
         headers=bearer(token),
     )
     assert response.status_code == 200
-    assert response.json() == {"question_number": 1, "status": "OWN_GROUP_WON", "version": 2}
+    assert response.json() == {"question_number": 1, "status": "SUBMITTED", "version": 2}
 
 
 def test_003_sheet_matches_buzz_progress_view(
@@ -187,12 +198,7 @@ def test_003_sheet_matches_buzz_progress_view(
     assert body["own_group_name"] == "第二組"
     for question in body["questions"]:
         assert set(question) == PROGRESS_QUESTION_KEYS
-    assert body["questions"][0] == {
-        "number": 1,
-        "blank_labels": [1, 2],
-        "taken": False,
-        "winner_group_name": None,
-    }
+    assert body["questions"][0] == {"number": 1, "blank_labels": [1, 2], "submitted": False}
 
 
 def test_003_submit_check_order(
@@ -250,24 +256,12 @@ def test_003_board_matches_contract(
     for group in board["groups"]:
         assert set(group) == {"group_id", "name"}
     for question in board["questions"]:
-        assert set(question) == {
-            "number",
-            "kind",
-            "blank_labels",
-            "taken",
-            "winner_group_name",
-            "winner",
-        }
+        assert set(question) == BOARD_QUESTION_KEYS
     first, second = board["questions"][:2]
     assert first["kind"] == "GROUP"
-    assert set(first["winner"]) == {
-        "group_id",
-        "group_name",
-        "nickname",
-        "answers",
-        "received_at",
-        "sequence",
-    }
+    assert set(first["winner"]) == BOARD_ENTRY_KEYS
+    assert [set(entry) for entry in first["submissions"]] == [BOARD_ENTRY_KEYS | {"is_winner"}]
+    assert first["submissions"][0]["is_winner"] is True
     assert first["winner"]["answers"] == [
         {"label": 1, "text": "葉綠體"},
         {"label": 2, "text": "二氧化碳"},
@@ -279,6 +273,7 @@ def test_003_board_matches_contract(
         "taken": False,
         "winner_group_name": None,
         "winner": None,
+        "submissions": [],
     }
 
 
@@ -359,6 +354,8 @@ def test_003_push_payloads_match_websocket_contract(
     assert board["payload"]["questions"][2]["winner"]["answers"] == [
         {"label": None, "text": "細胞膜"}
     ]
+    for question in board["payload"]["questions"]:
+        assert set(question) == BOARD_QUESTION_KEYS
 
 
 def test_003_protected_endpoints_cover_every_buzz_route(app: Any) -> None:

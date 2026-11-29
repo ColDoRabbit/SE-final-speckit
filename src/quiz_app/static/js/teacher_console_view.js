@@ -172,7 +172,7 @@ function connectRealtime() {
         }
       },
       "activity.state_changed": applyActivityState,
-      // 作答總覽（子功能 003 FR-014）：每題搶到的組別、送出者與答案，以及各組作答狀況。
+      // 作答總覽（子功能 003 FR-014）：每題依收到順序的所有作答（第一筆為搶答成功），以及各組作答狀況。
       "buzz.board": (payload) => buzzPanel.setBoard(payload),
       error: (payload) => showError(elements.error, { message: payload.message, details: [] }),
     },

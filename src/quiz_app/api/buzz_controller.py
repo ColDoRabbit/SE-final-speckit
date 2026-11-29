@@ -57,14 +57,16 @@ async def submit_answer(
 ) -> SubmitAnswerResponse:
     """代表所屬組別送出答案（FR-005 ~ FR-011）。
 
-    直接呼叫同步的 `submit`，判定與寫入之間沒有 `await`（research R-23）。
+    直接呼叫同步的 `submit`，判定與寫入之間沒有 `await`（research R-23）。不論是否搶答成功，
+    成功回應都是 `SUBMITTED`（research R-37）。
     """
     container = get_container(request)
     submission = container.buzz_service.submit(session, body.question_number, body.answers)
     board = container.buzz_repository.find_by_activity(submission.activity_id)
-    version = board.version if board is not None else 0
+    # 組別專屬的版本：回應不因是否搶答成功或其他組的作答而不同（FR-011；research R-37）
+    version = board.group_version(submission.group_id) if board is not None else 0
     return SubmitAnswerResponse(
-        question_number=submission.question_number, status="OWN_GROUP_WON", version=version
+        question_number=submission.question_number, status="SUBMITTED", version=version
     )
 
 

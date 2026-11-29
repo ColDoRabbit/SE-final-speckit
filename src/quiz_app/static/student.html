@@ -56,9 +56,11 @@
       <section id="answer-sheet-section" hidden>
         <h2>作答表</h2>
         <p class="hint">
-          代表「<strong id="sheet-own-group"></strong>」作答：每題由最先送出的組別搶到，送出後不能修改。
+          代表「<strong id="sheet-own-group"></strong>」作答：每組每題只能送出一次，送出後不能修改；
+          每題由伺服器最先收到的組別搶答成功，結果於搶答結束後公布。
         </p>
         <div id="sheet-error" class="error" role="alert" hidden></div>
+        <p id="sheet-notice" class="notice" role="status" hidden></p>
         <ol id="sheet-questions" class="sheet-questions"></ol>
       </section>
 

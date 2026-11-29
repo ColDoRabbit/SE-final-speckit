@@ -1,6 +1,7 @@
 @startuml 003-class
 ' 子功能 003：搶答流程與即時同步 — 類別圖
-' 對應需求：FR-001 ~ FR-019（clarify：整場開放、已被搶答即拒絕、送出不可修改、學生看到搶到的組別但不含答案）
+' 對應需求：FR-001 ~ FR-019（clarify：整場開放、送出不可修改；2026-11-29：已被搶答仍可送出、保存所有有效作答、
+' 學生看不到其他組的作答狀況，research R-37）
 ' 與 001、002 一致：命名沿用 snake_case 與 Python 型別標註；<<001>>／<<002>> 為既有類別（成員見各自的類別圖），
 ' <<001 擴充>> 只列出本子功能新增的成員
 !pragma layout elk
@@ -38,12 +39,12 @@ package "domain" {
     INCOMPLETE_ANSWER
     INVALID_ANSWER
     ALREADY_SUBMITTED
-    QUESTION_ALREADY_TAKEN
     RESULTS_NOT_AVAILABLE
   }
   note right of ErrorCode
     只列出新增成員（訊息與 HTTP 狀態見 contracts）；
-    開始與結束也沿用 002 的 NO_CURRENT_ACTIVITY
+    開始與結束也沿用 002 的 NO_CURRENT_ACTIVITY；
+    2026-11-29 移除 QUESTION_ALREADY_TAKEN（research R-37）
   end note
 
   class BuzzQuestion {
@@ -80,7 +81,8 @@ package "domain" {
     + to_board_entry(): dict[str, object]
   }
   note bottom of Submission
-    搶答成功的作答，每題最多一筆（FR-010）；
+    一筆有效作答：每組每題最多一筆，同一題可有多組（FR-009、FR-010）；
+    是否搶答成功由該題的收到順序決定（第一筆）；
     received_at、sequence 由伺服器決定（FR-008、FR-017）；
     session_token 不出現在任何回應
   end note
@@ -99,19 +101,24 @@ package "domain" {
     + question(number: int): BuzzQuestion
     + record(submission: Submission): Submission
     + winner_of(number: int): Submission | None
+    + submissions_of(number: int): list[Submission]
+    + group_version(group_id: str): int
     + next_sequence(): int
     + results(): list[QuestionResult]
-    + to_progress_payload(): dict[str, object]
+    + to_progress_payload(group_id: str): dict[str, object]
     + to_board_payload(): dict[str, object]
     + to_result_payload(): dict[str, object]
   }
   note right of BuzzBoard
     一個活動一份，開始搶答時由題目清單與組別建立。
-    record（同步、不含 await）：該題已有作答時，同組 ALREADY_SUBMITTED、
-    其他組 QUESTION_ALREADY_TAKEN；否則保存＝搶答成功、version + 1。
-    to_progress_payload：學生用，白名單欄位，不含任何答案（FR-012、FR-013）；
-    to_board_payload：老師用，含答案（FR-014）；
-    to_result_payload／results：結束後的結果，供 004 沿用（FR-015、research R-27）
+    record（同步、不含 await）：同組已送出這一題 ALREADY_SUBMITTED；
+    否則依收到順序保存、version + 1（FR-009、FR-010）。
+    winner_of：該題第一筆＝搶答成功，之後不變（FR-008）。
+    group_version：學生用，只在該組送出時增加，不透露其他組（R-37）。
+    to_progress_payload(group_id)：學生用，只含該組每題是否已送出，
+    不含答案與其他組的資訊（FR-012、FR-013）；
+    to_board_payload：老師用，每題所有作答依收到順序、標示搶答成功（FR-014）；
+    to_result_payload／results：結束後只含每題第一筆，供 004 沿用（FR-015、research R-27）
   end note
 }
 
@@ -122,7 +129,8 @@ package "services" {
   }
   note right of ActivityService
     start_buzz：老師、準備中、已匯入題目（FR-001），
-    建立 BuzzBoard，推播 activity.state_changed 與 buzz.progress／buzz.board；
+    建立 BuzzBoard，推播 activity.state_changed、
+    依組別的 buzz.progress 與 buzz.board；
     end_buzz：老師、進行中（FR-002），推播 activity.state_changed
   end note
 
@@ -137,10 +145,11 @@ package "services" {
   note right of BuzzService
     submit（同步、不含 await，research R-23）：學生、已加入且未離開、
     進行中、題號存在（FR-005）→ validate_answers（FR-007）→ BuzzBoard.record →
-    推播 buzz.progress（學生）、buzz.board（老師）。
-    get_sheet：學生作答表，不含答案；get_board：只允許老師（FR-014、FR-016）；
+    推播 buzz.progress（只給送出者的組別）、buzz.board（老師）；
+    回應一律 SUBMITTED，不區分是否搶答成功（FR-011）。
+    get_sheet：學生作答表，只含本組、不含答案；get_board：只允許老師（FR-014、FR-016）；
     get_results：活動已結束且曾開始才提供（FR-015）；
-    progress_events：連線初始快照（main.py 註冊）
+    progress_events：連線初始快照，學生只含自己的組別（main.py 註冊）
   end note
 
   class InputValidator <<001 擴充>> {
@@ -183,7 +192,7 @@ package "infra" {
 Activity --> ActivityStatus
 BuzzBoard "1" *-- "1..*" BuzzQuestion : 依學習單順序
 BuzzBoard "1" *-- "2..20" BuzzGroup
-BuzzBoard "1" *-- "0..*" Submission : 每題最多一筆
+BuzzBoard "1" *-- "0..*" Submission : 每組每題最多一筆，依收到順序
 Submission "1" *-- "1..*" BlankAnswer
 QuestionResult --> BuzzQuestion
 QuestionResult --> Submission : winner
@@ -210,7 +219,7 @@ BuzzService ..> Submission : 建立
 BuzzService ..> Participant
 InputValidator ..> BuzzQuestion : 子填空數
 EventPublisher ..> ServerEvent
-EventPublisher ..> Audience : 學生（同一活動）／老師
+EventPublisher ..> Audience : 學生（同一活動、同一組）／老師
 ServerEvent --> EventType
 BuzzRepository o-- BuzzBoard
 @enduml

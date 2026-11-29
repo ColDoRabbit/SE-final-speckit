@@ -1,6 +1,7 @@
-"""SC-005 測試（tasks T050；FR-019）。
+"""SC-005 測試（tasks T050、T067；FR-019）。
 
-每一種被拒絕的作答情境都說明原因與修正方式，且不產生作答紀錄。
+每一種被拒絕的作答情境都說明原因與修正方式，且不產生作答紀錄。2026-11-29 起（research R-37），
+送出其他組已搶答的題目不是被拒絕的情境，而是照常保存。
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ class Case:
     started: bool = True
     ended: bool = False
     joined: bool = True
-    taken_by: str | None = None  # 送出前已搶到第 4 題的組別
+    taken_by: str | None = None  # 送出前已送出第 4 題的組別
     number: int = 4
     answers: tuple[str, ...] = ("粒線體",)
 
@@ -37,8 +38,7 @@ CASES = [
     Case("子填空未填寫", "INCOMPLETE_ANSWER", 422, number=1, answers=("只填一個",)),
     Case("只有空白", "INCOMPLETE_ANSWER", 422, answers=("   ",)),
     Case("超過 200 字", "INVALID_ANSWER", 422, answers=("字" * 201,)),
-    Case("本組已搶答成功", "ALREADY_SUBMITTED", 409, taken_by="第一組"),
-    Case("已被其他組搶答", "QUESTION_ALREADY_TAKEN", 409, taken_by="第二組"),
+    Case("本組已送出這一題", "ALREADY_SUBMITTED", 409, taken_by="第一組"),
 ]
 
 
@@ -46,7 +46,8 @@ def _record_state(container: Any, activity: Any) -> tuple[int, int] | None:
     board = container.buzz_repository.find_by_activity(activity.activity_id)
     if board is None:
         return None
-    return board.version, sum(1 for result in board.results() if result.winner is not None)
+    total = sum(len(board.submissions_of(q.number)) for q in board.questions)
+    return board.version, total
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.name for case in CASES])
@@ -84,3 +85,21 @@ def test_003_sc_005_every_rejection_explains_and_records_nothing(
     assert message.endswith("。")
     assert any(word in message for word in ("請", "才能", "必須")), message  # 說明修正方式
     assert _record_state(container, activity) == before
+
+
+def test_003_sc_005_a_question_won_by_another_group_is_not_rejected(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    """FR-010（2026-11-29）：第二組已搶答的題目，第一組照常送出並產生作答紀錄。"""
+    activity = prepare_activity(container, clock)
+    sender = join_student(client, container, activity, "第一組", "小明")
+    first = join_student(client, container, activity, "第二組", "先搶到的人")
+    assert start_buzz(client, teacher_token).status_code == 200
+    assert submit(client, first, 4, ["先送出的答案"]).status_code == 200
+    before = _record_state(container, activity)
+
+    response = submit(client, sender, 4, ["粒線體"])
+
+    assert response.status_code == 200
+    assert before is not None
+    assert _record_state(container, activity) == (before[0] + 1, before[1] + 1)

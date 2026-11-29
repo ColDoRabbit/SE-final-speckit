@@ -27,7 +27,7 @@
 | 1 | 未匯入題目就按「開始搶答」 | AC-008 | 通過：按鈕停用並提示「請先匯入題目，再開始搶答。」，活動仍為準備中 | 通過：「開始搶答」按鈕無法點擊，開發者認為合理（未匯入題目本來就不能開始搶答） | `test_003_ac_008_cannot_start_without_questions` |
 | 2 | 匯入後按「開始搶答」 | AC-001、AC-016 | 通過：兩個學生分頁自動從「等待老師開始」切換為作答表；題組顯示（1）（2）輸入框、單題一個輸入框，沒有題目敘述 | 通過 | `test_003_ac_001_students_switch_to_answer_sheet`、`test_003_ac_016_sheet_has_numbers_and_labels_only` |
 | 3 | 第一組在第 1 題只填（1）就送出 | AC-004 | 通過：「第 1 題：每個填空都必須填寫答案。（2）尚未填寫」 | 通過 | `test_003_ac_004_group_question_needs_every_blank` |
-| 4 | 第一組填完第 1 題送出 | AC-002、AC-013、AC-020 | 通過：送出者顯示「本組搶答成功」；老師總覽立即出現「第一組 小明 （1）葉綠體；（2）二氧化碳」與時間 | 通過 | `test_003_ac_002_first_group_wins`、`test_003_ac_013_teammate_sees_own_group_won`、`test_003_ac_020_teacher_sees_new_winner_live` |
+| 4 | 第一組填完第 1 題送出 | AC-002、AC-013、AC-020 | 通過：送出者顯示「本組搶答成功」；老師總覽立即出現「第一組 小明 （1）葉綠體；（2）二氧化碳」與時間 | 通過 | `test_003_ac_002_first_group_wins`、`test_003_ac_013_teammate_sees_own_group_submitted`、`test_003_ac_020_teacher_sees_new_winner_live` |
 | 5 | 第二組再送出第 1 題 | AC-029 | 通過：第二組畫面第 1 題顯示「已被第一組搶答」並停用；直接呼叫 API 得到 409「這一題已被搶答，請選擇其他題目。」，details「已被第一組搶答」，回應不含第一組的答案；第二組正在輸入的文字在推播後仍保留 | 通過：第二組的第 1 題無法點擊送出，開發者認為合理（已被搶答的題目不能再送出） | `test_003_ac_029_other_group_sees_who_won_but_not_the_answer` |
 | 6 | 第一組先送第 4 題再送第 2 題 | AC-028 | 通過：兩題都顯示「本組搶答成功」，不需老師開放（假學習單只有 4 題，以第 4 題代替第 6 題） | 通過 | `test_003_ac_028_any_order_without_teacher` |
 | 7 | 學生分頁重新整理 | AC-022 | 通過：直接回到作答表，各題狀態保留 | 通過 | `test_003_ac_022_reconnect_gets_current_state` |
@@ -46,3 +46,18 @@
   區塊內左右捲動。
 - **主控台**：新開的分頁只出現刻意觸發的錯誤回應（例如情境 3 的 422、離開後的 409）；老師分頁中的
   「WebSocket connection failed」是前一次預覽伺服器停止時留下的重新連線紀錄，重新整理後即時推播正常。
+
+## 2026-11-29 需求修正後的驗證（tasks T079）
+
+需求修正後（spec Clarifications Session 2026-11-29；research R-37），情境 4、5、8、11 的預期結果已改為新行為
+（見 [quickstart.md](../quickstart.md)）；上表 2026-11-25 的紀錄保留為修正前的歷史紀錄。
+
+| # | 情境（修正後的預期） | 對應 | 瀏覽器操作結果（假 gateway，2026-11-29） | 開發者人工驗證（2026-11-29，需求修正後） | 自動化測試 |
+|---|----------------------|------|------------------------------------------|------------------------------|------------|
+| 4 | 送出後只看到「本組已送出，結果於搶答結束後公布」；其他組畫面不變；老師總覽標示搶答成功 | AC-002、AC-013、AC-018、AC-020 | 部分：第一組以 API 送出第 3 題，老師總覽顯示「第一組 小明」並標示「搶答成功」；送出者畫面的訊息以情境 5 的第二組驗證 | 通過 | `test_003_ac_002_first_group_wins`、`test_003_ac_013_teammate_sees_own_group_submitted`、`test_003_ac_018_other_groups_submissions_do_not_change_the_sheet` |
+| 5 | 第二組送出前第 1 題仍為「未作答」；送出成功且訊息與第一組相同；老師總覽依序列出兩組 | AC-029、AC-030 | 通過：第一組送出第 3 題後，第二組作答表第 3 題仍為「未作答」、頁面沒有出現「第一組」；第二組在畫面上送出，顯示「第 3 題：本組已送出，結果於搶答結束後公布」，第 3 題變為「已送出」並停用；老師總覽第 3 題依序為第一組（搶答成功）、第二組 | 通過 | `test_003_ac_029_other_group_can_still_submit_a_won_question`、`test_003_ac_029_winner_and_loser_get_identical_responses`、`test_003_ac_030_teacher_sees_every_submission_in_received_order` |
+| 8 | 中途加入的學生只看到本組「未作答／已送出」 | AC-023 | 未重新操作 | 通過 | `test_003_ac_023_late_joiner_sees_only_own_group`、`test_003_ac_023_late_joiner_sees_current_state` |
+| 11 | 結束後結果只含搶答成功的作答 | AC-031 | 通過：老師按「結束搶答」並確認後，總覽改為搶答結果表，第 3 題只顯示第一組與其答案，第二組的作答不出現 | 通過 | `test_003_ac_031_results_only_contain_the_winner`、`test_004_writes_only_the_winning_answers`、`test_004_csv_contains_only_the_winning_answers` |
+
+**結論**：開發者於 2026-11-29 親手操作修正後的情境 4、5、8、11，全部通過。其餘情境（1 ~ 3、6、7、9、10、12、13）
+的行為不受本次修正影響，未重新人工驗證，由自動化測試涵蓋。

@@ -1,7 +1,8 @@
 """SC-001／SC-004 測試：40 名學生、6 組的活動中，階段切換與搶答結果準時送達（tasks T049）。
 
 - SC-001：開始與結束搶答時，100% 已連線的學生與老師在 5 秒內收到對應的 `activity.state_changed`。
-- SC-004：送出答案的 HTTP 往返 < 2 秒；推播在 5 秒內到達老師與同組學生。
+- SC-004：送出答案的 HTTP 往返 < 2 秒；推播在 5 秒內到達老師與同組學生；其他組的學生不會收到
+  （2026-11-29 修正，research R-37）。
 """
 
 from __future__ import annotations
@@ -74,9 +75,10 @@ def test_003_sc_001_sc_004_forty_students_six_groups(
             ws for ws, (_, group) in zip(student_ws, students, strict=True) if group == sender_group
         ]
         assert len(teammates) >= 6
-        for ws in student_ws:
+        others = [ws for ws in student_ws if ws not in teammates]
+        for ws in teammates:
             progress = _next_of_type(ws, "buzz.progress")
-            assert progress["payload"]["questions"][2]["winner_group_name"] == sender_group
+            assert progress["payload"]["questions"][2]["submitted"] is True
         assert time.monotonic() - sent < SYNC_LIMIT_SECONDS
 
         # SC-001：結束搶答
@@ -84,8 +86,13 @@ def test_003_sc_001_sc_004_forty_students_six_groups(
         assert (
             client.post("/api/teacher/buzz/end", headers=bearer(teacher_token)).status_code == 200
         )
-        for ws in [teacher_ws, *student_ws]:
+        for ws in [teacher_ws, *teammates]:
             state = _next_of_type(ws, "activity.state_changed")["payload"]
             assert state["status"] == "ENDED"
             assert state["results_available"] is True
+        # 其他組的學生沒有因這次送出收到任何事件：下一則訊息直接是結束搶答（research R-37）
+        for ws in others:
+            message = ws.receive_json()
+            assert message["type"] == "activity.state_changed", message
+            assert message["payload"]["status"] == "ENDED"
         assert time.monotonic() - ended < SYNC_LIMIT_SECONDS
