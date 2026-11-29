@@ -2,7 +2,8 @@
 
 「誰最快」以伺服器處理請求的順序決定：`submit` 從讀取狀態到 `BuzzBoard.record` 都是同步且不含
 `await`，在單一事件迴圈中不會被其他請求插隊（001 R-05、research R-23）。學生拿到的內容一律由
-`BuzzBoard.to_progress_payload()` 的白名單產生，搶答結束前不含任何答案（research R-25）。
+`BuzzBoard.to_progress_payload(group_id)` 的白名單產生，只描述學生自己的組別：搶答結束前不含
+任何答案，也不含其他組的作答狀況；`buzz.progress` 只推播給送出者的組別（research R-25、R-37）。
 """
 
 from __future__ import annotations
@@ -41,10 +42,11 @@ class BuzzService:
         self._publisher = publisher
 
     def submit(self, session: Session, question_number: int, answers: list[str]) -> Submission:
-        """代表學生所屬組別送出一題答案（contracts 的檢查順序 3 ~ 10）。
+        """代表學生所屬組別送出一題答案（contracts 的檢查順序 3 ~ 9）。
 
-        同步、不含 `await`（research R-23）；任何錯誤都不產生作答紀錄、不推播。
-        成功時推播 `buzz.progress`（該活動所有學生）與 `buzz.board`（老師）。
+        同步、不含 `await`（research R-23）；任何錯誤都不產生作答紀錄、不推播。其他組已送出或
+        已搶答成功的題目照常保存（FR-010）。成功時推播 `buzz.progress`（只給送出者的組別）與
+        `buzz.board`（老師），其他組的學生不會收到任何事件（research R-37）。
         """
         participant = self._require_member(session)
         activity, board = self._require_started(participant)
@@ -66,21 +68,24 @@ class BuzzService:
                 sequence=board.next_sequence(),
             )
         )
-        self._publish_progress(board)
+        self._publish_submission(board, participant.group_id)
         return submission
 
     def get_sheet(self, session: Session) -> dict[str, object]:
-        """學生的作答表（FR-013）：各題狀態、本組名稱與活動階段，不含任何答案。"""
+        """學生的作答表（FR-013）：本組各題是否已送出、本組名稱與活動階段。
+
+        不含任何答案與其他組的作答狀況；`version` 為組別專屬的版本（research R-37）。
+        """
         participant = self._require_member(session)
         activity, board = self._require_started(participant)
         return {
-            **board.to_progress_payload(),
+            **board.to_progress_payload(participant.group_id),
             "status": activity.status.value,
             "own_group_name": _group_name(activity, participant),
         }
 
     def get_board(self, session: Session) -> dict[str, object] | None:
-        """老師的作答總覽（FR-014、FR-016）：最近一場活動的狀態與每題搶答成功的作答。
+        """老師的作答總覽（FR-014、FR-016）：最近一場活動的狀態與每題所有組的作答。
 
         活動結束後仍回傳同一份總覽，直到老師建立新活動（新活動尚未開始搶答時為 None）。
         只有老師可以取得；學生在控制器與這裡都會被拒絕（憲章原則 IV）。
@@ -100,8 +105,8 @@ class BuzzService:
 
         其他情況回 `RESULTS_NOT_AVAILABLE`。
 
-        已離開的學生視為未加入（`NOT_IN_GROUP`），重新整理後回到加入畫面。結果每題最多一筆作答，
-        以子填空編號對應 002 的填空位置，供 004 沿用（research R-27）。
+        已離開的學生視為未加入（`NOT_IN_GROUP`），重新整理後回到加入畫面。結果每題只含搶答成功的
+        作答（AC-031），以子填空編號對應 002 的填空位置，供 004 沿用（research R-27）。
         """
         participant = self._require_member(session)
         activity = self._activity_repository.find_activity_by_id(participant.activity_id)
@@ -117,7 +122,8 @@ class BuzzService:
 
         在 001 的 `activity.state_changed` 之後送出。
 
-        學生：所屬活動已開始搶答（進行中或已結束）時送 `buzz.progress`（不含答案）。
+        學生：所屬活動已開始搶答（進行中或已結束）時送自己組別的 `buzz.progress`
+        （不含答案與其他組的作答狀況，research R-37）。
         老師：最近一場活動有作答總覽時送 `buzz.board`（活動結束後仍送，FR-016）。
         """
         if session.role is Role.TEACHER:
@@ -132,7 +138,8 @@ class BuzzService:
         board = self._buzz_repository.find_by_activity(participant.activity_id)
         if board is None:
             return []
-        return [ServerEvent(type=EventType.BUZZ_PROGRESS, payload=board.to_progress_payload())]
+        payload = board.to_progress_payload(participant.group_id)
+        return [ServerEvent(type=EventType.BUZZ_PROGRESS, payload=payload)]
 
     def _require_member(self, session: Session) -> Participant:
         """學生身分、已加入某一組且未離開（FR-005）。"""
@@ -153,10 +160,11 @@ class BuzzService:
             raise DomainError.of(ErrorCode.BUZZ_NOT_STARTED)
         return activity, board
 
-    def _publish_progress(self, board: BuzzBoard) -> None:
+    def _publish_submission(self, board: BuzzBoard, group_id: str) -> None:
+        """本組的 `buzz.progress` 只推播給本組學生，老師收到 `buzz.board`（research R-37）。"""
         self._publisher.publish(
-            ServerEvent(type=EventType.BUZZ_PROGRESS, payload=board.to_progress_payload()),
-            Audience(activity_id=board.activity_id, role=Role.STUDENT),
+            ServerEvent(type=EventType.BUZZ_PROGRESS, payload=board.to_progress_payload(group_id)),
+            Audience(activity_id=board.activity_id, role=Role.STUDENT, group_id=group_id),
         )
         self._publisher.publish(
             ServerEvent(type=EventType.BUZZ_BOARD, payload=board.to_board_payload()),

@@ -150,20 +150,25 @@ class SubmitAnswerRequest(BaseModel):
 
 
 class SubmitAnswerResponse(BaseModel):
-    """送出成功的回應；不回傳答案（research R-25）。"""
+    """送出成功的回應：不回傳答案，也不區分是否搶答成功（spec FR-011；research R-25、R-37）。
+
+    `version` 為送出者組別的版本（`BuzzBoard.group_version`）。
+    """
 
     question_number: int
-    status: Literal["OWN_GROUP_WON"]
+    status: Literal["SUBMITTED"]
     version: int
 
 
 class BuzzProgressQuestionView(BaseModel):
-    """學生可見的一題：只有題號、子填空編號、是否已被搶答與搶到的組別名稱（research R-25）。"""
+    """學生可見的一題：只有題號、子填空編號與本組是否已送出（research R-25、R-37）。
+
+    不含其他組是否作答、是否已被搶答或由哪一組搶到。
+    """
 
     number: int
     blank_labels: list[int | None]
-    taken: bool
-    winner_group_name: str | None
+    submitted: bool
 
 
 class BlankAnswerView(BaseModel):
@@ -182,6 +187,12 @@ class BuzzWinnerView(BaseModel):
     sequence: int
 
 
+class BuzzSubmissionView(BuzzWinnerView):
+    """老師總覽中的一筆作答，依收到順序排列；第一筆 `is_winner` 為 true（research R-37）。"""
+
+    is_winner: bool
+
+
 class BuzzBoardQuestionView(BaseModel):
     number: int
     kind: Literal["SINGLE", "GROUP"]
@@ -189,6 +200,7 @@ class BuzzBoardQuestionView(BaseModel):
     taken: bool
     winner_group_name: str | None
     winner: BuzzWinnerView | None
+    submissions: list[BuzzSubmissionView]
 
 
 class BuzzBoardView(BaseModel):

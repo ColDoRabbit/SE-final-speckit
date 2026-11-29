@@ -1,7 +1,15 @@
 // 老師的搶答控制面板（BuzzControlPanel；子功能 003 FR-001、FR-002；AC-010；research R-29）。
 // 顯示什麼由 view_state.js 的 buzzControlState 決定；能否開始或結束一律由伺服器判定（憲章原則 IV）。
+// 進行中顯示每題所有組的作答（依收到順序，第一筆為搶答成功）；結束後只顯示每題搶答成功的作答，
+// 以與學生相同的 resultRows 呈現（FR-014、FR-016；research R-37）。
 
-import { boardRows, buzzControlState, groupSummaryRows, shouldEndBuzz } from "./view_state.js";
+import {
+  boardRows,
+  buzzControlState,
+  groupSummaryRows,
+  resultRows,
+  shouldEndBuzz,
+} from "./view_state.js";
 
 const START_PATH = "/api/teacher/buzz/start";
 const END_PATH = "/api/teacher/buzz/end";
@@ -21,6 +29,8 @@ export function mountBuzzControlPanel(root, api, onActivityState) {
     board: root.querySelector("#buzz-board"),
     boardRows: root.querySelector("#buzz-board-rows"),
     groupRows: root.querySelector("#buzz-group-rows"),
+    result: root.querySelector("#buzz-result"),
+    resultRows: root.querySelector("#buzz-result-rows"),
   };
   let activity = null;
   let questionSet = null;
@@ -47,18 +57,45 @@ export function mountBuzzControlPanel(root, api, onActivityState) {
   }
 
   function renderBoard() {
-    // 作答總覽與各組作答狀況（子功能 003 FR-014；AC-020、AC-021）
-    el.board.hidden = board === null;
+    const ended = board !== null && activity !== null && activity.status === "ENDED";
+    el.board.hidden = board === null || ended;
+    el.result.hidden = !ended;
+    if (ended) {
+      // 搶答結束後：把每題的 winner 整理成與 GET /api/buzz/results 相同的格式，沿用 resultRows（FR-016）
+      const result = {
+        activity_id: board.activity_id,
+        questions: board.questions.map((question) => ({
+          number: question.number,
+          kind: question.kind,
+          winner_group_name: question.winner ? question.winner.group_name : null,
+          answers: question.winner ? question.winner.answers : null,
+        })),
+      };
+      el.resultRows.replaceChildren(
+        ...resultRows(result).map((row) => {
+          const tr = document.createElement("tr");
+          tr.append(
+            cell(String(row.number)),
+            cell(row.groupName, row.taken ? null : "empty"),
+            cell(row.answerText, "answer"),
+          );
+          return tr;
+        }),
+      );
+      return;
+    }
+    // 作答總覽與各組作答狀況（子功能 003 FR-014；AC-020、AC-021、AC-030）
     el.boardRows.replaceChildren(
       ...boardRows(board).map((row) => {
         const tr = document.createElement("tr");
         const empty = row.taken ? null : "empty";
         tr.append(
-          cell(String(row.number)),
+          cell(row.first ? String(row.number) : ""),
           cell(row.groupName, empty),
           cell(row.nickname),
           cell(row.answerText, "answer"),
           cell(row.timeText),
+          cell(row.mark, row.mark ? "winner" : null),
         );
         return tr;
       }),
@@ -66,7 +103,7 @@ export function mountBuzzControlPanel(root, api, onActivityState) {
     el.groupRows.replaceChildren(
       ...groupSummaryRows(board).map((row) => {
         const tr = document.createElement("tr");
-        tr.append(cell(row.name), cell(row.text, row.numbers.length === 0 ? "empty" : null));
+        tr.append(cell(row.name), cell(row.text, row.submitted.length === 0 ? "empty" : null));
         return tr;
       }),
     );

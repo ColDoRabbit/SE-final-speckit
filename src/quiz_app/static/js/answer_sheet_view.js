@@ -1,8 +1,9 @@
 // 學生作答表（AnswerSheetView；子功能 003 FR-006、FR-011 ~ FR-013；AC-001、AC-013、AC-016、AC-029）。
-// 只顯示題號與子填空編號，不顯示題目敘述與任何答案；各題狀態依伺服器的作答表與 buzz.progress 推播。
-// 誰搶到、能否送出一律由伺服器判定，按鈕停用只是方便操作（憲章原則 IV）。
+// 只顯示題號與子填空編號，不顯示題目敘述與任何答案；各題只顯示本組「未作答／已送出」，看不到其他組的
+// 作答狀況（2026-11-29，research R-37）。誰搶到、能否送出一律由伺服器判定，按鈕停用只是方便操作
+// （憲章原則 IV）。
 
-import { answerSheetRows, mergeProgress } from "./view_state.js";
+import { SUBMITTED_NOTICE, answerSheetRows, mergeProgress } from "./view_state.js";
 
 const SHEET_PATH = "/api/buzz/sheet";
 const SUBMIT_PATH = "/api/buzz/answers";
@@ -21,6 +22,7 @@ export function mountAnswerSheetView(root, api) {
     own: root.querySelector("#sheet-own-group"),
     list: root.querySelector("#sheet-questions"),
     error: root.querySelector("#sheet-error"),
+    notice: root.querySelector("#sheet-notice"),
   };
   let progress = null;
   let ownGroupName = null;
@@ -73,7 +75,7 @@ export function mountAnswerSheetView(root, api) {
   function render() {
     root.hidden = !visible;
     el.own.textContent = ownGroupName ?? "";
-    for (const row of answerSheetRows(progress, ownGroupName)) {
+    for (const row of answerSheetRows(progress)) {
       if (!rowsByNumber.has(row.number)) {
         buildRow(row);
       }
@@ -89,16 +91,19 @@ export function mountAnswerSheetView(root, api) {
     }
   }
 
-  function markOwnWin(number) {
-    // 送出成功立即顯示「本組搶答成功」；版本不變，之後較新的推播仍會套用（research R-24）。
+  function markSubmitted(number) {
+    // 送出成功立即把該題標為「已送出」；版本不變，之後較新的推播仍會套用（research R-24）。
     progress = {
       ...progress,
       questions: progress.questions.map((question) =>
-        question.number === number
-          ? { ...question, taken: true, winner_group_name: ownGroupName }
-          : question,
+        question.number === number ? { ...question, submitted: true } : question,
       ),
     };
+  }
+
+  function showNotice(text) {
+    el.notice.textContent = text ?? "";
+    el.notice.hidden = !text;
   }
 
   async function submit(number) {
@@ -108,6 +113,7 @@ export function mountAnswerSheetView(root, api) {
     }
     submitting.add(number);
     api.showError(el.error, null);
+    showNotice(null);
     render();
     const result = await api.request("POST", SUBMIT_PATH, {
       question_number: number,
@@ -115,7 +121,9 @@ export function mountAnswerSheetView(root, api) {
     });
     submitting.delete(number);
     if (result.ok) {
-      markOwnWin(number);
+      // 不論是否搶答成功都顯示相同訊息，不顯示「本組搶答成功」（FR-011）
+      markSubmitted(number);
+      showNotice(`第 ${number} 題：${SUBMITTED_NOTICE}`);
     } else {
       api.showError(el.error, { ...result.error, message: `第 ${number} 題：${result.error.message}` });
     }
@@ -160,6 +168,7 @@ export function mountAnswerSheetView(root, api) {
       rowsByNumber.clear();
       el.list.replaceChildren();
       api.showError(el.error, null);
+      showNotice(null);
       render();
     },
   };

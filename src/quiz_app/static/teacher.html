@@ -78,6 +78,7 @@
         </div>
         <p id="buzz-hint" class="hint" hidden></p>
         <div id="buzz-error" class="error" role="alert" hidden></div>
+        <!-- 搶答進行中：每題依伺服器收到的順序列出所有組的作答，第一筆為搶答成功（FR-014、AC-030） -->
         <div id="buzz-board" hidden>
           <h3>作答總覽</h3>
           <div class="table-scroll">
@@ -85,10 +86,11 @@
               <thead>
                 <tr>
                   <th scope="col">題號</th>
-                  <th scope="col">搶到的組別</th>
+                  <th scope="col">組別</th>
                   <th scope="col">送出者</th>
                   <th scope="col">答案</th>
                   <th scope="col">時間</th>
+                  <th scope="col">結果</th>
                 </tr>
               </thead>
               <tbody id="buzz-board-rows"></tbody>
@@ -99,11 +101,27 @@
             <thead>
               <tr>
                 <th scope="col">組別</th>
-                <th scope="col">搶到的題目</th>
+                <th scope="col">已送出與搶答成功的題目</th>
               </tr>
             </thead>
             <tbody id="buzz-group-rows"></tbody>
           </table>
+        </div>
+        <!-- 搶答結束後：只顯示每題搶答成功的作答，與學生的搶答結果相同（FR-016、AC-031） -->
+        <div id="buzz-result" hidden>
+          <h3>搶答結果</h3>
+          <div class="table-scroll">
+            <table class="roster">
+              <thead>
+                <tr>
+                  <th scope="col">題號</th>
+                  <th scope="col">搶答成功組別</th>
+                  <th scope="col">答案</th>
+                </tr>
+              </thead>
+              <tbody id="buzz-result-rows"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 

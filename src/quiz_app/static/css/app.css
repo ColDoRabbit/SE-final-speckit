@@ -243,22 +243,22 @@ button:disabled {
   gap: 8px;
 }
 
-.sheet-row[data-state="own"] form {
-  border-color: #1a7f37;
-  background: #f0fff4;
-}
-
-.sheet-row[data-state="taken"] form {
+/* 已送出：只表示本組已送出，不代表搶答成功（2026-11-29，research R-37） */
+.sheet-row[data-state="submitted"] form {
   background: #f6f8fa;
   color: #57606a;
 }
 
-.sheet-row[data-state="own"] .sheet-status {
-  color: #1a7f37;
+.sheet-row[data-state="submitted"] .sheet-status {
   font-weight: bold;
 }
 
 /* 子功能 003：老師的作答總覽 */
+.roster .winner {
+  color: #1a7f37;
+  font-weight: bold;
+}
+
 .table-scroll {
   overflow-x: auto;
 }

@@ -2,7 +2,8 @@
 
 一個活動在開始搶答時建立一份 `BuzzBoard`，之後所有判定都在這裡完成。判定方法皆為同步、
 不含 `await`，在單一事件迴圈中天然不可分割（001 R-05、research R-23）。學生、老師與結果
-三種輸出都由白名單欄位組成，學生的內容一定不含答案（research R-25）。
+三種輸出都由白名單欄位組成，學生的內容一定不含答案，也只描述學生自己的組別
+（research R-25、R-37）。
 本模組不得 import 任何網路或 Google 套件。
 """
 
@@ -45,7 +46,9 @@ class BlankAnswer:
 
 @dataclass(frozen=True)
 class Submission:
-    """搶答成功的作答，每題最多一筆（FR-010、FR-017）。
+    """一筆有效作答：每組每題最多一筆，同一題可有多組（FR-009、FR-010、FR-017）。
+
+    是否搶答成功由該題作答清單中的順序決定（第一筆），`Submission` 本身不記錄成敗（research R-37）。
 
     `received_at`、`sequence` 由伺服器決定（FR-008）；`session_token` 只在伺服器內使用。
     """
@@ -97,16 +100,18 @@ class QuestionResult:
 
 @dataclass
 class BuzzBoard:
-    """一個活動的作答總覽：每題搶答成功的作答（FR-008 ~ FR-010）。
+    """一個活動的作答總覽：每題依伺服器收到順序保存的所有有效作答（FR-008 ~ FR-010、FR-017）。
 
-    `version` 建立時為 1，每次有組別搶答成功加 1（research R-24）。
+    每題的第一筆為搶答成功；之後收到的作答照常保存，但不改變搶答成功的組別（research R-37）。
+    `version` 為老師總覽的版本：建立時為 1，每筆有效作答加 1；學生使用只隨本組變動的
+    `group_version`，不透露其他組的作答次數（research R-24、R-37）。
     """
 
     activity_id: str
     questions: list[BuzzQuestion]
     groups: list[BuzzGroup]
     version: int = 1
-    _winners: dict[int, Submission] = field(default_factory=dict, repr=False)
+    _submissions: dict[int, list[Submission]] = field(default_factory=dict, repr=False)
 
     def question(self, number: int) -> BuzzQuestion:
         """依題號找題目；不存在時拋出 `QUESTION_NOT_FOUND`。"""
@@ -117,59 +122,72 @@ class BuzzBoard:
         raise DomainError.of(ErrorCode.QUESTION_NOT_FOUND, [detail])
 
     def record(self, submission: Submission) -> Submission:
-        """判定並保存；同步、不含 `await`（research R-23）。
+        """保存一筆作答；同步、不含 `await`（research R-23）。
 
-        該題已有作答時：同組 `ALREADY_SUBMITTED`、其他組 `QUESTION_ALREADY_TAKEN`
-        （`details` 含搶到的組別）；被拒絕時不保存、`version` 不變。
-        否則保存為搶答成功並遞增 `version`。
+        同組已送出這一題時拋出 `ALREADY_SUBMITTED`，不保存、`version` 不變（FR-009）。
+        否則不論其他組是否已送出，都依收到順序加到該題清單的最後並遞增 `version`（FR-010）。
         """
         self.question(submission.question_number)
-        existing = self._winners.get(submission.question_number)
-        if existing is not None:
-            if existing.group_id == submission.group_id:
-                raise DomainError.of(ErrorCode.ALREADY_SUBMITTED)
-            detail = ValidationError("question_number", f"已被{existing.group_name}搶答")
-            raise DomainError.of(ErrorCode.QUESTION_ALREADY_TAKEN, [detail])
-        self._winners[submission.question_number] = submission
+        entries = self._submissions.setdefault(submission.question_number, [])
+        if any(entry.group_id == submission.group_id for entry in entries):
+            raise DomainError.of(ErrorCode.ALREADY_SUBMITTED)
+        entries.append(submission)
         self.version += 1
         return submission
 
     def winner_of(self, number: int) -> Submission | None:
-        """該題搶答成功的作答；尚未被搶答時為 None。"""
-        return self._winners.get(number)
+        """該題的第一筆作答（搶答成功）；沒有作答時為 None。之後的作答不會改變它（FR-008）。"""
+        entries = self._submissions.get(number)
+        return entries[0] if entries else None
+
+    def submissions_of(self, number: int) -> list[Submission]:
+        """該題依伺服器收到順序排列的所有有效作答（FR-014、research R-37）。"""
+        return list(self._submissions.get(number, []))
+
+    def group_version(self, group_id: str) -> int:
+        """學生用的組別版本：1 ＋ 該組有效作答數；其他組送出時不變（research R-37）。"""
+        own = sum(
+            1
+            for entries in self._submissions.values()
+            for entry in entries
+            if entry.group_id == group_id
+        )
+        return 1 + own
 
     def next_sequence(self) -> int:
-        """下一筆成功作答的順序（目前成功筆數 + 1）。"""
-        return len(self._winners) + 1
+        """下一筆有效作答的順序（目前所有有效作答筆數 + 1，含未搶答成功者）。"""
+        return sum(len(entries) for entries in self._submissions.values()) + 1
 
     def results(self) -> list[QuestionResult]:
-        """依題目順序的搶答結果（research R-27）。"""
+        """依題目順序的搶答結果，每題只取搶答成功的作答（FR-015、research R-27）。"""
         return [
-            QuestionResult(question, self._winners.get(question.number))
-            for question in self.questions
+            QuestionResult(question, self.winner_of(question.number)) for question in self.questions
         ]
 
-    def to_progress_payload(self) -> dict[str, object]:
-        """學生用（`buzz.progress`）：白名單欄位（research R-25）。
+    def to_progress_payload(self, group_id: str) -> dict[str, object]:
+        """學生用（`buzz.progress`），只描述指定組別：白名單欄位（research R-25、R-37）。
 
-        不含任何答案、題型、組別 id 或暱稱；本組狀態由前端比對 `winner_group_name` 得出。
+        每題只有題號、子填空編號與本組是否已送出；不含任何答案、題型、組別 id、暱稱，
+        也不含其他組是否作答、是否已被搶答或由哪一組搶到。
         """
         return {
             "activity_id": self.activity_id,
-            "version": self.version,
+            "version": self.group_version(group_id),
             "questions": [
                 {
                     "number": question.number,
                     "blank_labels": list(question.blank_labels),
-                    "taken": self._winner_name(question.number) is not None,
-                    "winner_group_name": self._winner_name(question.number),
+                    "submitted": any(
+                        entry.group_id == group_id
+                        for entry in self._submissions.get(question.number, [])
+                    ),
                 }
                 for question in self.questions
             ],
         }
 
     def to_board_payload(self) -> dict[str, object]:
-        """老師用（`buzz.board`）：所有組別與每題搶答成功的作答（FR-014、AC-021）。"""
+        """老師用（`buzz.board`）：所有組別與每題依收到順序的所有作答（FR-014、AC-021、AC-030）。"""
         return {
             "activity_id": self.activity_id,
             "version": self.version,
@@ -178,18 +196,15 @@ class BuzzBoard:
         }
 
     def to_result_payload(self) -> dict[str, object]:
-        """搶答結束後的結果（`BuzzResultView`，FR-015）。"""
+        """搶答結束後的結果（`BuzzResultView`，FR-015）：只含每題搶答成功的作答（AC-031）。"""
         return {
             "activity_id": self.activity_id,
             "questions": [result.to_payload() for result in self.results()],
         }
 
-    def _winner_name(self, number: int) -> str | None:
-        winner = self._winners.get(number)
-        return winner.group_name if winner is not None else None
-
     def _board_row(self, question: BuzzQuestion) -> dict[str, object]:
-        winner = self._winners.get(question.number)
+        entries = self._submissions.get(question.number, [])
+        winner = entries[0] if entries else None
         return {
             "number": question.number,
             "kind": question.kind.value,
@@ -197,6 +212,10 @@ class BuzzBoard:
             "taken": winner is not None,
             "winner_group_name": winner.group_name if winner is not None else None,
             "winner": winner.to_board_entry() if winner is not None else None,
+            "submissions": [
+                {**entry.to_board_entry(), "is_winner": index == 0}
+                for index, entry in enumerate(entries)
+            ],
         }
 
 

@@ -117,7 +117,8 @@ class ActivityService:
 
         老師 → 有活動 → 活動為準備中（`BUZZ_ALREADY_STARTED`，`details` 說明目前階段）→
         已匯入題目（`QUESTIONS_NOT_IMPORTED`）。成功時活動進入進行中、建立作答總覽，並推播
-        `activity.state_changed`（所有人）、`buzz.progress`（學生）、`buzz.board`（老師）。
+        `activity.state_changed`（所有人）、`buzz.progress`（依組別各推播一次，只含該組，
+        research R-37）、`buzz.board`（老師）。
         同步、不含 `await`（research R-23）；任何錯誤都不改變活動。
         """
         self._require_teacher(session)
@@ -133,10 +134,18 @@ class ActivityService:
         board = _new_board(activity, question_set)
         self._buzz_repository.save(board)
         self._publish_state(activity)
-        self._publisher.publish(
-            ServerEvent(type=EventType.BUZZ_PROGRESS, payload=board.to_progress_payload()),
-            Audience(activity_id=activity.activity_id, role=Role.STUDENT),
-        )
+        for group in board.groups:
+            self._publisher.publish(
+                ServerEvent(
+                    type=EventType.BUZZ_PROGRESS,
+                    payload=board.to_progress_payload(group.group_id),
+                ),
+                Audience(
+                    activity_id=activity.activity_id,
+                    role=Role.STUDENT,
+                    group_id=group.group_id,
+                ),
+            )
         self._publisher.publish(
             ServerEvent(type=EventType.BUZZ_BOARD, payload=board.to_board_payload()),
             Audience(role=Role.TEACHER),
