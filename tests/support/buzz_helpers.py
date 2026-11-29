@@ -4,6 +4,7 @@
 - `join_student`、`start_buzz`、`submit`：以 HTTP 呼叫 001 與 003 的 API。
 - `async_client`：併發測試使用的非同步用戶端（同一個事件迴圈，research R-23）。
 - `find_answer_leaks`：遞迴掃描資料，找出答案欄位與標記字串（research R-25）。
+- `find_status_leaks`：遞迴掃描資料，找出其他組作答狀況的欄位與其他組的組別名稱（research R-37）。
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ from support.guided_notes_builder import QuestionSpec, build_guided_notes, group
 DEFAULT_GROUPS = ("第一組", "第二組", "第三組")
 # 會被視為「答案」的鍵名（學生端資料在搶答結束前不得出現，research R-25）。
 ANSWER_KEYS = frozenset({"answers", "answer", "text"})
+# 會透露其他組作答狀況的鍵名（學生端資料在搶答結束前不得出現，research R-37）。
+STATUS_KEYS = frozenset({"taken", "winner_group_name", "winner", "submissions", "is_winner"})
 _FAKE_SOURCE = SheetSource(
     url="https://docs.google.com/spreadsheets/d/1FakeSpreadsheetId0123456789abcdefghijklmnop/edit",
     spreadsheet_id="1FakeSpreadsheetId0123456789abcdefghijklmnop",
@@ -118,17 +121,34 @@ def find_answer_leaks(data: Any, markers: Sequence[str] = ()) -> list[str]:
     return leaks
 
 
-def _scan(value: Any, path: str, markers: tuple[str, ...], leaks: list[str]) -> None:
+def find_status_leaks(data: Any, other_group_names: Sequence[str]) -> list[str]:
+    """回傳透露其他組作答狀況的路徑（spec FR-012、FR-013；research R-37）。
+
+    包含 `taken`、`winner_group_name`、`winner`、`submissions`、`is_winner` 鍵，以及等於或包含
+    任一其他組組別名稱的值。路徑格式與 `find_answer_leaks` 相同；結果為空代表沒有洩漏。
+    """
+    leaks: list[str] = []
+    _scan(data, "$", tuple(other_group_names), leaks, STATUS_KEYS)
+    return leaks
+
+
+def _scan(
+    value: Any,
+    path: str,
+    markers: tuple[str, ...],
+    leaks: list[str],
+    keys: frozenset[str] = ANSWER_KEYS,
+) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             child = f"{path}.{key}"
-            if key in ANSWER_KEYS:
+            if key in keys:
                 leaks.append(child)
-            _scan(key, f"{child}<key>", markers, leaks)
-            _scan(item, child, markers, leaks)
+            _scan(key, f"{child}<key>", markers, leaks, keys)
+            _scan(item, child, markers, leaks, keys)
     elif isinstance(value, list | tuple):
         for index, item in enumerate(value):
-            _scan(item, f"{path}[{index}]", markers, leaks)
+            _scan(item, f"{path}[{index}]", markers, leaks, keys)
     elif isinstance(value, str) and any(marker in value for marker in markers):
         leaks.append(path)
 

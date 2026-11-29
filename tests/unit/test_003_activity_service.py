@@ -143,6 +143,7 @@ def test_003_start_without_questions() -> None:
 
 
 def test_003_start_buzz_builds_board_and_publishes() -> None:
+    """FR-001、FR-003；research R-37：`buzz.progress` 依組別各推播一次，不再送給全部學生。"""
     fixture = _Fixture()
     activity = fixture.add_activity()
     fixture.add_questions(activity)
@@ -170,9 +171,12 @@ def test_003_start_buzz_builds_board_and_publishes() -> None:
             ServerEvent(EventType.ACTIVITY_STATE_CHANGED, activity.to_state_payload()),
             Audience(activity_id=activity.activity_id),
         ),
-        (
-            ServerEvent(EventType.BUZZ_PROGRESS, board.to_progress_payload()),
-            Audience(activity_id=activity.activity_id, role=Role.STUDENT),
+        *(
+            (
+                ServerEvent(EventType.BUZZ_PROGRESS, board.to_progress_payload(group_id)),
+                Audience(activity_id=activity.activity_id, role=Role.STUDENT, group_id=group_id),
+            )
+            for group_id in ("g1", "g2", "g3")
         ),
         (
             ServerEvent(EventType.BUZZ_BOARD, board.to_board_payload()),

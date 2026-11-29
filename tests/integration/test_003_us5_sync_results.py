@@ -1,6 +1,6 @@
-"""US5 整合測試：活動階段即時同步與搶答結果（tasks T042）。
+"""US5 整合測試：活動階段即時同步與搶答結果（tasks T042、T064）。
 
-對應 FR-003、FR-004、FR-012、FR-015、FR-016、FR-018；AC-005、AC-007、AC-022 ~ AC-027。
+對應 FR-003、FR-004、FR-012、FR-015、FR-016、FR-018；AC-005、AC-007、AC-022 ~ AC-027、AC-031。
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from support.buzz_helpers import (
     bearer,
     find_answer_leaks,
+    find_status_leaks,
     join_student,
     prepare_activity,
     start_buzz,
@@ -104,6 +105,28 @@ def test_003_ac_007_results_list_every_question(
     assert first not in str(result)
 
 
+def test_003_ac_031_results_only_contain_the_winner(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    """AC-031（2026-11-29，research R-37）：結果只含每題搶答成功的作答，未搶答成功的不出現。"""
+    activity = prepare_activity(container, clock)
+    first = join_student(client, container, activity, "第一組", "小明")
+    second = join_student(client, container, activity, "第二組", "小華")
+    start_buzz(client, teacher_token)
+    assert submit(client, first, 3, ["WINNER-MARKER"]).status_code == 200
+    assert submit(client, second, 3, ["LOSER-MARKER"]).status_code == 200
+    _end(client, teacher_token)
+
+    for token in (first, second):
+        result = client.get(RESULTS_PATH, headers=bearer(token)).json()
+        third = result["questions"][2]
+        assert third["winner_group_name"] == "第一組"
+        assert third["answers"] == [{"label": None, "text": "WINNER-MARKER"}]
+        assert "LOSER-MARKER" not in str(result)
+    board = client.get(BOARD_PATH, headers=bearer(teacher_token)).json()["board"]
+    assert board["questions"][2]["winner"]["answers"][0]["text"] == "WINNER-MARKER"
+
+
 def test_003_ac_022_reconnect_gets_current_state(
     client: TestClient, container: Any, clock: Any, teacher_token: str
 ) -> None:
@@ -121,6 +144,7 @@ def test_003_ac_022_reconnect_gets_current_state(
         "payload"
     ]
     assert find_answer_leaks(snapshot, ["細胞膜"]) == []
+    assert find_status_leaks(snapshot, ["第二組", "第三組"]) == []
 
     with client.websocket_connect("/ws") as ws:
         teacher_snapshot = _connect(ws, teacher_token)
@@ -159,8 +183,10 @@ def test_003_ac_023_late_joiner_sees_current_state(
     sheet = client.get("/api/buzz/sheet", headers=bearer(late)).json()
     assert sheet["status"] == "IN_PROGRESS"
     assert sheet["own_group_name"] == "第二組"
-    assert sheet["questions"][1]["winner_group_name"] == "第一組"
-    assert sheet["questions"][0]["taken"] is False
+    # 2026-11-29（research R-37）：看不出第一組已送出第 2 題，只有本組的狀態
+    assert [q["submitted"] for q in sheet["questions"]] == [False] * 6
+    assert sheet["version"] == 1
+    assert "第一組" not in str(sheet)
 
 
 def test_003_ac_024_teacher_sees_results_until_new_activity(
@@ -237,10 +263,11 @@ def test_003_ac_027_new_activity_starts_without_answers(
     assert start_buzz(client, teacher_token).status_code == 200
     sheet = client.get("/api/buzz/sheet", headers=bearer(new_student)).json()
     assert sheet["activity_id"] == new.activity_id
-    assert all(question["taken"] is False for question in sheet["questions"])
+    assert all(question["submitted"] is False for question in sheet["questions"])
     board = client.get(BOARD_PATH, headers=bearer(teacher_token)).json()["board"]
     assert board["activity_id"] == new.activity_id
     assert all(question["winner"] is None for question in board["questions"])
+    assert all(question["submissions"] == [] for question in board["questions"])
     assert "舊活動" not in str(board)
     # 舊活動的結果仍保留給舊活動的學生
     old_result = client.get(RESULTS_PATH, headers=bearer(old_student)).json()

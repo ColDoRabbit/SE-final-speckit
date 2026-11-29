@@ -37,6 +37,21 @@ def test_004_ac_002_group_answers_use_each_recorded_position(
     assert writes[1:] == [("AB10", "CPU"), ("AB11", "作業系統")]
 
 
+def test_004_writes_only_the_winning_answers(
+    client: TestClient, container: Any, clock: Any, fake_gateway: Any
+) -> None:
+    """003 AC-031（2026-11-29）：同一題有其他組的作答時，只寫回搶答成功的答案。"""
+    scenario = prepare_export_scenario(container, clock, with_late_submissions=True)
+
+    response = _export(client, scenario.teacher.token)
+
+    assert response.status_code == 200
+    writes = [(write.cell.to_a1(), write.text) for write in fake_gateway.writes[0][1]]
+    assert writes == [("AB6", "CPU"), ("AB10", "CPU"), ("AB11", "作業系統")]
+    assert "LATE-MARKER" not in str(writes)
+    assert response.json()["summary"]["written_cell_count"] == 3
+
+
 def test_004_ac_003_unanswered_question_sends_no_write(
     client: TestClient, container: Any, clock: Any, fake_gateway: Any
 ) -> None:

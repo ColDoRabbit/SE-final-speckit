@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from support.buzz_helpers import find_answer_leaks, prepare_activity
+from support.buzz_helpers import find_answer_leaks, find_status_leaks, prepare_activity
 from support.guided_notes_builder import single
 
 from quiz_app.domain.enums import ActivityStatus
@@ -36,6 +36,40 @@ def test_003_find_answer_leaks_is_empty_for_clean_data() -> None:
 
 def test_003_find_answer_leaks_checks_dict_keys_for_markers() -> None:
     assert find_answer_leaks({"MARKER-key": 1}, ["MARKER"]) == ["$.MARKER-key<key>"]
+
+
+def test_003_find_status_leaks_is_empty_for_clean_student_data() -> None:
+    clean = {
+        "activity_id": "a",
+        "version": 2,
+        "own_group_name": "第一組",
+        "questions": [{"number": 1, "blank_labels": [1, 2], "submitted": True}],
+    }
+    assert find_status_leaks(clean, ["第二組", "第三組"]) == []
+
+
+def test_003_find_status_leaks_reports_every_status_key() -> None:
+    data = {
+        "questions": [
+            {"number": 1, "taken": True, "winner_group_name": None},
+            {"number": 2, "winner": None, "submissions": [{"is_winner": True}]},
+        ]
+    }
+    assert find_status_leaks(data, []) == [
+        "$.questions[0].taken",
+        "$.questions[0].winner_group_name",
+        "$.questions[1].winner",
+        "$.questions[1].submissions",
+        "$.questions[1].submissions[0].is_winner",
+    ]
+
+
+def test_003_find_status_leaks_reports_other_group_names_in_nested_strings() -> None:
+    data = {"error": {"details": [{"message": "已被第二組搶答"}]}, "rows": [["第三組"]]}
+    assert find_status_leaks(data, ["第二組", "第三組"]) == [
+        "$.error.details[0].message",
+        "$.rows[0][0]",
+    ]
 
 
 def test_003_prepare_activity_defaults(container: Any, clock: Any) -> None:

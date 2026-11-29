@@ -39,6 +39,25 @@ def test_004_ac_007_teacher_download_has_bom_headers_and_parseable_rows(
     assert fake_gateway.write_count == 0
 
 
+def test_004_csv_contains_only_the_winning_answers(
+    client: TestClient, container: Any, clock: Any
+) -> None:
+    """003 AC-031（2026-11-29）：CSV 每題只有搶答成功的組別與答案。"""
+    scenario = prepare_export_scenario(container, clock, with_late_submissions=True)
+
+    response = client.get(PATH, headers=bearer(scenario.teacher.token))
+
+    assert response.status_code == 200
+    rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"), newline="")))
+    assert rows[1:] == [
+        ["1", "第一組", "CPU"],
+        ["2", "第一組", "（1）CPU；（2）作業系統"],
+        ["3", "", ""],
+    ]
+    assert "LATE-MARKER" not in response.text
+    assert "第二組" not in response.text
+
+
 def test_004_ac_006_student_cannot_download_csv(
     client: TestClient, container: Any, clock: Any, student_token: str
 ) -> None:

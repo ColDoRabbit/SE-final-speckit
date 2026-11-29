@@ -1,4 +1,4 @@
-"""US4 整合測試：老師即時掌握作答狀況（FR-014；AC-020、AC-021；tasks T035）。"""
+"""US4 整合測試：老師即時掌握作答狀況（FR-014；AC-020、AC-021、AC-030；tasks T035、T063）。"""
 
 from __future__ import annotations
 
@@ -51,8 +51,44 @@ def test_003_ac_020_teacher_sees_new_winner_live(
     assert winner["answers"] == [{"label": 1, "text": "胞器"}, {"label": 2, "text": "核糖體"}]
     assert winner["received_at"].endswith("Z")
     assert winner["sequence"] == 1
+    assert question["submissions"] == [{**winner, "is_winner": True}]
     assert "session_token" not in str(messages)
     assert third not in str(messages)
+
+
+def test_003_ac_030_teacher_sees_every_submission_in_received_order(
+    client: TestClient, container: Any, clock: Any, teacher_token: str
+) -> None:
+    """AC-030（2026-11-29，research R-37）：依收到順序列出所有組的作答，只有第一筆是搶答成功。"""
+    activity = prepare_activity(container, clock)
+    tokens = {
+        name: join_student(client, container, activity, name, f"{name}代表")
+        for name in ("第一組", "第二組", "第三組")
+    }
+    assert start_buzz(client, teacher_token).status_code == 200
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "auth", "payload": {"token": teacher_token}})
+        _drain(ws)
+        pushes: list[dict[str, Any]] = []
+        for name in ("第二組", "第一組", "第三組"):
+            assert submit(client, tokens[name], 4, [f"{name}的答案"]).status_code == 200
+            pushes += _drain(ws)
+
+    assert [m["type"] for m in pushes] == ["buzz.board"] * 3  # 每筆有效作答都推播（AC-020）
+    for payload in (
+        pushes[-1]["payload"],
+        client.get(BOARD_PATH, headers=bearer(teacher_token)).json()["board"],  # 重新整理（AC-021）
+    ):
+        row = payload["questions"][3]
+        entries = row["submissions"]
+        assert [e["group_name"] for e in entries] == ["第二組", "第一組", "第三組"]
+        assert [e["answers"][0]["text"] for e in entries] == [
+            "第二組的答案",
+            "第一組的答案",
+            "第三組的答案",
+        ]
+        assert [e["is_winner"] for e in entries] == [True, False, False]
+        assert row["winner_group_name"] == "第二組"
 
 
 def test_003_ac_021_board_after_refresh_matches_latest_push(

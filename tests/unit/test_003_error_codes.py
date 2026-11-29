@@ -33,7 +33,6 @@ NEW_CODES = (
     "INCOMPLETE_ANSWER",
     "INVALID_ANSWER",
     "ALREADY_SUBMITTED",
-    "QUESTION_ALREADY_TAKEN",
     "RESULTS_NOT_AVAILABLE",
 )
 # 001、002 既有的錯誤碼（抽樣兩個子功能的代表，完整清單由 test_002_error_codes.py 檢查）。
@@ -60,6 +59,19 @@ def _contract_table() -> dict[str, tuple[int, str]]:
 
 def test_003_contract_lists_exactly_the_new_codes() -> None:
     assert set(_contract_table()) == set(NEW_CODES)
+    assert len(NEW_CODES) == 11
+
+
+def test_003_question_already_taken_is_removed() -> None:
+    """research R-37（2026-11-29）：已被搶答的題目照常接受，不再有這個錯誤碼。"""
+    assert "QUESTION_ALREADY_TAKEN" not in {code.value for code in ErrorCode}
+
+
+def test_003_already_submitted_message_mentions_own_group_only() -> None:
+    """spec FR-009、FR-011：只說明本組已送出，不提及其他組。"""
+    error = DomainError.of(ErrorCode.ALREADY_SUBMITTED)
+    assert error.http_status == 409
+    assert error.message == "本組已送出這一題，答案不能修改；請選擇其他題目作答。"
 
 
 @pytest.mark.parametrize("code", NEW_CODES)

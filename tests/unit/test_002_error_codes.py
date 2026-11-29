@@ -87,7 +87,7 @@ def test_001_codes_are_kept(code: str) -> None:
 
 
 # 子功能 003 新增的錯誤碼數量（逐一檢查見 test_003_error_codes.py）。
-CODES_ADDED_BY_003 = 12
+CODES_ADDED_BY_003 = 11  # 2026-11-29 移除 QUESTION_ALREADY_TAKEN（003 research R-37）
 CODES_ADDED_BY_004 = 3
 
 
