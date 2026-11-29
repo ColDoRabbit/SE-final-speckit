@@ -56,7 +56,10 @@ PREPARING ──start_buzz（老師、已匯入題目）──▶ IN_PROGRESS �
 | `label` | `int \| None` | 與 `BuzzQuestion.blank_labels` 一一對應 |
 | `text` | `str` | 去除前後空白後 1～200 字（FR-007） |
 
-### Submission（搶答成功的作答；每題最多一筆，FR-010）
+### Submission（一筆有效作答；每組每題最多一筆，同一題可有多組，FR-009、FR-010）
+
+2026-11-29 修正（research R-37）：原本只保存搶答成功的作答；現在每一筆有效作答都保存，搶答成功與否由該題作答
+清單中的順序決定（第一筆為搶答成功），`Submission` 本身不記錄成敗。
 
 | 欄位 | 型別 | 說明 |
 |------|------|------|
@@ -68,9 +71,10 @@ PREPARING ──start_buzz（老師、已匯入題目）──▶ IN_PROGRESS �
 | `nickname` | `str` | 送出者暱稱（只給老師與結果） |
 | `answers` | `list[BlankAnswer]` | 依子填空順序 |
 | `received_at` | `datetime` | 伺服器 `Clock.now()`（FR-017） |
-| `sequence` | `int` | 該活動中第幾筆成功的作答，從 1 起算（伺服器收到的順序，FR-008） |
+| `sequence` | `int` | 該活動中第幾筆有效作答（包括未搶答成功的作答），從 1 起算（伺服器收到的順序，FR-008） |
 
-`to_board_entry() -> dict`：老師與結果使用的內容（組別、暱稱、答案、時間），不含 `session_token`。
+`to_board_entry() -> dict`：老師總覽使用的內容（組別、暱稱、答案、時間、`sequence`），不含 `session_token`。
+是否搶答成功（`is_winner`）由 `BuzzBoard` 在產生總覽時加上。
 
 ### QuestionResult（供 004 沿用，R-27）
 
@@ -88,19 +92,21 @@ PREPARING ──start_buzz（老師、已匯入題目）──▶ IN_PROGRESS �
 | `activity_id` | `str` | |
 | `questions` | `list[BuzzQuestion]` | 依學習單順序 |
 | `groups` | `list[BuzzGroup]` | 依建立順序 |
-| `version` | `int` | 建立時為 1，每次搶答成功加 1（R-24） |
-| `_winners` | `dict[int, Submission]` | 題號 → 搶答成功的作答（私有） |
+| `version` | `int` | 老師總覽的版本：建立時為 1，每筆有效作答加 1（R-24） |
+| `_submissions` | `dict[int, list[Submission]]` | 題號 → 依伺服器收到順序排列的所有有效作答（私有；2026-11-29 取代 `_winners`，R-37） |
 
 | 方法 | 說明 |
 |------|------|
 | `question(number) -> BuzzQuestion` | 找不到時 `QUESTION_NOT_FOUND` |
-| `record(submission) -> Submission` | 同步、不含 `await`（R-23）。該題已有作答：同組 `ALREADY_SUBMITTED`、其他組 `QUESTION_ALREADY_TAKEN`；否則保存、`version + 1` |
-| `winner_of(number) -> Submission \| None` | |
-| `next_sequence() -> int` | 目前成功筆數 + 1 |
-| `results() -> list[QuestionResult]` | 依題目順序（R-27） |
-| `to_progress_payload() -> dict` | **學生用**：`{activity_id, version, questions: [{number, blank_labels, taken, winner_group_name}]}`，白名單欄位、不含任何答案（R-25） |
-| `to_board_payload() -> dict` | **老師用**：`{activity_id, version, groups: [{group_id, name}], questions: [{number, kind, blank_labels, taken, winner_group_name, winner}]}`，`groups` 依建立順序（含尚未搶到題目的組別，供「各組作答狀況」，AC-021），`winner` 為 `to_board_entry()` 或 `None` |
-| `to_result_payload() -> dict` | 結束後：`{activity_id, questions: [QuestionResult.to_payload()]}` |
+| `record(submission) -> Submission` | 同步、不含 `await`（R-23）。同組已送出這一題：`ALREADY_SUBMITTED`，不保存、`version` 不變；否則加入該題作答清單的最後、`version + 1`（FR-009、FR-010） |
+| `winner_of(number) -> Submission \| None` | 該題的第一筆作答（搶答成功）；沒有作答時為 `None`。之後收到的作答不會改變它（FR-008） |
+| `submissions_of(number) -> list[Submission]` | 該題依收到順序排列的所有作答（新增，R-37） |
+| `group_version(group_id) -> int` | 學生用的組別版本：1 ＋ 該組有效作答數；其他組送出時不變（新增，R-37） |
+| `next_sequence() -> int` | 目前有效作答筆數 + 1 |
+| `results() -> list[QuestionResult]` | 依題目順序；每題的 `winner` 為 `winner_of(number)`（R-27） |
+| `to_progress_payload(group_id) -> dict` | **學生用，只含該組**：`{activity_id, version: group_version(group_id), questions: [{number, blank_labels, submitted}]}`，`submitted` 為該組是否已送出這一題；白名單欄位、不含任何答案與其他組的資訊（R-25、R-37） |
+| `to_board_payload() -> dict` | **老師用**：`{activity_id, version, groups: [{group_id, name}], questions: [{number, kind, blank_labels, taken, winner_group_name, winner, submissions}]}`，`groups` 依建立順序（含尚未送出的組別，供「各組作答狀況」，AC-021）；`winner` 為第一筆的 `to_board_entry()` 或 `None`；`submissions` 為所有作答的 `to_board_entry()` 加 `is_winner`，依 `sequence` 排序（FR-014、AC-030） |
+| `to_result_payload() -> dict` | 結束後：`{activity_id, questions: [QuestionResult.to_payload()]}`，只含每題搶答成功的作答（FR-015、AC-031） |
 
 ## 儲存：BuzzRepository（`repositories/buzz_repository.py`）
 

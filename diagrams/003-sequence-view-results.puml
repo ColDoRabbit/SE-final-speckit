@@ -1,6 +1,7 @@
 @startuml 003-sequence-view-results
 ' 子功能 003 — 時序圖：作答表、作答總覽與搶答結果（伺服器把關可見範圍）
-' 對應：US-03 ~ US-05；FR-012 ~ FR-016；AC-005、AC-007、AC-019、AC-021、AC-022、AC-024
+' 對應：US-03 ~ US-05；FR-012 ~ FR-016；AC-005、AC-007、AC-019、AC-021 ~ AC-024、AC-030、AC-031
+' 2026-11-29 需求修正（research R-37）：學生只看到本組是否已送出；老師總覽含所有作答；結果只含搶答成功的作答
 ' 路徑與錯誤碼見 specs/003-buzz-realtime-sync/contracts/http-api.md
 skinparam defaultFontName "Microsoft JhengHei"
 title 時序圖：作答表、作答總覽與搶答結果
@@ -26,7 +27,8 @@ else 老師
   Controller -> Service : get_board(session)
   Service -> ActivityRepository : find_latest_activity()（進行中或剛結束）
   Service -> Board : find_by_activity → to_board_payload()
-  Controller --> Panel : 200 {board: 每題搶到的組別、暱稱、答案（未開始時為 null）}
+  Controller --> Panel : 200 {board: 每題所有作答依收到順序（組別、暱稱、答案、is_winner）（未開始時為 null）}
+  Panel --> Teacher : 進行中顯示所有作答並標示搶答成功（AC-030）；結束後只顯示每題的 winner（FR-016）
 end
 
 == 學生的作答表（FR-013；AC-022、AC-023） ==
@@ -34,10 +36,11 @@ Student -> StudentView : 重新整理或剛加入
 StudentView -> Controller : GET /api/buzz/sheet
 Controller -> RoleGuard : 學生 session
 Controller -> Service : get_sheet(session)
-Service -> Board : to_progress_payload()
-Controller --> StudentView : 200 {題號、子填空編號、是否已被搶答、搶到的組別名稱、own_group_name}
+Service -> Board : to_progress_payload(group_id)、group_version(group_id)
+Controller --> StudentView : 200 {題號、子填空編號、本組是否已送出、組別 version、own_group_name}
 note right of StudentView
-  不含任何答案（包括本組，research R-25）；
+  不含任何答案（包括本組，research R-25），也不含其他組是否作答、
+  是否已被搶答或由哪一組搶到（research R-37）；
   請求不能指定組別，學生拿不到其他組的資料（AC-005）
 end note
 
@@ -53,7 +56,7 @@ alt 搶答尚未結束（AC-005）
 else 已結束且曾開始
   Service -> Board : to_result_payload()
   note right of Board
-    每題最多一筆作答（FR-010），結果即每題搶到的組別與答案；
+    結果只含每題第一筆（搶答成功）的作答，未搶答成功的不出現（FR-015、AC-031）；
     BuzzBoard.results() 以子填空編號對應 002 的填空位置，供 004 沿用
   end note
   Controller --> StudentView : 200 {每題搶到的組別與答案}

@@ -36,7 +36,7 @@ Request：無 body（確認對話框在前端，AC-010）。
 成功 200：`{ "activity": ActivityStateView }`（`status` 為 `ENDED`、`results_available: true`）。副作用：推播
 `activity.state_changed`。
 
-### GET `/api/teacher/buzz/board`（FR-014、FR-016）
+### GET `/api/teacher/buzz/board`（FR-014、FR-016；AC-020、AC-021、AC-030）
 
 回傳最近一場活動（進行中或已結束）的作答總覽；最近一場活動尚未開始搶答時為 `null`。
 
@@ -55,14 +55,30 @@ Request：無 body（確認對話框在前端，AC-010）。
           "group_id": "…", "group_name": "第一組", "nickname": "小明",
           "answers": [ { "label": 1, "text": "葉綠體" }, { "label": 2, "text": "二氧化碳" } ],
           "received_at": "2026-11-25T08:31:02Z", "sequence": 1
-        }
+        },
+        "submissions": [
+          {
+            "group_id": "…", "group_name": "第一組", "nickname": "小明",
+            "answers": [ { "label": 1, "text": "葉綠體" }, { "label": 2, "text": "二氧化碳" } ],
+            "received_at": "2026-11-25T08:31:02Z", "sequence": 1, "is_winner": true
+          },
+          {
+            "group_id": "…", "group_name": "第二組", "nickname": "小華",
+            "answers": [ { "label": 1, "text": "粒線體" }, { "label": 2, "text": "氧氣" } ],
+            "received_at": "2026-11-25T08:31:05Z", "sequence": 2, "is_winner": false
+          }
+        ]
       },
       { "number": 2, "kind": "SINGLE", "blank_labels": [null], "taken": false,
-        "winner_group_name": null, "winner": null }
+        "winner_group_name": null, "winner": null, "submissions": [] }
     ]
   }
 }
 ```
+
+- `submissions`（2026-11-29 新增，research R-37）：該題所有組的有效作答，依伺服器收到的順序（`sequence`）排列；
+  只有第一筆的 `is_winner` 為 `true`。`winner` 即 `submissions` 的第一筆（不含 `is_winner`），沿用既有欄位。
+- 搶答結束後仍回傳完整總覽，但老師畫面只顯示每題的 `winner`，即搶答結果（spec FR-016）。
 
 ## BuzzController — 學生（`/api/buzz`，需要學生身分）
 
@@ -78,18 +94,19 @@ Request：無 body（確認對話框在前端，AC-010）。
 ```json
 {
   "activity_id": "…",
-  "version": 3,
+  "version": 2,
   "status": "IN_PROGRESS",
   "own_group_name": "第二組",
   "questions": [
-    { "number": 1, "blank_labels": [1, 2], "taken": true, "winner_group_name": "第一組" },
-    { "number": 2, "blank_labels": [null], "taken": false, "winner_group_name": null }
+    { "number": 1, "blank_labels": [1, 2], "submitted": true },
+    { "number": 2, "blank_labels": [null], "submitted": false }
   ]
 }
 ```
 
-**不含任何答案**（research R-25）。每題只有題號、子填空編號（畫輸入欄位所需的題目結構）、是否已被搶答與搶到的組別
-名稱；「本組搶答成功」由前端比對 `winner_group_name` 與 `own_group_name` 得出（001 規定同一活動的組別名稱不重複）。
+**不含任何答案，也不含其他組的任何作答狀況**（research R-25、R-37）。每題只有題號、子填空編號（畫輸入欄位所需的
+題目結構）與本組是否已送出（`submitted`）；不提供其他組是否作答、是否已被搶答或由哪一組搶到。`version` 是組別
+專屬的版本（開始搶答時為 1，只在本組送出時加 1），不會因其他組送出而改變。
 
 ### POST `/api/buzz/answers`（FR-005 ~ FR-011）
 
@@ -111,16 +128,23 @@ Request（不接受任何時間欄位，research R-23）：
 | 6 | 題號存在 | 404 | `QUESTION_NOT_FOUND` | — |
 | 7 | 每個子填空都有答案且不只空白 | 422 | `INCOMPLETE_ANSWER` | AC-004、AC-015 |
 | 8 | 答案數不超過子填空數、每個 ≤ 200 字 | 422 | `INVALID_ANSWER` | AC-015 |
-| 9 | 本組尚未搶到這一題 | 409 | `ALREADY_SUBMITTED` | AC-012、AC-017 |
-| 10 | 這一題尚未被其他組搶到 | 409 | `QUESTION_ALREADY_TAKEN`（`details` 含搶到的組別名稱） | AC-029 |
+| 9 | 本組尚未送出這一題 | 409 | `ALREADY_SUBMITTED` | AC-012、AC-017 |
 
-成功 200（**不回傳答案**）：
+2026-11-29 修正（research R-37）：原本的第 10 項「這一題尚未被其他組搶到（`QUESTION_ALREADY_TAKEN`）」已移除。
+已被其他組送出或搶答成功的題目照常接受並保存（AC-029）；任何錯誤都不涉及其他組的作答狀況。
+
+成功 200（**不回傳答案，也不區分是否搶答成功**）：
 
 ```json
-{ "question_number": 1, "status": "OWN_GROUP_WON", "version": 4 }
+{ "question_number": 1, "status": "SUBMITTED", "version": 2 }
 ```
 
-副作用：推播 `buzz.progress`（該活動所有學生）、`buzz.board`（老師）。
+- `status` 一律為 `SUBMITTED`；搶答成功與未搶答成功的組收到的回應，除題號與 `version` 外完全相同。前端顯示
+  「本組已送出，結果於搶答結束後公布」（spec FR-011）。
+- `version` 為本組的組別版本（同 `GET /api/buzz/sheet`）。
+
+副作用：推播 `buzz.progress`（**只送給送出者所屬組別的學生**）、`buzz.board`（老師）。其他組的學生不會收到任何
+事件。
 
 ### GET `/api/buzz/results`（FR-015；AC-005、AC-007）
 
@@ -141,15 +165,15 @@ Request（不接受任何時間欄位，research R-23）：
 }
 ```
 
-結果只含每題搶答成功的組別與答案（每題最多一筆作答，FR-010），不含送出者的 session。004 的結果檢視與匯出
-沿用同一份資料（research R-27）。
+結果只含每題搶答成功（伺服器最先收到）的組別與答案，未搶答成功的作答不出現（FR-015、AC-031），不含送出者的
+session。004 的結果檢視與匯出沿用同一份資料（research R-27）。
 
 ## 001 端點的調整
 
 - `ActivityStateView`（`activity.state_changed`、`/api/sessions/me`、加入回應等）新增 `results_available: bool`。
 - `GET /api/teacher/activity` 不變（只回傳未結束的活動）；結束後的結果改由 `GET /api/teacher/buzz/board` 取得。
 
-## 錯誤碼（003 新增）
+## 錯誤碼（003 新增，共 11 個；2026-11-29 移除 `QUESTION_ALREADY_TAKEN`）
 
 | code | HTTP | message | `details` |
 |------|------|---------|-----------|
@@ -162,6 +186,5 @@ Request（不接受任何時間欄位，research R-23）：
 | `QUESTION_NOT_FOUND` | 404 | 這個活動沒有這一題，請重新整理作答畫面。 | `question_number` |
 | `INCOMPLETE_ANSWER` | 422 | 每個填空都必須填寫答案。 | 每個未填寫的子填空一筆，例如「（2）尚未填寫」 |
 | `INVALID_ANSWER` | 422 | 答案不符合規定，請修正後再送出。 | 例如「（1）超過 200 字」「這一題只有 2 個填空」 |
-| `ALREADY_SUBMITTED` | 409 | 本組已搶答成功這一題，答案不能修改；請選擇其他題目作答。 | 空 |
-| `QUESTION_ALREADY_TAKEN` | 409 | 這一題已被搶答，請選擇其他題目。 | 「已被第二組搶答」 |
+| `ALREADY_SUBMITTED` | 409 | 本組已送出這一題，答案不能修改；請選擇其他題目作答。 | 空 |
 | `RESULTS_NOT_AVAILABLE` | 409 | 搶答結束後才能查看結果。 | 空 |

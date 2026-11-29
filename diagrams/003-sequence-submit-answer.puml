@@ -1,6 +1,7 @@
 @startuml 003-sequence-submit-answer
 ' 子功能 003 — 時序圖：學生送出答案與最快送出判定
-' 對應：US-02 ~ US-04；FR-005 ~ FR-014、FR-017；AC-002 ~ AC-005、AC-012 ~ AC-020、AC-028、AC-029
+' 對應：US-02 ~ US-04；FR-005 ~ FR-014、FR-017；AC-002 ~ AC-005、AC-012 ~ AC-020、AC-028 ~ AC-030
+' 2026-11-29 需求修正（research R-37）：已被搶答仍可送出、保存所有有效作答、學生看不到其他組的作答狀況
 ' 送出走 HTTP（research R-22）；判定為同步方法、沒有 await，依事件迴圈處理順序（001 R-05、research R-23）
 ' 檢查順序與錯誤碼見 specs/003-buzz-realtime-sync/contracts/http-api.md
 skinparam defaultFontName "Microsoft JhengHei"
@@ -17,7 +18,9 @@ participant "InputValidator" as Validator
 database "BuzzRepository\n（BuzzBoard）" as Board
 participant "Clock" as Clock
 participant "ConnectionHub\n（EventPublisher）" as Hub
-participant "其他分頁\n（同組、其他組、老師）" as Others
+participant "同組其他分頁" as SameGroup
+participant "老師分頁" as TeacherTab
+participant "其他組分頁" as OtherGroups
 
 Student -> Sheet : 選題、填寫答案（題組填寫所有子填空）並送出
 Sheet -> Controller : POST /api/buzz/answers {question_number, answers}（Bearer token）
@@ -52,20 +55,22 @@ else 已加入
         Validator --> Service : list[BlankAnswer]（已去除前後空白）
         Service -> Clock : now()
         Service -> Board : record(Submission(received_at, sequence=next_sequence()))
-        alt 本組已搶到這一題（AC-012、AC-017）
-          Board --> Service : DomainError(ALREADY_SUBMITTED)
-        else 已被其他組搶到（AC-002 的第二組、AC-029）
-          Board --> Service : DomainError(QUESTION_ALREADY_TAKEN, details=搶到的組別)，不保存
-        else 該題第一筆有效作答（AC-002、AC-003）
-          Board -> Board : 保存＝搶答成功，version + 1（每題最多一筆，FR-010）
+        alt 本組已送出這一題（AC-012、AC-017）
+          Board --> Service : DomainError(ALREADY_SUBMITTED)，不保存
+        else 本組第一次送出這一題（不論其他組是否已送出，AC-029）
+          Board -> Board : 依收到順序加入該題的作答清單，version + 1（FR-010）
+          note right of Board
+            該題第一筆＝搶答成功（AC-002、AC-003），之後的作答不改變它；
+            其他組是否已送出不影響是否接受（FR-010）
+          end note
           Board --> Service : Submission
-          Service -> Hub : publish(buzz.progress(to_progress_payload), Audience(activity_id, STUDENT))
-          Hub -> Others : buzz.progress：題號、是否已被搶答、搶到的組別（不含答案，AC-013、AC-018）
+          Service -> Hub : publish(buzz.progress(to_progress_payload(group_id)),\nAudience(activity_id, STUDENT, group_id))
+          Hub -> SameGroup : buzz.progress：本組每題是否已送出、組別 version（不含答案，AC-013）
           Service -> Hub : publish(buzz.board(to_board_payload), Audience(TEACHER))
-          Hub -> Others : buzz.board：老師看到搶到的組別與答案（AC-020）
+          Hub -> TeacherTab : buzz.board：每題所有作答依收到順序，第一筆標示搶答成功（AC-020、AC-030）
           Service --> Controller : Submission
-          Controller --> Sheet : 200 {question_number, status: OWN_GROUP_WON, version}（不含答案）
-          Sheet --> Student : 「本組搶答成功」（2 秒內，FR-011）
+          Controller --> Sheet : 200 {question_number, status: SUBMITTED, version}（不含答案、不分成敗）
+          Sheet --> Student : 「本組已送出，結果於搶答結束後公布」（2 秒內，FR-011）
         end
       end
     end
@@ -76,9 +81,13 @@ alt 被拒絕
   Sheet --> Student : 顯示原因與修正方式，本組狀況不變（FR-011、FR-019）
 end
 
-note over Others
-  各分頁以 activity_id 記錄 version，只套用較新的 buzz.progress／buzz.board；
-  其他組的作答表把該題標示「已被第 N 組搶答」並停用送出
+note over OtherGroups
+  其他組不會收到任何事件，畫面不變（AC-018、FR-013）：
+  從推播的有無、時機與組別 version 都看不出本組已送出
+end note
+note over SameGroup, TeacherTab
+  各分頁以 activity_id 記錄 version，只套用較新的事件；
+  學生用組別 version，老師用總覽 version
 end note
 
 @enduml

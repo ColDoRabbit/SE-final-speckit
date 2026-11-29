@@ -1,6 +1,7 @@
 @startuml 003-component
 ' 子功能 003：搶答流程與即時同步 — 組件圖
-' 對應需求：FR-001 ~ FR-019（clarify：整場開放、已被搶答即拒絕、送出不可修改、學生看到搶到的組別但不含答案）
+' 對應需求：FR-001 ~ FR-019（clarify：整場開放、送出不可修改；2026-11-29：已被搶答仍可送出、保存所有有效作答、
+' 學生看不到其他組的作答狀況，research R-37）
 ' 與 001、002 一致：沿用既有組件名稱；<<001>>／<<002>> 為既有組件，<<001 擴充>> 為既有組件新增職責
 ' 階段同步沿用 001 的 activity.state_changed；送出答案走 HTTP（research R-22），不使用 001 預留的 buzz.submit
 !pragma layout smetana
@@ -83,13 +84,14 @@ BuzzService --> ActivityRepository : 目前階段
 BuzzService --> InputValidator : 答案驗證（FR-007）
 BuzzService --> BuzzRepository : 判定與保存（FR-008 ~ FR-010）
 BuzzService --> Clock : 伺服器收到時間
-BuzzService --> ConnectionHub : buzz.progress（學生）、\nbuzz.board（老師）
+BuzzService --> ConnectionHub : buzz.progress（送出者的組別）、\nbuzz.board（老師）
 
 note bottom of BuzzService
   公平性由伺服器把關（FR-012）：
-  學生的推播與回應以白名單產生，搶答結束前
-  只含題號、是否已被搶答、搶到的組別（research R-25）；
-  老師總覽只回應老師；結束前不提供結果。
+  學生的推播與回應以白名單產生、依組別推播，搶答結束前
+  只含本組每題是否已送出（research R-25、R-37）；
+  老師總覽（所有組的作答）只回應老師；結束前不提供結果，
+  結果只含每題搶答成功的作答。
   判定為同步方法、沒有 await，依事件迴圈處理順序
   決定誰最快（001 R-05、research R-23）
 end note
@@ -97,7 +99,8 @@ end note
 note bottom of AnswerSheetView
   只顯示題號與子填空編號，不顯示題目敘述與答案；
   整場開放：進行中所有題目皆可作答（FR-006）；
-  已被其他組搶到的題目顯示組別名稱並停用送出
+  各題只顯示本組「未作答／已送出」，看不到其他組的作答狀況；
+  送出後顯示「本組已送出，結果於搶答結束後公布」
 end note
 
 @enduml
